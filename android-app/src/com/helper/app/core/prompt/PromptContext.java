@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.TimeZone;
 
 /**
- * 单轮对话的动态提示词上下文，集中提供变量与运行时状态供各段落与 Hook 消费。
+ * 单轮对话的动态提示词上下文，集中提供实时变量、工具目录、附件状态与运行时信息。
  */
 public final class PromptContext {
     public String agentId = "";
@@ -31,6 +31,7 @@ public final class PromptContext {
     public boolean agentLoopEnabled = true;
 
     public String skillPrompt = "";
+    public String attachmentSummary = "";
     public JSONArray toolsCatalog = null;
     public String sandboxDir = "/data/data/com.helper.app/files/toolfiles";
 

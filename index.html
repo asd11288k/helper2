@@ -334,8 +334,27 @@
   .pr-item .pr-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; cursor: pointer; }
   .pr-item .pr-sum { font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden;
     text-overflow: ellipsis; max-width: 62%; }
-  .pr-detail { display: none; }
+  .pr-detail { display: none; margin-top: 8px; }
   .pr-item.open > .pr-detail { display: block; }   /* v1.1.27 #2：改直接子选择器，避免外层展开时强制点亮内部所有子条（导致历史子条默认展开且收不回） */
+  /* v2.0 Operit 风格提示词检视器与日志视图 */
+  .pv-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+  .pv-stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  .pv-stat .k { font-size: 11px; color: var(--sub); display: block; }
+  .pv-stat .v { font-size: 13px; font-weight: 600; color: var(--text); display: block; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pv-toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .pv-btn { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 8px; padding: 5px 10px; font-size: 12px; cursor: pointer; font-family: inherit; }
+  .pv-btn.active { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .pv-badge { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 6px; background: var(--panel2); color: var(--accent); border: 1px solid var(--line); margin-right: 6px; font-weight: 600; }
+  .pv-meta { font-size: 11px; color: var(--sub); margin-left: auto; margin-right: 6px; white-space: nowrap; }
+  .pv-copy { border: 1px solid var(--line); background: var(--panel2); color: var(--sub); border-radius: 6px; padding: 2px 7px; font-size: 11px; cursor: pointer; }
+  .pv-log-row { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; background: var(--panel); font-size: 12px; }
+  .pv-log-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; flex-wrap: wrap; }
+  .pv-lv { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 5px; }
+  .pv-lv-INFO { background: rgba(59,130,246,.12); color: #2563eb; }
+  .pv-lv-WARN { background: rgba(245,158,11,.15); color: #d97706; }
+  .pv-lv-ERROR { background: rgba(239,68,68,.15); color: #dc2626; }
+  .pv-lv-DEBUG { background: var(--panel2); color: var(--sub); }
+  .pv-tag { font-size: 10px; padding: 1px 6px; border-radius: 5px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); }
   #toolsBar, #pluginsBar { display: flex; align-items: center; gap: 12px; padding: 12px 16px;
     background: var(--panel); border-bottom: 1px solid var(--line); flex-shrink: 0; }
   #toolsBar .st, #pluginsBar .st { font-size: 16px; font-weight: 600; flex: 1; }
@@ -2974,30 +2993,167 @@ function collectActiveSkills(text) {
  *  ② 对话历史（逐条，标明用户/AI）
  *  ③ 本轮消息（用户真正输入的那条，永远在最后）
  *  外壳伪装轮（后端已标 shell=true）不再单独成段，因其内容已完整包含在 ① 中。 */
-function renderPromptFlow(host, d) {
-  function add(label, text, open) {
-    const box = document.createElement('div');
-    box.innerHTML = segHtml(label, text, !!open);
-    const el = box.firstChild;
-    if (el && el.querySelector) {
-      el.querySelector('.pr-head').addEventListener('click', () => el.classList.toggle('open'));
-      host.appendChild(el);
-    }
+function copyTextSafe(txt, btn) {
+  const s = String(txt || '');
+  const done = () => {
+    if (!btn) return;
+    const old = btn.textContent;
+    btn.textContent = '已复制';
+    setTimeout(() => { btn.textContent = old; }, 1200);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(s).then(done).catch(() => done());
+  } else {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = s; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); document.body.removeChild(ta);
+    } catch (e) {}
+    done();
   }
+}
+function renderRuntimeLogs(host, levelFilter) {
+  host.innerHTML = '<div class="tip">正在读取内核运行日志…</div>';
+  const q = levelFilter && levelFilter !== 'ALL' ? ('?level=' + encodeURIComponent(levelFilter)) : '';
+  fetch(API + '/logs' + q).then(r => r.json()).then(d => {
+    const items = (d.items || []).slice().reverse();
+    host.innerHTML = '';
+    const bar = document.createElement('div');
+    bar.className = 'pv-toolbar';
+    ['ALL', 'INFO', 'WARN', 'ERROR'].forEach(lv => {
+      const b = document.createElement('button');
+      b.className = 'pv-btn' + ((levelFilter || 'ALL') === lv ? ' active' : '');
+      b.textContent = lv === 'ALL' ? '全部(' + (d.total || items.length) + ')' : lv;
+      b.addEventListener('click', () => renderRuntimeLogs(host, lv));
+      bar.appendChild(b);
+    });
+    const clr = document.createElement('button');
+    clr.className = 'pv-btn';
+    clr.textContent = '清空日志';
+    clr.addEventListener('click', () => {
+      fetch(API + '/logs', { method: 'DELETE' }).then(() => renderRuntimeLogs(host, 'ALL'));
+    });
+    bar.appendChild(clr);
+    host.appendChild(bar);
+    if (!items.length) {
+      const emp = document.createElement('div');
+      emp.className = 'tip';
+      emp.textContent = '暂无运行日志记录。';
+      host.appendChild(emp);
+      return;
+    }
+    items.forEach(it => {
+      const row = document.createElement('div');
+      row.className = 'pv-log-row';
+      const lv = String(it.level || 'INFO');
+      row.innerHTML = '<div class="pv-log-head">' +
+        '<span class="pv-lv pv-lv-' + escHtml(lv) + '">' + escHtml(lv) + '</span>' +
+        '<span class="pv-tag">' + escHtml(it.tag || 'CORE') + '</span>' +
+        '<span style="font-size:11px;color:var(--sub)">' + escHtml(it.time || '') + '</span></div>' +
+        '<div>' + escHtml(it.message || '') + '</div>' +
+        (it.meta ? '<pre style="margin-top:6px;max-height:140px">' + escHtml(JSON.stringify(it.meta, null, 2)) + '</pre>' : '');
+      host.appendChild(row);
+    });
+  }).catch(() => { host.innerHTML = '<div class="tip">读取运行日志失败</div>'; });
+}
+function renderPromptFlow(host, d) {
   const segs = d.segments || [];
-  let n = 0;
-  segs.forEach(sg => add('第' + (++n) + '部分 · ' + sg.title, sg.text, false));
   const msgs = (d.messages || []).filter(m => m && !m.shell);
-  // v1.1.27 #1：对话历史可能几百楼，不再逐条分条（否则几百个折叠项无法阅读）。
-  // 合并为「一条」对话上下文，内部用「用户：/AI：」纯文本顺序拼接，整体可折叠。
+  if (!segs.length && !msgs.length) { host.innerHTML = '<div class="tip">返回为空</div>'; return; }
+
+  // Operit 风格总览仪表盘
+  const totalChars = d.totalChars || String(d.system || '').length || segs.reduce((a, s) => a + String(s.text || '').length, 0);
+  const estTokens = d.estimatedTokens || Math.max(1, Math.ceil(totalChars / 2.2));
+  const summary = document.createElement('div');
+  summary.className = 'pv-summary';
+  summary.innerHTML =
+    '<div class="pv-stat"><span class="k">估算 Token</span><span class="v">~' + escHtml(String(estTokens)) + '</span></div>' +
+    '<div class="pv-stat"><span class="k">系统字数 / 段数</span><span class="v">' + escHtml(String(totalChars)) + ' 字 · ' + segs.length + ' 段</span></div>' +
+    '<div class="pv-stat"><span class="k">协议 / 内核</span><span class="v">' + escHtml(String(d.protocol || 'openai')) + (d.kernelVersion ? ' · ' + escHtml(String(d.kernelVersion).replace('2.0.0-', '')) : '') + '</span></div>';
+  host.appendChild(summary);
+
+  // 快捷工具栏（展开/收起/复制全文/运行日志）
+  const tb = document.createElement('div');
+  tb.className = 'pv-toolbar';
+  const itemEls = [];
+  const logWrap = document.createElement('div');
+  logWrap.style.display = 'none';
+
+  const btnExpand = document.createElement('button');
+  btnExpand.className = 'pv-btn'; btnExpand.textContent = '全部展开';
+  btnExpand.addEventListener('click', () => {
+    itemEls.forEach(el => el.classList.add('open'));
+  });
+  const btnCollapse = document.createElement('button');
+  btnCollapse.className = 'pv-btn'; btnCollapse.textContent = '全部收起';
+  btnCollapse.addEventListener('click', () => {
+    itemEls.forEach(el => el.classList.remove('open'));
+  });
+  const btnCopyAll = document.createElement('button');
+  btnCopyAll.className = 'pv-btn'; btnCopyAll.textContent = '复制完整提示词';
+  btnCopyAll.addEventListener('click', () => {
+    const full = d.system || segs.map(s => '【' + s.title + '】\n' + (s.text || '')).join('\n\n');
+    copyTextSafe(full, btnCopyAll);
+  });
+  const btnLogs = document.createElement('button');
+  btnLogs.className = 'pv-btn'; btnLogs.textContent = '运行日志';
+  btnLogs.addEventListener('click', () => {
+    const showingLogs = logWrap.style.display !== 'none';
+    if (showingLogs) {
+      logWrap.style.display = 'none';
+      itemEls.forEach(el => { el.style.display = ''; });
+      btnLogs.classList.remove('active');
+    } else {
+      itemEls.forEach(el => { el.style.display = 'none'; });
+      logWrap.style.display = '';
+      btnLogs.classList.add('active');
+      renderRuntimeLogs(logWrap, 'ALL');
+    }
+  });
+  tb.appendChild(btnExpand);
+  tb.appendChild(btnCollapse);
+  tb.appendChild(btnCopyAll);
+  tb.appendChild(btnLogs);
+  host.appendChild(tb);
+  host.appendChild(logWrap);
+
+  function add(label, text, open, badge, metaTxt) {
+    const el = document.createElement('div');
+    el.className = 'pr-item' + (open ? ' open' : '');
+    const head = document.createElement('div');
+    head.className = 'pr-head';
+    head.innerHTML = '<span>' + (badge ? '<span class="pv-badge">' + escHtml(badge) + '</span>' : '') +
+      '<b>' + escHtml(label) + '</b></span>' +
+      (metaTxt ? '<span class="pv-meta">' + escHtml(metaTxt) + '</span>' : '');
+    const cp = document.createElement('button');
+    cp.className = 'pv-copy';
+    cp.textContent = '复制';
+    cp.addEventListener('click', ev => { ev.stopPropagation(); copyTextSafe(text, cp); });
+    head.appendChild(cp);
+    const detail = document.createElement('div');
+    detail.className = 'pr-detail';
+    detail.innerHTML = '<pre>' + escHtml(text || '') + '</pre>';
+    head.addEventListener('click', () => el.classList.toggle('open'));
+    el.appendChild(head);
+    el.appendChild(detail);
+    itemEls.push(el);
+    host.appendChild(el);
+  }
+
+  let n = 0;
+  segs.forEach(sg => {
+    const len = String(sg.text || '').length;
+    const tk = sg.estimatedTokens || Math.max(1, Math.ceil(len / 2.2));
+    const badge = sg.priority ? ('P' + sg.priority) : '';
+    add('第' + (++n) + '部分 · ' + sg.title, sg.text, false, badge, len + '字/~' + tk + 't');
+  });
   if (msgs.length) {
     const merged = msgs.map(m => {
       const role = /^(user|human|google-user)$/.test(String(m.role || '')) ? '用户' : 'AI';
       return '【' + role + '】' + String(m.content || '');
     }).join('\n\n');
-    add('第' + (++n) + '部分 · 对话上下文（共 ' + msgs.length + ' 条，含本轮消息）', merged, false);
+    add('第' + (++n) + '部分 · 对话上下文（共 ' + msgs.length + ' 条，含本轮消息）', merged, false, 'CTX', msgs.length + '条');
   }
-  if (!segs.length && !msgs.length) host.innerHTML = '<div class="tip">返回为空</div>';
 }
 function openPromptPage(mode) {
   closePlusMenu();
