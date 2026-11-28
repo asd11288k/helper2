@@ -96,6 +96,11 @@ public final class SystemPromptEngine {
             segs.add(new PromptSegment("agent_setting", "智能体设定", 30, "【智能体人设】\n" + setting));
         }
 
+        if (ctx.recalledMemories != null && ctx.recalledMemories.trim().length() > 0) {
+            segs.add(new PromptSegment("long_term_memory", "长期记忆召回", 35,
+                    "【相关长期记忆（自动召回）】\n" + ctx.recalledMemories.trim()));
+        }
+
         String profileSeg = buildProfileSegment(ctx.profileContent, ctx.profileEnabled);
         if (profileSeg.length() > 0) {
             segs.add(new PromptSegment("user_profile", "用户设定", 40, profileSeg));

@@ -32,6 +32,7 @@ public final class PromptContext {
 
     public String skillPrompt = "";
     public String attachmentSummary = "";
+    public String recalledMemories = "";
     public JSONArray toolsCatalog = null;
     public String sandboxDir = "/data/data/com.helper.app/files/toolfiles";
 

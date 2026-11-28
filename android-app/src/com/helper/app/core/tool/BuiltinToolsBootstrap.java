@@ -2,20 +2,22 @@ package com.helper.app.core.tool;
 
 import com.helper.app.Tools;
 import com.helper.app.core.attachment.WorkspaceFileSystem;
+import com.helper.app.core.memory.MemoryStore;
 import org.json.JSONObject;
 
 /**
- * 内置工具统一注册引导器：
- * 将网络搜索/抓网页、完整的工作区文件工具（含 edit_file / delete_file / search_files）与时间工具
- * 全部以标准化 Schema 注册进 ToolRegistry。
+ * 内置工具统一注册引导器（共 11 个标准工具：网络 2 + 文件 6 + 长期记忆 2 + 系统 1）。
  */
 public final class BuiltinToolsBootstrap {
     private BuiltinToolsBootstrap() {}
 
-    public static void registerAll(ToolRegistry registry, final Tools legacyTools, final WorkspaceFileSystem fs) {
+    public static void registerAll(
+            ToolRegistry registry,
+            final Tools legacyTools,
+            final WorkspaceFileSystem fs,
+            final MemoryStore memoryStore) {
         if (registry == null) return;
 
-        // 1. 网络搜索（复用经真机验证的国内多源并发搜索）
         registry.register(
                 new ToolDefinition(
                         "search_web", "搜索网页", "web",
@@ -29,7 +31,6 @@ public final class BuiltinToolsBootstrap {
                     }
                 });
 
-        // 2. 抓取网页
         registry.register(
                 new ToolDefinition(
                         "fetch_web", "抓取网页", "web",
@@ -43,7 +44,6 @@ public final class BuiltinToolsBootstrap {
                     }
                 });
 
-        // 3. 读文件（支持行号分段）
         registry.register(
                 new ToolDefinition(
                         "read_file", "读文件", "file",
@@ -59,7 +59,6 @@ public final class BuiltinToolsBootstrap {
                     }
                 });
 
-        // 4. 写文件 / 创建文件
         registry.register(
                 new ToolDefinition(
                         "write_file", "写文件", "file",
@@ -72,7 +71,6 @@ public final class BuiltinToolsBootstrap {
                     }
                 });
 
-        // 5. 局部精准编辑文件（Operit 核心文件能力）
         registry.register(
                 new ToolDefinition(
                         "edit_file", "编辑文件", "file",
@@ -88,7 +86,6 @@ public final class BuiltinToolsBootstrap {
                     }
                 });
 
-        // 6. 删除文件
         registry.register(
                 new ToolDefinition(
                         "delete_file", "删除文件", "file",
@@ -101,7 +98,6 @@ public final class BuiltinToolsBootstrap {
                     }
                 });
 
-        // 7. 列出文件
         registry.register(
                 new ToolDefinition(
                         "list_files", "列目录", "file",
@@ -114,7 +110,6 @@ public final class BuiltinToolsBootstrap {
                     }
                 });
 
-        // 8. 检索文件内容
         registry.register(
                 new ToolDefinition(
                         "search_files", "搜索文件", "file",
@@ -127,7 +122,39 @@ public final class BuiltinToolsBootstrap {
                     }
                 });
 
-        // 9. 当前时间
+        registry.register(
+                new ToolDefinition(
+                        "save_memory", "保存长期记忆", "memory",
+                        "将用户的长期偏好、重要背景或待办事实保存到本地长期记忆库，跨会话生效",
+                        "{\"title\":\"简短标题\",\"content\":\"记忆内容\",\"tags\":\"逗号分隔标签\"}",
+                        ToolDefinition.PERM_AUTO),
+                new ToolExecutor() {
+                    public JSONObject execute(JSONObject args) throws Exception {
+                        if (memoryStore == null) throw new Exception("记忆引擎未初始化");
+                        JSONObject saved = memoryStore.saveMemory(
+                                args.optString("title", ""),
+                                args.optString("content", ""),
+                                args.optString("tags", ""));
+                        if (saved == null) return new JSONObject().put("ok", false).put("error", "标题和内容不能同时为空");
+                        return new JSONObject().put("ok", true).put("memory", saved);
+                    }
+                });
+
+        registry.register(
+                new ToolDefinition(
+                        "search_memory", "检索长期记忆", "memory",
+                        "按关键词搜索本地长期记忆库中保存的用户偏好与历史事实",
+                        "{\"query\":\"搜索关键词\"}",
+                        ToolDefinition.PERM_AUTO),
+                new ToolExecutor() {
+                    public JSONObject execute(JSONObject args) throws Exception {
+                        if (memoryStore == null) throw new Exception("记忆引擎未初始化");
+                        return new JSONObject()
+                                .put("ok", true)
+                                .put("memories", memoryStore.search(args.optString("query", ""), 5));
+                    }
+                });
+
         registry.register(
                 new ToolDefinition(
                         "now", "当前时间", "system",

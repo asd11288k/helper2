@@ -9,6 +9,7 @@ import com.helper.app.core.config.ConfigStore;
 import com.helper.app.core.log.AppLogger;
 import com.helper.app.core.log.PromptAuditStore;
 import com.helper.app.core.plugin.PluginDefinition;
+import com.helper.app.core.memory.MemoryStore;
 import com.helper.app.core.plugin.PluginManager;
 import com.helper.app.core.prompt.OperitPromptTemplates;
 import com.helper.app.core.prompt.PromptContext;
@@ -47,7 +48,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "3.0.0";
+    public static final String KERNEL_VERSION = "1.2.0";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 全面适配 Operit v2.0 内核的架构能力手册。 */
@@ -88,6 +89,7 @@ public final class LocalGateway {
     private final AgentRuntime agentRuntime;
     private final OperitAgentExecutor operitExecutor;
     private final PluginManager pluginManager;
+    private final MemoryStore memoryStore;
 
     private ServerSocket server;
     private Thread acceptThread;
@@ -125,7 +127,8 @@ public final class LocalGateway {
         this.workspaceFs = new WorkspaceFileSystem(sandboxDir);
         this.attachmentManager = new AttachmentManager();
         this.toolRegistry = new ToolRegistry(dataDir, this.logger);
-        BuiltinToolsBootstrap.registerAll(this.toolRegistry, this.tools, this.workspaceFs);
+        this.memoryStore = new MemoryStore(dataDir, this.logger);
+        BuiltinToolsBootstrap.registerAll(this.toolRegistry, this.tools, this.workspaceFs, this.memoryStore);
         this.toolOutputGuard = new ToolOutputGuard(sandboxDir);
         this.agentRuntime = new AgentRuntime(this.toolRegistry, this.toolOutputGuard, this.logger);
         this.operitExecutor = new OperitAgentExecutor(this.toolRegistry, this.toolOutputGuard, this.logger);
@@ -353,6 +356,7 @@ public final class LocalGateway {
                  .put("toolsCount", toolRegistry.count())
                  .put("pluginsCount", pluginManager.count())
                  .put("enabledPluginsCount", pluginManager.enabledCount())
+                 .put("memoriesCount", memoryStore.count())
                  .put("promptHooks", promptEngine.hookCount())
                  .put("logEntries", logger.count())
                  .put("sandboxDir", workspaceFs.root().getAbsolutePath())
@@ -362,6 +366,8 @@ public final class LocalGateway {
         }
         if ("/logs".equals(path)) return logsRoute(method, query);
         if ("/backup".equals(path)) return backupRoute(method, body);
+        if ("/memory".equals(path)) return memoryRoute(method, null, body);
+        if (path.startsWith("/memory/")) return memoryRoute(method, path.substring("/memory/".length()), body);
         if ("/attachments".equals(path)) {
             if (!"GET".equals(method)) return err(405, "method not allowed");
             JSONObject o = new JSONObject();
@@ -545,6 +551,32 @@ public final class LocalGateway {
             try { o.put("ok", true).put("id", id).put("permission", toolRegistry.permissionOf(id)); }
             catch (JSONException ignored) {}
             return json(200, o);
+        }
+        return err(405, "method not allowed");
+    }
+
+    private Response memoryRoute(String method, String rest, byte[] body) {
+        if (rest == null || rest.length() == 0) {
+            if ("GET".equals(method)) {
+                JSONObject o = new JSONObject();
+                try { o.put("memories", memoryStore.listJson()); } catch (JSONException ignored) {}
+                return json(200, o);
+            }
+            if ("POST".equals(method)) {
+                JSONObject d = parse(body);
+                if (d == null) return err(400, "bad json");
+                JSONObject saved = memoryStore.saveMemory(
+                        d.optString("title", ""), d.optString("content", ""), d.optString("tags", ""));
+                if (saved == null) return err(400, "title or content required");
+                JSONObject o = new JSONObject();
+                try { o.put("memory", saved); } catch (JSONException ignored) {}
+                return json(201, o);
+            }
+            return err(405, "method not allowed");
+        }
+        if ("DELETE".equals(method)) {
+            if (!memoryStore.delete(rest)) return err(404, "memory not found");
+            return okJson();
         }
         return err(405, "method not allowed");
     }
@@ -899,7 +931,7 @@ public final class LocalGateway {
     private PromptContext buildPromptContext(
             String agentId, String agentName, String setting, String sessionId,
             String channelId, String modelName, String skillPrompt,
-            String attachmentSummary, String effort, boolean paramOn) {
+            String attachmentSummary, String recalledMemories, String effort, boolean paramOn) {
         PromptContext ctx = new PromptContext();
         ctx.agentId = agentId == null ? "" : agentId;
         ctx.agentName = (agentName == null || agentName.length() == 0) ? "小助手" : agentName;
@@ -921,6 +953,7 @@ public final class LocalGateway {
         ctx.agentLoopEnabled = configStore.prefBoolean("agentLoop", true);
         ctx.skillPrompt = skillPrompt == null ? "" : skillPrompt;
         ctx.attachmentSummary = attachmentSummary == null ? "" : attachmentSummary;
+        ctx.recalledMemories = recalledMemories == null ? "" : recalledMemories;
         ctx.toolsCatalog = toolRegistry.listJson();
         ctx.sandboxDir = workspaceFs.root().getAbsolutePath();
         return ctx;
@@ -964,9 +997,10 @@ public final class LocalGateway {
         configStore.rememberLastChannel(effectiveChannel, effectiveModel);
 
         String attachSummary = attachmentManager.summaryForPrompt(images);
+        String recalledMem = memoryStore.recallForPrompt(upPrompt, 3);
         PromptContext pctx = buildPromptContext(
                 id, agentName, setting, sessionId, effectiveChannel, effectiveModel,
-                skillPrompt, attachSummary, effort, paramOn);
+                skillPrompt, attachSummary, recalledMem, effort, paramOn);
         final SystemPromptEngine.AssemblyResult assembled = promptEngine.assemble(pctx);
         String protocol = pctx.protocol;
 
@@ -1193,9 +1227,10 @@ public final class LocalGateway {
         String effort = normalizeEffort(prefs.optString("reasoningEffort", "high"));
         boolean paramOn = configStore.prefBoolean("reasoningParamOn", false);
 
+        String previewMem = memoryStore.recallForPrompt(vprompt, 3);
         PromptContext pctx = buildPromptContext(
                 agentId, agentName, setting, "", channelId, modelName,
-                skillPrompt, "", effort, paramOn);
+                skillPrompt, "", previewMem, effort, paramOn);
         SystemPromptEngine.AssemblyResult assembled = promptEngine.assemble(pctx);
 
         JSONObject o = new JSONObject();

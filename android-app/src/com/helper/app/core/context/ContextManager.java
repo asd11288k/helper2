@@ -8,10 +8,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Operit 风格上下文治理引擎：
- * 1. 自动过滤历史中的脏消息（失败占位、用户取消记录、空白消息、零宽字符），防止毒化后续对话。
- * 2. 严格对齐 user / assistant 角色交替，避免连续同角色消息导致上游报错或模型逻辑混乱。
- * 3. 按字符/Token 预算执行滑动窗口裁剪，始终保留最新且完整的问答对，防止长对话注意力涣散。
+ * Operit 风格上下文治理与自动摘要引擎：
+ * 1. 自动过滤历史脏消息（报错占位、取消记录、空消息、零宽字符），防止毒化后续对话。
+ * 2. 严格对齐 user / assistant 角色交替。
+ * 3. 超出 Token 预算窗口时，自动将滑出窗口的早期对话提炼为结构化【早期对话记忆摘要】保留在头部，避免长对话“失忆”。
  */
 public final class ContextManager {
     public static final int DEFAULT_MAX_HISTORY_CHARS = 24000;
@@ -23,7 +23,6 @@ public final class ContextManager {
         if (rawHistory == null || rawHistory.length() == 0) return cleaned;
         int budget = maxChars <= 0 ? DEFAULT_MAX_HISTORY_CHARS : maxChars;
 
-        // 1. 过滤脏消息与系统占位，并剥离零宽字符
         List<JSONObject> valid = new ArrayList<JSONObject>();
         for (int i = 0; i < rawHistory.length(); i++) {
             JSONObject m = rawHistory.optJSONObject(i);
@@ -34,7 +33,6 @@ public final class ContextManager {
             if (content.length() == 0) continue;
             if (isDirtySystemPlaceholder(role, content)) continue;
 
-            // 角色合并：避免连续两条同角色消息
             if (!valid.isEmpty()) {
                 JSONObject prev = valid.get(valid.size() - 1);
                 if (role.equals(prev.optString("role", ""))) {
@@ -49,14 +47,13 @@ public final class ContextManager {
             } catch (JSONException ignored) {}
         }
 
-        // 2. 去掉末尾孤立的未回答 user 消息（本轮新问题会单独追加）
         while (!valid.isEmpty() && "user".equals(valid.get(valid.size() - 1).optString("role", ""))) {
             valid.remove(valid.size() - 1);
         }
 
-        // 3. 滑动窗口从最新往回累加，确保在预算内
         List<JSONObject> kept = new ArrayList<JSONObject>();
         int used = 0;
+        int cutIndex = valid.size();
         for (int i = valid.size() - 1; i >= 0; i--) {
             JSONObject item = valid.get(i);
             int len = item.optString("content", "").length();
@@ -65,17 +62,44 @@ public final class ContextManager {
             }
             kept.add(0, item);
             used += len;
+            cutIndex = i;
         }
 
-        // 确保窗口起点为 user（不以半截 assistant 开头）
         while (!kept.isEmpty() && "assistant".equals(kept.get(0).optString("role", ""))) {
             kept.remove(0);
+            cutIndex++;
+        }
+
+        // 若有早期对话被滑出窗口，提炼为 Operit 风格结构化摘要，防止长对话失忆
+        if (cutIndex > 0) {
+            String summary = buildEarlySummary(valid, cutIndex);
+            if (summary.length() > 0) {
+                try {
+                    cleaned.put(new JSONObject().put("role", "user").put("content", summary));
+                    cleaned.put(new JSONObject().put("role", "assistant").put("content", "已了解早期对话摘要，我将结合这些背景继续为你服务。"));
+                } catch (JSONException ignored) {}
+            }
         }
 
         for (int i = 0; i < kept.size(); i++) {
             cleaned.put(kept.get(i));
         }
         return cleaned;
+    }
+
+    private static String buildEarlySummary(List<JSONObject> valid, int cutIndex) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("【早期对话记忆摘要（共浓缩 ").append(cutIndex).append(" 条历史消息）】\n");
+        int shown = 0;
+        for (int i = 0; i < cutIndex && shown < 10; i++) {
+            JSONObject m = valid.get(i);
+            String role = "user".equals(m.optString("role", "")) ? "用户" : "助手";
+            String c = m.optString("content", "").replace('\n', ' ').trim();
+            if (c.length() > 90) c = c.substring(0, 90) + "…";
+            sb.append("- ").append(role).append("：").append(c).append("\n");
+            shown++;
+        }
+        return sb.toString().trim();
     }
 
     private static boolean isDirtySystemPlaceholder(String role, String content) {
