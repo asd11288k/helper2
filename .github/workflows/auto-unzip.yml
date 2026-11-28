@@ -3,7 +3,7 @@ name: Auto Unzip and Build APK
 on:
   push:
     paths:
-      - 'update.zip'
+      - '*.zip'
 
 permissions:
   contents: write
@@ -16,19 +16,24 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Unzip update.zip and commit changes
+      - name: Unzip any root zip and commit changes
         run: |
-          if [ ! -f update.zip ]; then
-            echo "update.zip not found, skipping."
+          shopt -s nullglob
+          zips=(*.zip)
+          if [ ${#zips[@]} -eq 0 ]; then
+            echo "No zip found, skipping."
             exit 0
           fi
-          unzip -o update.zip
-          rm -f update.zip
+          for z in "${zips[@]}"; do
+            echo "Unzipping $z..."
+            unzip -o "$z"
+            rm -f "$z"
+          done
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A
           if ! git diff --cached --quiet; then
-            git commit -m "Auto update from update.zip"
+            git commit -m "Auto update from zip"
             git push
           fi
 
