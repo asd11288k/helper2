@@ -45,7 +45,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "2.0.0";
+    public static final String KERNEL_VERSION = "2.0.1";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 全面适配 Operit v2.0 内核的架构能力手册。 */
@@ -357,6 +357,7 @@ public final class LocalGateway {
             return json(200, o);
         }
         if ("/logs".equals(path)) return logsRoute(method, query);
+        if ("/backup".equals(path)) return backupRoute(method, body);
         if ("/attachments".equals(path)) {
             if (!"GET".equals(method)) return err(405, "method not allowed");
             JSONObject o = new JSONObject();
@@ -540,6 +541,74 @@ public final class LocalGateway {
             try { o.put("ok", true).put("id", id).put("permission", toolRegistry.permissionOf(id)); }
             catch (JSONException ignored) {}
             return json(200, o);
+        }
+        return err(405, "method not allowed");
+    }
+
+    private Response backupRoute(String method, byte[] body) {
+        if ("GET".equals(method)) {
+            JSONObject out = new JSONObject();
+            try {
+                out.put("format", "helper-operit-backup-v1");
+                out.put("exportedAt", System.currentTimeMillis());
+                out.put("kernelVersion", KERNEL_VERSION);
+                out.put("profile", configStore.readProfile());
+                out.put("prefs", configStore.readPrefsJson());
+                out.put("plugins", pluginManager.listJson());
+                if (skills != null) out.put("skills", skills.publicJson());
+                synchronized (store) {
+                    out.put("agents", store.agents());
+                }
+            } catch (JSONException ignored) {}
+            logger.info("CONFIG", "Backup snapshot exported (keys excluded)");
+            return json(200, out);
+        }
+        if ("POST".equals(method)) {
+            JSONObject d = parse(body);
+            if (d == null) return err(400, "备份 JSON 格式无效");
+            int restored = 0;
+            try {
+                JSONObject prof = d.optJSONObject("profile");
+                if (prof != null) {
+                    configStore.writeProfile(prof.optString("content", ""), prof.optBoolean("enabled", true));
+                    restored++;
+                }
+                JSONObject pr = d.optJSONObject("prefs");
+                if (pr != null) {
+                    configStore.mergeAndWritePrefs(pr);
+                    restored++;
+                }
+                JSONArray plgs = d.optJSONArray("plugins");
+                if (plgs != null) {
+                    for (int i = 0; i < plgs.length(); i++) {
+                        JSONObject po = plgs.optJSONObject(i);
+                        if (po != null && po.optString("name", "").trim().length() > 0) {
+                            pluginManager.create(po);
+                            restored++;
+                        }
+                    }
+                    pluginManager.syncToKernel(promptEngine, toolRegistry);
+                }
+                JSONArray sks = d.optJSONArray("skills");
+                if (sks != null && skills != null) {
+                    for (int i = 0; i < sks.length(); i++) {
+                        JSONObject so = sks.optJSONObject(i);
+                        if (so == null) continue;
+                        String nm = so.optString("name", "").trim();
+                        String pmpt = so.optString("prompt", "").trim();
+                        if (nm.length() > 0 && pmpt.length() > 0 && !skills.nameExists(nm, null)) {
+                            skills.create(nm, so.optString("note", ""), pmpt);
+                            restored++;
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                return err(400, "恢复失败: " + e.getMessage());
+            }
+            logger.info("CONFIG", "Backup restored items=" + restored);
+            JSONObject res = new JSONObject();
+            try { res.put("ok", true).put("restored", restored); } catch (JSONException ignored) {}
+            return json(200, res);
         }
         return err(405, "method not allowed");
     }

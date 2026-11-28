@@ -323,6 +323,14 @@
   #logsBackBtn, #logsRefreshBtn { border: 1px solid var(--line); background: var(--panel2); color: var(--text); border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
   #logsBody { flex: 1; overflow-y: auto; padding: 14px 12px calc(20px + env(safe-area-inset-bottom)); }
   .plg-type { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 5px; background: var(--panel2); color: var(--accent); border: 1px solid var(--line); margin-left: 6px; }
+  .md-code { background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; font-family: monospace; font-size: 12px; }
+  .md-pre-wrap { position: relative; margin: 6px 0; }
+  .md-pre { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow-x: auto; font-family: monospace; font-size: 12px; line-height: 1.5; margin: 0; white-space: pre; }
+  .md-copy-btn { position: absolute; top: 6px; right: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--sub); border-radius: 6px; padding: 2px 7px; font-size: 11px; cursor: pointer; }
+  .tool-cat { display: inline-block; font-size: 10px; padding: 1px 5px; border-radius: 5px; background: var(--panel2); color: var(--sub); border: 1px solid var(--line); margin-left: 6px; }
+  #toolTestModal, #backupModal { position: fixed; inset: 0; z-index: 90; background: rgba(15,23,42,.45); display: none; align-items: center; justify-content: center; padding: 16px; }
+  .m-box { width: 100%; max-width: 440px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: 0 12px 32px rgba(0,0,0,.22); }
+  .m-box textarea { width: 100%; box-sizing: border-box; margin: 8px 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); font-size: 12px; font-family: monospace; }
   .plg-form { display: none; margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
   .plg-form input, .plg-form select, .plg-form textarea { width: 100%; box-sizing: border-box; margin: 6px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); font-size: 13px; font-family: inherit; }
   #promptBar { display: flex; align-items: center; gap: 8px; padding: 12px 16px;
@@ -682,6 +690,12 @@
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
           <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.1.45</span></div>
+          <div class="about-row"><span class="k">内核架构</span><span class="v" id="aboutKernel">Operit Core 2.0.1</span></div>
+          <div class="opt-row" style="margin-top:6px">
+            <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
+              <div class="tip">一键导出/导入智能体、技能、插件与设定（不含 API 密钥）。</div></div>
+            <button id="openBackupBtn" class="btn ghost small">备份/恢复</button>
+          </div>
           <!-- v1.1.24 #1：连点版本号 7 次解锁测试模式三开关（默认隐藏） -->
           <div id="devSection" style="display:none">
             <div class="opt-row">
@@ -898,6 +912,7 @@
     <div id="logsBar">
       <button id="logsBackBtn">← 返回</button>
       <div class="st">内核运行日志</div>
+      <button id="logsCopyBtn" class="btn ghost small">复制</button>
       <button id="logsRefreshBtn">刷新</button>
     </div>
     <div id="logsBody"></div>
@@ -907,7 +922,34 @@
   <div id="msgMenu">
     <button id="mmCopy">复制</button>
     <button id="mmEdit">编辑</button>
+    <button id="mmRegen">重新生成</button>
     <button id="mmDel" class="mm-del">删除</button>
+  </div>
+  <div id="toolTestModal">
+    <div class="m-box">
+      <div style="font-size:15px;font-weight:600" id="ttTitle">工具测试</div>
+      <div class="tip" id="ttHint">可选 JSON 参数（留空将使用默认参数）</div>
+      <textarea id="ttArgs" rows="3" placeholder="{}"></textarea>
+      <pre id="ttResult" style="max-height:32vh;overflow:auto;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:11px;white-space:pre-wrap;word-break:break-all;display:none"></pre>
+      <div class="frow" style="margin-top:8px">
+        <button id="ttCloseBtn" class="btn ghost small">关闭</button>
+        <button id="ttRunBtn" class="btn small">立即执行</button>
+      </div>
+    </div>
+  </div>
+  <div id="backupModal">
+    <div class="m-box">
+      <div style="font-size:15px;font-weight:600">数据备份与恢复</div>
+      <div class="tip">导出不含 API 密钥。点击「导出备份」生成 JSON 并复制保存；粘贴备份 JSON 后点「恢复数据」即可导入。</div>
+      <textarea id="backupText" rows="8" placeholder="点击下方「导出备份」获取数据，或粘贴之前保存的 JSON 备份..."></textarea>
+      <div class="tip" id="backupTip"></div>
+      <div class="frow" style="margin-top:8px;flex-wrap:wrap;gap:6px">
+        <button id="bkCloseBtn" class="btn ghost small">关闭</button>
+        <button id="bkExportBtn" class="btn ghost small">导出备份</button>
+        <button id="bkCopyBtn" class="btn ghost small">复制</button>
+        <button id="bkImportBtn" class="btn small">恢复数据</button>
+      </div>
+    </div>
   </div>
   <div id="msgEdit">
     <div class="me-box">
@@ -1297,9 +1339,43 @@ function msgMenuText() {
 }
 /** v1.1.20 #3：气泡文本渲染。无激活 token 时走原 textContent（零行为改变）；
  *  含 @\u200b名\u200b 时转义后把 token 渲染为黄色高亮，且切会话后历史同样重建。 */
+function renderSafeMarkdown(raw) {
+  const s = String(raw || '');
+  const blocks = [];
+  let tmp = s.replace(/```([a-zA-Z0-9_+-]*)\n?([\s\S]*?)```/g, function(_, lang, code) {
+    const idx = blocks.length;
+    blocks.push(code);
+    return '@@CODEBLOCK_' + idx + '@@';
+  });
+  let out = escHtml(tmp);
+  out = out.replace(/@\u200b([^\u200b]+)\u200b/g, '<span class="hl">@$1</span>');
+  out = out.replace(/`([^`\n]+)`/g, '<code class="md-code">$1</code>');
+  out = out.replace(/\*\*([^\n*]+?)\*\*/g, '<strong>$1</strong>');
+  for (let i = 0; i < blocks.length; i++) {
+    const codeHtml = '<div class="md-pre-wrap"><button class="md-copy-btn" data-cb="' + i + '">复制</button><pre class="md-pre">' + escHtml(blocks[i]) + '</pre></div>';
+    out = out.replace('@@CODEBLOCK_' + i + '@@', codeHtml);
+  }
+  return { html: out, blocks: blocks };
+}
 function setBubbleText(d, text) {
-  if (String(text).indexOf('\u200b') < 0) { d.textContent = text; return; }
-  d.innerHTML = escHtml(text).replace(/@\u200b([^\u200b]+)\u200b/g, '<span class="hl">@$1</span>');
+  const s = String(text || '');
+  const isAi = d && d.className && (d.className.indexOf('ai') >= 0 || d.className.indexOf('ans') >= 0);
+  if (isAi && (s.indexOf('**') >= 0 || s.indexOf('`') >= 0)) {
+    const r = renderSafeMarkdown(s);
+    d.innerHTML = r.html;
+    if (d.querySelectorAll) {
+      d.querySelectorAll('.md-copy-btn').forEach(btn => {
+        const idx = parseInt(btn.getAttribute('data-cb'), 10);
+        btn.addEventListener('click', ev => {
+          ev.stopPropagation();
+          copyTextSafe(r.blocks[idx] || '', btn);
+        });
+      });
+    }
+    return;
+  }
+  if (s.indexOf('\u200b') < 0) { d.textContent = s; return; }
+  d.innerHTML = escHtml(s).replace(/@\u200b([^\u200b]+)\u200b/g, '<span class="hl">@$1</span>');
 }
 function copyMsgText(text) {
   try {
@@ -2305,9 +2381,10 @@ function renderToolList() {
     row.className = 'sk-item';
     const main = document.createElement('div');
     main.className = 'sk-main';
+    const catMap = { web: '网络', file: '文件', system: '系统', plugin: '插件' };
     const nm = document.createElement('div');
     nm.className = 'sk-name';
-    nm.textContent = '@' + t.name + (t.id ? ' (' + t.id + ')' : '');
+    nm.innerHTML = escHtml('@' + t.name) + (t.category ? '<span class="tool-cat">' + escHtml(catMap[t.category] || t.category) + '</span>' : '');
     const meta = document.createElement('div');
     meta.className = 'sk-meta';
     meta.textContent = t.desc || '';
@@ -2328,6 +2405,12 @@ function renderToolList() {
           if (r.ok) { t.permission = nextPerm; renderToolList(); }
         } catch (e) {}
       });
+      const tbtn = document.createElement('button');
+      tbtn.className = 'btn ghost small';
+      tbtn.textContent = '测';
+      tbtn.style.marginRight = '6px';
+      tbtn.addEventListener('click', () => openToolTest(t.id, t.name, t.params || '{}'));
+      row.appendChild(tbtn);
       row.appendChild(sw);
     }
     box.appendChild(row);
@@ -2383,6 +2466,18 @@ function renderPluginList() {
         if (r.ok) { loadPlugins(); loadTools(); }
       } catch (e) {}
     });
+    if (p.type === 'http_tool' && p.toolId) {
+      const tst = document.createElement('button');
+      tst.className = 'btn ghost small';
+      tst.textContent = '测';
+      tst.addEventListener('click', () => openToolTest(p.toolId, p.name, p.paramsSpec || '{}'));
+      actions.appendChild(tst);
+    }
+    const edt = document.createElement('button');
+    edt.className = 'btn ghost small';
+    edt.textContent = '改';
+    edt.addEventListener('click', () => openPluginEdit(p));
+    actions.appendChild(edt);
     const del = document.createElement('button');
     del.className = 'btn ghost small';
     del.textContent = '删';
@@ -2405,11 +2500,31 @@ function openPlugins() {
   loadPlugins();
 }
 function closePlugins() { slideClose($('pluginsPage')); }
+let editingPluginId = null;
+function openPluginEdit(p) {
+  editingPluginId = p ? p.id : null;
+  $('plgName').value = p ? (p.name || '') : '';
+  $('plgType').value = p ? (p.type || 'prompt_hook') : 'prompt_hook';
+  $('plgDesc').value = p ? (p.description || '') : '';
+  $('plgContent').value = p ? (p.content || '') : '';
+  $('plgToolId').value = p ? (p.toolId || '') : '';
+  $('plgMethod').value = p ? (p.httpMethod || 'GET') : 'GET';
+  $('plgUrl').value = p ? (p.httpUrl || '') : '';
+  $('plgParams').value = p ? (p.paramsSpec || '{}') : '{}';
+  const isHttp = $('plgType').value === 'http_tool';
+  $('plgHookFields').style.display = isHttp ? 'none' : '';
+  $('plgHttpFields').style.display = isHttp ? '' : 'none';
+  $('pluginForm').style.display = 'block';
+}
 if ($('pluginAddBtn')) $('pluginAddBtn').addEventListener('click', () => {
-  const f = $('pluginForm');
-  f.style.display = f.style.display === 'block' ? 'none' : 'block';
+  if ($('pluginForm').style.display === 'block' && !editingPluginId) {
+    $('pluginForm').style.display = 'none';
+  } else {
+    openPluginEdit(null);
+  }
 });
 if ($('plgCancelBtn')) $('plgCancelBtn').addEventListener('click', () => {
+  editingPluginId = null;
   $('pluginForm').style.display = 'none';
 });
 if ($('plgType')) $('plgType').addEventListener('change', () => {
@@ -2432,16 +2547,90 @@ if ($('plgSaveBtn')) $('plgSaveBtn').addEventListener('click', async () => {
     paramsSpec: ($('plgParams').value || '{}').trim()
   };
   try {
-    const r = await fetch(API + '/plugins', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const url = editingPluginId ? (API + '/plugins/' + encodeURIComponent(editingPluginId)) : (API + '/plugins');
+    const method = editingPluginId ? 'PUT' : 'POST';
+    const r = await fetch(url, {
+      method, headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
     if (r.ok) {
-      $('plgName').value = ''; $('plgDesc').value = ''; $('plgContent').value = '';
-      $('plgToolId').value = ''; $('plgUrl').value = ''; $('plgParams').value = '';
+      editingPluginId = null;
       $('pluginForm').style.display = 'none';
       loadPlugins(); loadTools();
     }
+  } catch (e) {}
+});
+
+let testingToolId = '';
+function openToolTest(toolId, toolName, defaultParams) {
+  testingToolId = toolId;
+  $('ttTitle').textContent = '一键测试 · ' + (toolName || toolId);
+  $('ttArgs').value = defaultParams || '{}';
+  $('ttResult').style.display = 'none';
+  $('ttResult').textContent = '';
+  $('toolTestModal').style.display = 'flex';
+}
+if ($('ttCloseBtn')) $('ttCloseBtn').addEventListener('click', () => { $('toolTestModal').style.display = 'none'; });
+if ($('ttRunBtn')) $('ttRunBtn').addEventListener('click', async () => {
+  let args = {};
+  try {
+    const raw = ($('ttArgs').value || '').trim();
+    if (raw) args = JSON.parse(raw);
+  } catch (e) {
+    $('ttResult').style.display = 'block';
+    $('ttResult').textContent = '参数不是合法 JSON：' + e.message;
+    return;
+  }
+  $('ttResult').style.display = 'block';
+  $('ttResult').textContent = '正在执行…';
+  try {
+    const r = await fetch(API + '/tools', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: testingToolId, args })
+    });
+    const d = await r.json();
+    $('ttResult').textContent = JSON.stringify(d, null, 2);
+  } catch (e) {
+    $('ttResult').textContent = '执行失败：' + e.message;
+  }
+});
+
+if ($('openBackupBtn')) $('openBackupBtn').addEventListener('click', () => {
+  $('backupTip').textContent = '';
+  $('backupModal').style.display = 'flex';
+});
+if ($('bkCloseBtn')) $('bkCloseBtn').addEventListener('click', () => { $('backupModal').style.display = 'none'; });
+if ($('bkExportBtn')) $('bkExportBtn').addEventListener('click', async () => {
+  $('backupTip').textContent = '正在导出…';
+  try {
+    const r = await fetch(API + '/backup');
+    const d = await r.json();
+    $('backupText').value = JSON.stringify(d, null, 2);
+    $('backupTip').textContent = '导出成功（已自动剔除 API 密钥），可点击复制保存。';
+  } catch (e) { $('backupTip').textContent = '导出失败：网关未响应'; }
+});
+if ($('bkCopyBtn')) $('bkCopyBtn').addEventListener('click', () => copyTextSafe($('backupText').value, $('bkCopyBtn')));
+if ($('bkImportBtn')) $('bkImportBtn').addEventListener('click', async () => {
+  const raw = ($('backupText').value || '').trim();
+  if (!raw) { $('backupTip').textContent = '请先粘贴备份 JSON'; return; }
+  try {
+    const r = await fetch(API + '/backup', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: raw
+    });
+    const d = await r.json();
+    if (r.ok && d.ok) {
+      $('backupTip').textContent = '恢复成功（共导入 ' + (d.restored || 0) + ' 项），已自动刷新！';
+      loadPlugins(); loadTools(); loadSkills();
+    } else {
+      $('backupTip').textContent = '恢复失败：' + (d.error || '格式错误');
+    }
+  } catch (e) { $('backupTip').textContent = '恢复失败：' + e.message; }
+});
+if ($('logsCopyBtn')) $('logsCopyBtn').addEventListener('click', async () => {
+  try {
+    const r = await fetch(API + '/logs');
+    const d = await r.json();
+    copyTextSafe(JSON.stringify(d.items || [], null, 2), $('logsCopyBtn'));
   } catch (e) {}
 });
 
@@ -2791,6 +2980,12 @@ async function loadAbout() {
     $('aboutUrl').textContent = d.projectUrl || 'https://github.com/asd11288k/helper';
     $('aboutAuthor').textContent = d.author || '子兮';
     $('aboutVersion').textContent = d.version || '1.1.45';
+    fetch(API + '/runtime/info').then(r2 => r2.ok ? r2.json() : null).then(rt => {
+      if (rt && $('aboutKernel')) {
+        $('aboutKernel').textContent = 'Operit Core ' + (rt.kernelVersion || '2.0.1') +
+          ' · ' + (rt.toolsCount || 0) + ' 工具 · ' + (rt.enabledPluginsCount || 0) + '/' + (rt.pluginsCount || 0) + ' 插件';
+      }
+    }).catch(() => {});
   } catch (e) { /* 保留 HTML 里的默认值 */ }
 }
 
@@ -3052,6 +3247,30 @@ $('mmEdit').addEventListener('click', () => {
   $('msgEdit').style.display = 'flex';
   closeMsgMenu();
 });
+if ($('mmRegen')) $('mmRegen').addEventListener('click', async () => {
+  const idx = msgMenuIdx;
+  closeMsgMenu();
+  if (!currentId || idx < 1) return;
+  try {
+    const r = await fetch(API + '/agents/' + currentId);
+    const d = await r.json();
+    const ag = d.agent || {};
+    const ss = ag.sessions || [];
+    const curS = ss.find(s => s.id === currentSessionId) || ss[0] || {};
+    const msgs = curS.messages || ag.messages || [];
+    let prevUser = '';
+    for (let i = idx - 1; i >= 0; i--) {
+      if (msgs[i] && msgs[i].role === 'user') { prevUser = String(msgs[i].content || '').replace(/\u200b/g, ''); break; }
+    }
+    if (!prevUser) return;
+    await fetch(API + '/agents/' + currentId + '/messages/' + idx, {
+      method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId: currentSessionId })
+    });
+    await selectAgent(currentId, currentSessionId);
+    if (inputEl) { inputEl.value = prevUser; send(); }
+  } catch (e) {}
+});
 $('mmDel').addEventListener('click', () => {
   const idx = msgMenuIdx; closeMsgMenu(); deleteHistoryMessage(idx);
 });
@@ -3104,6 +3323,7 @@ function applyTestModeUI() {
   $('devRowPromptViewer').style.display = testMode ? '' : 'none';
   $('devRowPromptHistory').style.display = testMode ? '' : 'none';
   $('devRowPromptOverride').style.display = testMode ? '' : 'none';
+  if ($('devRowRuntimeLogs')) $('devRowRuntimeLogs').style.display = testMode ? '' : 'none';
   $('pmPrompt').style.display = (testMode && promptViewerOn) ? '' : 'none';
   $('pmPromptHist').style.display = (testMode && promptHistoryOn) ? '' : 'none';
 }
@@ -3436,6 +3656,7 @@ function swipeLayer() {
   if (isPageVisible($('skillsPage'))) return 'skills';
   if (isPageVisible($('toolsPage'))) return 'tools';
   if (isPageVisible($('pluginsPage'))) return 'plugins';
+  if (isPageVisible($('logsPage'))) return 'logs';
   if (isPageVisible($('promptPage'))) return 'prompt';
   if (isPageVisible(settingsPageEl)) return 'settings';
   if (sidebarEl && !sidebarEl.classList.contains('collapsed')) return 'list';
@@ -3445,7 +3666,7 @@ function swipeLayer() {
 // 覆盖页 el 映射
 function layerEl(lay) {
   return lay === 'user' ? $('userPage') : lay === 'skills' ? skillsPageEl : lay === 'tools' ? $('toolsPage')
-    : lay === 'plugins' ? $('pluginsPage') : lay === 'prompt' ? $('promptPage') : lay === 'settings' ? settingsPageEl : null;
+    : lay === 'plugins' ? $('pluginsPage') : lay === 'logs' ? $('logsPage') : lay === 'prompt' ? $('promptPage') : lay === 'settings' ? settingsPageEl : null;
 }
 // —— 跟手平移底层工具 ——
 function winW() { return (document.documentElement && document.documentElement.clientWidth) || (window.innerWidth) || 360; }

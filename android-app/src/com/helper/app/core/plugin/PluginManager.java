@@ -267,7 +267,7 @@ public final class PluginManager {
                 PluginDefinition.TYPE_PROMPT_HOOK,
                 "示例提示词钩子插件：开启后要求 AI 每次回答都先给出一句话结论，再列关键步骤。",
                 false,
-                "每次回复请严格遵循：第一行用加粗给出一句话核心结论，随后用不超过 4 条要点说明依据或执行步骤。",
+                "仅在回答复杂问题、分析或方案建议时：先给出一句话核心结论，随后用不超过 4 条要点说明依据或步骤；普通打招呼和闲聊保持自然简短即可。",
                 "", "", "GET", "{}"));
         items.add(new PluginDefinition(
                 "plg_sample_ip",
