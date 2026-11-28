@@ -328,6 +328,12 @@
   .md-pre { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow-x: auto; font-family: monospace; font-size: 12px; line-height: 1.5; margin: 0; white-space: pre; }
   .md-copy-btn { position: absolute; top: 6px; right: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--sub); border-radius: 6px; padding: 2px 7px; font-size: 11px; cursor: pointer; }
   .tool-cat { display: inline-block; font-size: 10px; padding: 1px 5px; border-radius: 5px; background: var(--panel2); color: var(--sub); border: 1px solid var(--line); margin-left: 6px; }
+  .mem-item { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-top: 8px; background: var(--panel2); }
+  .mem-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+  .mem-body { font-size: 12px; color: var(--sub); margin-top: 4px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+  .mem-tags { font-size: 11px; color: var(--accent); margin-top: 4px; }
+  #scrollBottomBtn { position: fixed; right: 16px; bottom: 84px; z-index: 35; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--text); box-shadow: 0 4px 12px rgba(15,23,42,.16); font-size: 16px; cursor: pointer; display: none; align-items: center; justify-content: center; }
+  .tc-pill { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); margin: 3px 4px 3px 0; }
   #toolTestModal, #backupModal { position: fixed; inset: 0; z-index: 90; background: rgba(15,23,42,.45); display: none; align-items: center; justify-content: center; padding: 16px; }
   .m-box { width: 100%; max-width: 440px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: 0 12px 32px rgba(0,0,0,.22); }
   .m-box textarea { width: 100%; box-sizing: border-box; margin: 8px 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); font-size: 12px; font-family: monospace; }
@@ -690,7 +696,7 @@
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
           <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.1.45</span></div>
-          <div class="about-row"><span class="k">内核架构</span><span class="v" id="aboutKernel">Operit Core 1.2.0</span></div>
+          <div class="about-row"><span class="k">内核架构</span><span class="v" id="aboutKernel">Operit Core 1.2.1</span></div>
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
               <div class="tip">一键导出/导入智能体、技能、插件与设定（不含 API 密钥）。</div></div>
@@ -756,9 +762,27 @@
         </div>
         <div id="userHint" class="tip" style="margin-top:8px"></div>
       </div>
+      <div class="card" style="margin-top:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h4 style="margin:0">AI 长期记忆库</h4>
+          <button id="memAddToggleBtn" class="btn ghost small">+ 记一条</button>
+        </div>
+        <div class="tip" style="margin-top:4px">跨会话自动召回：AI 会在这里沉淀你的偏好与重要背景，你也可以随时手动增删。</div>
+        <div id="memAddForm" class="plg-form">
+          <input id="memTitle" placeholder="记忆标题（如：回复风格偏好）" />
+          <textarea id="memContent" rows="3" placeholder="具体内容（如：平时喜欢简短口语化回答）"></textarea>
+          <input id="memTags" placeholder="标签（可选，逗号分隔，如：偏好,风格）" />
+          <div class="frow" style="margin-top:6px">
+            <button id="memCancelBtn" class="btn ghost small">取消</button>
+            <button id="memSaveBtn" class="btn small">保存记忆</button>
+          </div>
+        </div>
+        <div id="memList"></div>
+      </div>
     </div>
   </div>
 
+  <button id="scrollBottomBtn" title="回到底部">↓</button>
   <!-- v1.1.27 #4：测试模式修改系统提示词（全局指南 / 操作手册），复用用户页版式 -->
   <div id="promptOverridePage">
     <div id="promptOverrideBar">
@@ -2900,7 +2924,7 @@ function openSettings() {
   loadSettingsData();
 }
 function loadSettingsData() { switchTab('Models'); loadChannels(); loadPrefs(); loadAbout(); }   // v1.1.42 #5：跟手进入设置时单独加载数据(不走 slideOpen 的 CSS 动画)
-function closeSettings() { slideClose(settingsPageEl); }
+function closeSettings() { slideClose(settingsPageEl); setTimeout(() => switchTab('Models', false), 240); }
 function applyTheme(theme) {
   currentTheme = theme === 'dark' ? 'dark' : 'light';
   document.body.className = currentTheme === 'dark' ? 'dark' : '';
@@ -2986,7 +3010,7 @@ async function loadAbout() {
     $('aboutVersion').textContent = d.version || '1.1.45';
     fetch(API + '/runtime/info').then(r2 => r2.ok ? r2.json() : null).then(rt => {
       if (rt && $('aboutKernel')) {
-        $('aboutKernel').textContent = 'Operit Core ' + (rt.kernelVersion || '1.2.0') +
+        $('aboutKernel').textContent = 'Operit Core ' + (rt.kernelVersion || '1.2.1') +
           ' · ' + (rt.toolsCount || 0) + ' 工具 · ' + (rt.enabledPluginsCount || 0) + '/' + (rt.pluginsCount || 0) + ' 插件';
       }
     }).catch(() => {});
@@ -2994,7 +3018,71 @@ async function loadAbout() {
 }
 
 // ---------- #17 用户设定 ----------
+async function loadMemories() {
+  const box = $('memList');
+  if (!box) return;
+  try {
+    const r = await fetch(API + '/memory');
+    if (!r.ok) return;
+    const items = (await r.json()).memories || [];
+    box.innerHTML = '';
+    if (!items.length) {
+      box.innerHTML = '<div class="tip" style="margin-top:8px">暂无长期记忆。聊天时对小助手说“记住……”或点右上角「+ 记一条」即可添加。</div>';
+      return;
+    }
+    items.forEach(m => {
+      const el = document.createElement('div');
+      el.className = 'mem-item';
+      el.innerHTML = '<div class="mem-head"><span>' + escHtml(m.title || '未命名记忆') + '</span></div>' +
+        '<div class="mem-body">' + escHtml(m.content || '') + '</div>' +
+        (m.tags ? '<div class="mem-tags">#' + escHtml(m.tags) + '</div>' : '');
+      const del = document.createElement('button');
+      del.className = 'btn ghost small';
+      del.textContent = '删';
+      del.addEventListener('click', async () => {
+        if (!(await askConfirm('确定删除这条长期记忆吗？', '删除', '取消'))) return;
+        const r2 = await fetch(API + '/memory/' + encodeURIComponent(m.id), { method: 'DELETE' });
+        if (r2.ok) loadMemories();
+      });
+      el.querySelector('.mem-head').appendChild(del);
+      box.appendChild(el);
+    });
+  } catch (e) {}
+}
+if ($('memAddToggleBtn')) $('memAddToggleBtn').addEventListener('click', () => {
+  const f = $('memAddForm');
+  f.style.display = f.style.display === 'block' ? 'none' : 'block';
+});
+if ($('memCancelBtn')) $('memCancelBtn').addEventListener('click', () => { $('memAddForm').style.display = 'none'; });
+if ($('memSaveBtn')) $('memSaveBtn').addEventListener('click', async () => {
+  const title = ($('memTitle').value || '').trim();
+  const content = ($('memContent').value || '').trim();
+  const tags = ($('memTags').value || '').trim();
+  if (!title && !content) return;
+  try {
+    const r = await fetch(API + '/memory', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, content, tags })
+    });
+    if (r.ok) {
+      $('memTitle').value = ''; $('memContent').value = ''; $('memTags').value = '';
+      $('memAddForm').style.display = 'none';
+      loadMemories();
+    }
+  } catch (e) {}
+});
+if (typeof chatEl !== 'undefined' && chatEl && chatEl.addEventListener && $('scrollBottomBtn')) {
+  chatEl.addEventListener('scroll', () => {
+    const gap = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight;
+    $('scrollBottomBtn').style.display = gap > 180 ? 'flex' : 'none';
+  });
+  $('scrollBottomBtn').addEventListener('click', () => {
+    chatEl.scrollTop = chatEl.scrollHeight;
+    $('scrollBottomBtn').style.display = 'none';
+  });
+}
 function openUserPage() {
+  loadMemories();
   slideOpen($('userPage'));
   closeChannelPicker(); closePlusMenu(); closeAtList();
   loadUserProfile();
@@ -3660,6 +3748,7 @@ function swipeLayer() {
   if (isPageVisible($('skillsPage'))) return 'skills';
   if (isPageVisible($('toolsPage'))) return 'tools';
   if (isPageVisible($('pluginsPage'))) return 'plugins';
+  if (isPageVisible($('promptOverridePage'))) return 'promptOverride';
   if (isPageVisible($('logsPage'))) return 'logs';
   if (isPageVisible($('promptPage'))) return 'prompt';
   if (isPageVisible(settingsPageEl)) return 'settings';
@@ -3670,7 +3759,7 @@ function swipeLayer() {
 // 覆盖页 el 映射
 function layerEl(lay) {
   return lay === 'user' ? $('userPage') : lay === 'skills' ? skillsPageEl : lay === 'tools' ? $('toolsPage')
-    : lay === 'plugins' ? $('pluginsPage') : lay === 'logs' ? $('logsPage') : lay === 'prompt' ? $('promptPage') : lay === 'settings' ? settingsPageEl : null;
+    : lay === 'plugins' ? $('pluginsPage') : lay === 'promptOverride' ? $('promptOverridePage') : lay === 'logs' ? $('logsPage') : lay === 'prompt' ? $('promptPage') : lay === 'settings' ? settingsPageEl : null;
 }
 // —— 跟手平移底层工具 ——
 function winW() { return (document.documentElement && document.documentElement.clientWidth) || (window.innerWidth) || 360; }
@@ -3723,7 +3812,7 @@ document.addEventListener('touchmove', (ev) => {
   const W = winW();
   if (swLayer === 'chat') {
     if (dx > 0) { swKind = 'list'; sidebarPreviewW(dx); }                       // 右滑拉列表(width)
-    else { if (swKind !== 'setIn') { swKind = 'setIn'; dragPeekPage(settingsPageEl); } setX(settingsPageEl, Math.max(0, W + dx)); } // 左滑设置推进来
+    else { if (swKind !== 'setIn') { swKind = 'setIn'; switchTab('Models', false); dragPeekPage(settingsPageEl); } setX(settingsPageEl, Math.max(0, W + dx)); } // 左滑设置推进来
   } else if (swLayer === 'list') {
     swKind = 'list'; sidebarPreviewW(SIDEBAR_W + dx);                           // 左滑收列表
   } else if (swLayer === 'settings') {
@@ -3737,10 +3826,13 @@ document.addEventListener('touchmove', (ev) => {
       // 单次拖拽最多跨一格：夹在 [basePx-TW, basePx+TW] 且不出首尾格
       const lo = Math.max(-(N - 1) * TW, swBasePx - TW), hi = Math.min(0, swBasePx + TW);
       trackPlace(Math.max(lo, Math.min(hi, swBasePx + dx)), false);
-    } else {
+    } else if (idx === 0 && dx > 0) {
       swKind = 'pageOut';
       trackPlace(swBasePx, false);   // 保证轨道归位（避免半途改向留下的偏移）
-      setX(settingsPageEl, dx > 0 ? Math.max(0, dx) : Math.max(-W, dx));   // 边界：整页跟手滑出
+      setX(settingsPageEl, Math.max(0, dx));   // 仅第一页（模型设置）允许右滑退出回主对话
+    } else {
+      swKind = 'edgeLock';           // 最右侧「关于」页已到边界，禁止继续左滑退出回主对话
+      trackPlace(swBasePx, false);
     }
   } else if (swEl) { // 覆盖页右滑整页跟手滑出
     swKind = 'pageOut'; setX(swEl, Math.max(0, dx));
@@ -3766,14 +3858,15 @@ const swipeEnd = (ev) => {
       if (dx <= -TH && idx < SETTINGS_TABS.length - 1) ni = idx + 1;
       else if (dx >= TH && idx > 0) ni = idx - 1;
       switchTab(SETTINGS_TABS[ni], true);   // 吸附(带 .22s ease)；ni===idx 时即"弹回本格"
-    } else if (kind === 'pageOut') {   // 边界整页退出：滑到位关闭回对话
-      // v1.1.43 #1：修复 bug——退出设置不再 sidebarSetOpen(true)（此前会自动展开智能体列表）
-      if ((dx >= TH) || (dx <= -TH)) settleX(settingsPageEl, dx >= TH ? winW() : -winW(), function () { settingsPageEl.style.display = 'none'; clearX(settingsPageEl); });
+    } else if (kind === 'pageOut') {   // 仅第一页右滑退出回主对话，关闭后确保停留在第一页
+      if (dx >= TH) settleX(settingsPageEl, winW(), function () { settingsPageEl.style.display = 'none'; clearX(settingsPageEl); switchTab('Models', false); });
       else settleX(settingsPageEl, 0, function () { clearX(settingsPageEl); });
     }
-  } else if (el) { // 覆盖页退出回上层
-    if (kind === 'pageOut' && dx >= TH) dragSettleOut(el, true), sidebarSetOpen(true);
-    else dragSettleOut(el, false);
+  } else if (el) { // 覆盖页退出回上层（从设置进入的 promptOverride/logs 关闭回设置页，不拉出侧栏）
+    if (kind === 'pageOut' && dx >= TH) {
+      dragSettleOut(el, true);
+      if (lay !== 'promptOverride' && lay !== 'logs') sidebarSetOpen(true);
+    } else dragSettleOut(el, false);
   }
 };
 document.addEventListener('touchend', swipeEnd, { passive: true });
