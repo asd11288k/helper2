@@ -19,8 +19,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Operit 风格统一工具注册表与权限控制中心。
- * 负责工具元数据注册、权限策略（auto / deny）持久化、以及带日志审计的统一执行入口。
+ * Operit 风格统一工具注册表与权限控制中心（支持插件工具动态热插拔）。
  */
 public final class ToolRegistry {
     private static final Charset UTF8 = Charset.forName("UTF-8");
@@ -48,6 +47,17 @@ public final class ToolRegistry {
         }
         definitions.add(def);
         executors.put(def.id, executor);
+    }
+
+    public synchronized void unregisterByCategory(String category) {
+        if (category == null) return;
+        for (int i = definitions.size() - 1; i >= 0; i--) {
+            if (category.equals(definitions.get(i).category)) {
+                String id = definitions.get(i).id;
+                definitions.remove(i);
+                executors.remove(id);
+            }
+        }
     }
 
     public synchronized String permissionOf(String toolId) {
@@ -94,7 +104,7 @@ public final class ToolRegistry {
         }
         if (ToolDefinition.PERM_DENY.equals(perm)) {
             if (logger != null) logger.warn("TOOL", "Tool blocked by permission policy: " + toolId);
-            return errJson("工具 [" + toolId + "] 已被权限策略禁用，请在工具权限设置中允许后再试。");
+            return errJson("工具 [" + toolId + "] 已被权限策略禁用，请在工具页开启后再试。");
         }
         long t0 = System.currentTimeMillis();
         try {

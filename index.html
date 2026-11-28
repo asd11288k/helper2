@@ -317,7 +317,14 @@
   /* 需求③⑤：侧边栏三入口 + 工具/插件页（复用技能页样式）—— v1.1.24 #3：四按钮 margin 已并入上方统一规则 */
   #toolsPage, #pluginsPage { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: none; flex-direction: column; }
   /* v1.1.24 #1：提示词查看器页（复用工具页版式） */
-  #promptPage { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: none; flex-direction: column; }
+  #promptPage, #logsPage { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: none; flex-direction: column; }
+  #logsBar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--line); flex-shrink: 0; }
+  #logsBar .st { font-size: 16px; font-weight: 600; flex: 1; }
+  #logsBackBtn, #logsRefreshBtn { border: 1px solid var(--line); background: var(--panel2); color: var(--text); border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+  #logsBody { flex: 1; overflow-y: auto; padding: 14px 12px calc(20px + env(safe-area-inset-bottom)); }
+  .plg-type { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 5px; background: var(--panel2); color: var(--accent); border: 1px solid var(--line); margin-left: 6px; }
+  .plg-form { display: none; margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .plg-form input, .plg-form select, .plg-form textarea { width: 100%; box-sizing: border-box; margin: 6px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); font-size: 13px; font-family: inherit; }
   #promptBar { display: flex; align-items: center; gap: 8px; padding: 12px 16px;
     background: var(--panel); border-bottom: 1px solid var(--line); flex-shrink: 0; }
   #promptBar .st { font-size: 16px; font-weight: 600; flex: 1; }
@@ -697,6 +704,11 @@
                 <div class="tip">编辑全局指南与操作手册（仅测试模式生效，下次对话起注入）。</div></div>
               <button id="devPromptOverrideBtn" class="btn ghost small">编辑</button>
             </div>
+            <div id="devRowRuntimeLogs" class="opt-row">
+              <div><div style="font-size:14px;font-weight:600">运行日志</div>
+                <div class="tip">查看 Operit 内核实时运行日志、重试记录与工具执行耗时。</div></div>
+              <button id="devRuntimeLogsBtn" class="btn ghost small">查看</button>
+            </div>
           </div>
          </div>
         </div>
@@ -842,18 +854,53 @@
     <div id="promptBody"></div>
   </div>
 
-  <!-- 需求③：插件页（暂无插件） -->
+  <!-- Operit ToolPkg 轻量插件页 -->
   <div id="pluginsPage">
     <div id="pluginsBar">
       <button id="pluginsBackBtn">← 返回</button>
       <div class="st">插件</div>
+      <button id="pluginAddBtn" class="btn ghost small">+ 新建</button>
     </div>
     <div id="pluginsBody">
       <div class="card">
         <h4>插件列表</h4>
+        <div class="tip">支持「提示词钩子」和「自定义 HTTP 工具」两类插件，开启后实时生效。</div>
         <div id="pluginsEmpty">暂无插件。插件是可扩展的第三方能力，后续版本会在这里出现。</div>
+        <div id="pluginList"></div>
+        <div id="pluginForm" class="plg-form">
+          <div style="font-size:14px;font-weight:600;margin-bottom:4px">新建插件</div>
+          <input id="plgName" placeholder="插件名称（如：天气查询 / 摘要规范）" />
+          <select id="plgType">
+            <option value="prompt_hook">提示词钩子（Prompt Hook）</option>
+            <option value="http_tool">自定义 HTTP 工具（HTTP Tool）</option>
+          </select>
+          <input id="plgDesc" placeholder="简短描述（可选）" />
+          <div id="plgHookFields">
+            <textarea id="plgContent" rows="4" placeholder="提示词注入内容（支持 {{current_date}} 等变量）"></textarea>
+          </div>
+          <div id="plgHttpFields" style="display:none">
+            <input id="plgToolId" placeholder="工具 ID（英文，如 get_weather）" />
+            <select id="plgMethod"><option value="GET">GET</option><option value="POST">POST</option></select>
+            <input id="plgUrl" placeholder="请求 URL（支持 {{参数名}} 占位符）" />
+            <input id="plgParams" placeholder='参数说明 JSON（如 {"city":"城市名"}）' />
+          </div>
+          <div class="frow" style="margin-top:8px">
+            <button id="plgCancelBtn" class="btn ghost small">取消</button>
+            <button id="plgSaveBtn" class="btn small">保存插件</button>
+          </div>
+        </div>
       </div>
     </div>
+  </div>
+
+  <!-- Operit 内核独立运行日志页（测试模式入口） -->
+  <div id="logsPage">
+    <div id="logsBar">
+      <button id="logsBackBtn">← 返回</button>
+      <div class="st">内核运行日志</div>
+      <button id="logsRefreshBtn">刷新</button>
+    </div>
+    <div id="logsBody"></div>
   </div>
 
   <!-- #10：长按历史消息菜单（复制 / 编辑 / 删除） -->
@@ -2260,12 +2307,29 @@ function renderToolList() {
     main.className = 'sk-main';
     const nm = document.createElement('div');
     nm.className = 'sk-name';
-    nm.textContent = '@' + t.name;
+    nm.textContent = '@' + t.name + (t.id ? ' (' + t.id + ')' : '');
     const meta = document.createElement('div');
     meta.className = 'sk-meta';
     meta.textContent = t.desc || '';
     main.appendChild(nm); main.appendChild(meta);
     row.appendChild(main);
+    if (t.id) {
+      const denied = t.permission === 'deny';
+      const sw = document.createElement('div');
+      sw.className = 'switch' + (denied ? '' : ' on');
+      sw.setAttribute('role', 'switch');
+      sw.addEventListener('click', async () => {
+        const nextPerm = denied ? 'auto' : 'deny';
+        try {
+          const r = await fetch(API + '/tools/permissions', {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: t.id, permission: nextPerm })
+          });
+          if (r.ok) { t.permission = nextPerm; renderToolList(); }
+        } catch (e) {}
+      });
+      row.appendChild(sw);
+    }
     box.appendChild(row);
   });
 }
@@ -2275,11 +2339,120 @@ function openTools() {
   loadTools();
 }
 function closeTools() { slideClose($('toolsPage')); }
+
+let pluginItems = [];
+async function loadPlugins() {
+  try {
+    const r = await fetch(API + '/plugins', { method: 'GET' });
+    if (!r.ok) return;
+    pluginItems = (await r.json()).plugins || [];
+    renderPluginList();
+  } catch (e) {}
+}
+function renderPluginList() {
+  const box = $('pluginList');
+  const empty = $('pluginsEmpty');
+  if (!box) return;
+  box.innerHTML = '';
+  if (empty) empty.style.display = pluginItems.length ? 'none' : '';
+  pluginItems.forEach(p => {
+    const row = document.createElement('div');
+    row.className = 'sk-item';
+    const main = document.createElement('div');
+    main.className = 'sk-main';
+    const nm = document.createElement('div');
+    nm.className = 'sk-name';
+    nm.innerHTML = escHtml(p.name) + '<span class="plg-type">' +
+      (p.type === 'http_tool' ? 'HTTP工具' : '提示词钩子') + '</span>';
+    const meta = document.createElement('div');
+    meta.className = 'sk-meta';
+    meta.textContent = p.description || (p.type === 'http_tool' ? (p.httpMethod + ' ' + p.httpUrl) : (p.content || '').slice(0, 60));
+    main.appendChild(nm); main.appendChild(meta);
+    row.appendChild(main);
+
+    const actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;align-items:center;gap:8px;flex-shrink:0';
+    const sw = document.createElement('div');
+    sw.className = 'switch' + (p.enabled ? ' on' : '');
+    sw.addEventListener('click', async () => {
+      try {
+        const r = await fetch(API + '/plugins/' + encodeURIComponent(p.id) + '/enable', {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled: !p.enabled })
+        });
+        if (r.ok) { loadPlugins(); loadTools(); }
+      } catch (e) {}
+    });
+    const del = document.createElement('button');
+    del.className = 'btn ghost small';
+    del.textContent = '删';
+    del.addEventListener('click', async () => {
+      if (!(await askConfirm('确定删除插件「' + p.name + '」吗？', '删除', '取消'))) return;
+      try {
+        const r = await fetch(API + '/plugins/' + encodeURIComponent(p.id), { method: 'DELETE' });
+        if (r.ok) { loadPlugins(); loadTools(); }
+      } catch (e) {}
+    });
+    actions.appendChild(sw); actions.appendChild(del);
+    row.appendChild(actions);
+    box.appendChild(row);
+  });
+}
 function openPlugins() {
   slideOpen($('pluginsPage'));
   closeChannelPicker(); closePlusMenu(); closeAtList();
+  if ($('pluginForm')) $('pluginForm').style.display = 'none';
+  loadPlugins();
 }
 function closePlugins() { slideClose($('pluginsPage')); }
+if ($('pluginAddBtn')) $('pluginAddBtn').addEventListener('click', () => {
+  const f = $('pluginForm');
+  f.style.display = f.style.display === 'block' ? 'none' : 'block';
+});
+if ($('plgCancelBtn')) $('plgCancelBtn').addEventListener('click', () => {
+  $('pluginForm').style.display = 'none';
+});
+if ($('plgType')) $('plgType').addEventListener('change', () => {
+  const isHttp = $('plgType').value === 'http_tool';
+  $('plgHookFields').style.display = isHttp ? 'none' : '';
+  $('plgHttpFields').style.display = isHttp ? '' : 'none';
+});
+if ($('plgSaveBtn')) $('plgSaveBtn').addEventListener('click', async () => {
+  const name = ($('plgName').value || '').trim();
+  if (!name) return;
+  const type = $('plgType').value;
+  const payload = {
+    name, type,
+    description: ($('plgDesc').value || '').trim(),
+    enabled: true,
+    content: ($('plgContent').value || '').trim(),
+    toolId: ($('plgToolId').value || '').trim(),
+    httpMethod: $('plgMethod').value,
+    httpUrl: ($('plgUrl').value || '').trim(),
+    paramsSpec: ($('plgParams').value || '{}').trim()
+  };
+  try {
+    const r = await fetch(API + '/plugins', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (r.ok) {
+      $('plgName').value = ''; $('plgDesc').value = ''; $('plgContent').value = '';
+      $('plgToolId').value = ''; $('plgUrl').value = ''; $('plgParams').value = '';
+      $('pluginForm').style.display = 'none';
+      loadPlugins(); loadTools();
+    }
+  } catch (e) {}
+});
+
+function openLogsPage() {
+  slideOpen($('logsPage'));
+  renderRuntimeLogs($('logsBody'), 'ALL');
+}
+function closeLogsPage() { slideClose($('logsPage')); }
+if ($('logsBackBtn')) $('logsBackBtn').addEventListener('click', closeLogsPage);
+if ($('logsRefreshBtn')) $('logsRefreshBtn').addEventListener('click', () => renderRuntimeLogs($('logsBody'), 'ALL'));
+if ($('devRuntimeLogsBtn')) $('devRuntimeLogsBtn').addEventListener('click', openLogsPage);
 
 // ---------- 需求⑩：+ 菜单 ----------
 let plusOutsideListener = null;
@@ -2796,6 +2969,7 @@ function onHardwareBack() {
   if ($('plusMenu').style.display === 'block') { closePlusMenu(); return; }
   if ($('atList').style.display === 'block') { closeAtList(); return; }
   if (modalEl.style.display === 'flex') { closeModal(); return; }
+  if ($('logsPage') && $('logsPage').style.display === 'flex') { closeLogsPage(); return; }
   if ($('promptPage').style.display === 'flex') { closePromptPage(); return; }
   if ($('toolsPage').style.display === 'flex') { closeTools(); return; }
   if ($('pluginsPage').style.display === 'flex') { closePlugins(); return; }

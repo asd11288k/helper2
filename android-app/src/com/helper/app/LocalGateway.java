@@ -6,6 +6,8 @@ import com.helper.app.core.attachment.WorkspaceFileSystem;
 import com.helper.app.core.config.ConfigStore;
 import com.helper.app.core.log.AppLogger;
 import com.helper.app.core.log.PromptAuditStore;
+import com.helper.app.core.plugin.PluginDefinition;
+import com.helper.app.core.plugin.PluginManager;
 import com.helper.app.core.prompt.OperitPromptTemplates;
 import com.helper.app.core.prompt.PromptContext;
 import com.helper.app.core.prompt.PromptHook;
@@ -43,7 +45,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "2.0.0-stage2";
+    public static final String KERNEL_VERSION = "2.0.0";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 全面适配 Operit v2.0 内核的架构能力手册。 */
@@ -82,6 +84,7 @@ public final class LocalGateway {
     private final ToolRegistry toolRegistry;
     private final ToolOutputGuard toolOutputGuard;
     private final AgentRuntime agentRuntime;
+    private final PluginManager pluginManager;
 
     private ServerSocket server;
     private Thread acceptThread;
@@ -122,9 +125,12 @@ public final class LocalGateway {
         BuiltinToolsBootstrap.registerAll(this.toolRegistry, this.tools, this.workspaceFs);
         this.toolOutputGuard = new ToolOutputGuard(sandboxDir);
         this.agentRuntime = new AgentRuntime(this.toolRegistry, this.toolOutputGuard, this.logger);
+        this.pluginManager = new PluginManager(dataDir, this.logger);
+        this.pluginManager.syncToKernel(this.promptEngine, this.toolRegistry);
 
         this.logger.info("GATEWAY", "Operit kernel initialized: " + KERNEL_VERSION
-                + " (tools=" + this.toolRegistry.count() + ")");
+                + " (tools=" + this.toolRegistry.count()
+                + ", plugins=" + this.pluginManager.count() + ")");
     }
 
     public SystemPromptEngine promptEngine() { return promptEngine; }
@@ -341,6 +347,8 @@ public final class LocalGateway {
                 o.put("kernelVersion", KERNEL_VERSION)
                  .put("architecture", "operit-inspired-java-core")
                  .put("toolsCount", toolRegistry.count())
+                 .put("pluginsCount", pluginManager.count())
+                 .put("enabledPluginsCount", pluginManager.enabledCount())
                  .put("promptHooks", promptEngine.hookCount())
                  .put("logEntries", logger.count())
                  .put("sandboxDir", workspaceFs.root().getAbsolutePath())
@@ -384,6 +392,8 @@ public final class LocalGateway {
             try { o.put("providers", Providers.list()); } catch (JSONException ignored) {}
             return json(200, o);
         }
+        if ("/plugins".equals(path)) return pluginsRoute(method, null, body);
+        if (path.startsWith("/plugins/")) return pluginsRoute(method, path.substring("/plugins/".length()), body);
         if ("/tools/permissions".equals(path)) {
             return toolPermissionsRoute(method, body);
         }
@@ -462,6 +472,55 @@ public final class LocalGateway {
             return agentsItemRoute(method, path.substring("/agents/".length()), body);
         }
         return err(404, "not found");
+    }
+
+    private Response pluginsRoute(String method, String rest, byte[] body) {
+        if (rest == null || rest.length() == 0) {
+            if ("GET".equals(method)) {
+                JSONObject o = new JSONObject();
+                try { o.put("plugins", pluginManager.listJson()); } catch (JSONException ignored) {}
+                return json(200, o);
+            }
+            if ("POST".equals(method)) {
+                JSONObject d = parse(body);
+                if (d == null) return err(400, "bad json");
+                if (d.optString("name", "").trim().length() == 0) return err(400, "name required");
+                PluginDefinition p = pluginManager.create(d);
+                pluginManager.syncToKernel(promptEngine, toolRegistry);
+                JSONObject o = new JSONObject();
+                try { o.put("plugin", p.toJson()); } catch (JSONException ignored) {}
+                return json(201, o);
+            }
+            return err(405, "method not allowed");
+        }
+        if (rest.endsWith("/enable")) {
+            if (!"PUT".equals(method)) return err(405, "method not allowed");
+            String id = rest.substring(0, rest.length() - "/enable".length());
+            JSONObject d = parse(body);
+            if (d == null) return err(400, "bad json");
+            PluginDefinition p = pluginManager.setEnabled(id, d.optBoolean("enabled", true));
+            if (p == null) return err(404, "plugin not found");
+            pluginManager.syncToKernel(promptEngine, toolRegistry);
+            JSONObject o = new JSONObject();
+            try { o.put("plugin", p.toJson()); } catch (JSONException ignored) {}
+            return json(200, o);
+        }
+        if ("PUT".equals(method)) {
+            JSONObject d = parse(body);
+            if (d == null) return err(400, "bad json");
+            PluginDefinition p = pluginManager.update(rest, d);
+            if (p == null) return err(404, "plugin not found");
+            pluginManager.syncToKernel(promptEngine, toolRegistry);
+            JSONObject o = new JSONObject();
+            try { o.put("plugin", p.toJson()); } catch (JSONException ignored) {}
+            return json(200, o);
+        }
+        if ("DELETE".equals(method)) {
+            if (!pluginManager.delete(rest)) return err(404, "plugin not found");
+            pluginManager.syncToKernel(promptEngine, toolRegistry);
+            return okJson();
+        }
+        return err(405, "method not allowed");
     }
 
     private Response toolPermissionsRoute(String method, byte[] body) {
