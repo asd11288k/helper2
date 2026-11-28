@@ -1,0 +1,58 @@
+name: Auto Unzip and Build APK
+
+on:
+  push:
+    paths:
+      - 'update.zip'
+
+permissions:
+  contents: write
+
+jobs:
+  unzip-and-build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Unzip update.zip and commit changes
+        run: |
+          if [ ! -f update.zip ]; then
+            echo "update.zip not found, skipping."
+            exit 0
+          fi
+          unzip -o update.zip
+          rm -f update.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Auto update from update.zip"
+            git push
+          fi
+
+      - name: Install Android CLI toolchain & JDK 17
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            aapt android-sdk-platform-23 dalvik-exchange apksigner zipalign openjdk-17-jdk-headless
+
+      - name: Restore keystore if configured
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > android-app/keystore.jks
+          fi
+
+      - name: Build APK
+        run: |
+          cd android-app
+          bash build.sh
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: helper-apk
+          path: android-app/dist/helper.apk
