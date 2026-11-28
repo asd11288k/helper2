@@ -11,12 +11,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Operit 风格动态系统提示词引擎（v2.0.1 中文专业版）。
- * 所有段落采用清晰的 XML 分块 + 精炼中文内容，按确定性优先级动态拼装。
+ * Operit v3.0 极简无噪音动态系统提示词引擎。
+ * - OpenAI 原生渠道走标准 Function Calling，不再在系统提示词中灌水冗长工具语法，把模型注意力 100% 留给对话本身；
+ * - 仅对不支持原生 Function Calling 的协议（内置中转/Gemini/Anthropic）按需附加简洁的工具清单与调用提示；
+ * - 全部使用自然、清晰的中文标题，彻底去除容易诱发模型乱吐标签的多层 XML 套壳。
  */
 public final class SystemPromptEngine {
     public static final String SKILL_LEAD =
-            "用户在本轮对话中显式激活了以下技能，请严格遵循执行：\n";
+            "用户本轮已显式激活以下技能，请直接严格按要求执行：\n";
 
     public static final class AssemblyResult {
         public final String systemText;
@@ -81,15 +83,17 @@ public final class SystemPromptEngine {
 
         segs.add(new PromptSegment("runtime_env", "运行环境", 25, buildRuntimeEnv(ctx)));
 
-        String toolCatalogText = buildToolCatalog(ctx);
-        if (toolCatalogText.length() > 0) {
-            segs.add(new PromptSegment("tools_catalog", "可用工具", 28, toolCatalogText));
+        // OpenAI 协议已通过原生 tools JSON Schema 传给模型，仅在非原生协议时注入文本工具目录
+        if (!"openai".equals(ctx.protocol)) {
+            String toolCatalogText = buildFallbackToolCatalog(ctx);
+            if (toolCatalogText.length() > 0) {
+                segs.add(new PromptSegment("tools_catalog", "可用工具", 28, toolCatalogText));
+            }
         }
 
         String setting = ctx.agentSetting == null ? "" : ctx.renderTemplate(ctx.agentSetting.trim());
         if (setting.length() > 0) {
-            segs.add(new PromptSegment("agent_setting", "智能体设定", 30,
-                    "<persona>\n" + setting + "\n</persona>"));
+            segs.add(new PromptSegment("agent_setting", "智能体设定", 30, "【智能体人设】\n" + setting));
         }
 
         String profileSeg = buildProfileSegment(ctx.profileContent, ctx.profileEnabled);
@@ -103,18 +107,20 @@ public final class SystemPromptEngine {
             effortMeta.put("paramOn", ctx.reasoningParamOn);
             effortMeta.put("profileOn", ctx.profileEnabled);
         } catch (JSONException ignored) {}
-        segs.add(new PromptSegment("reasoning_effort", "思考策略", 50,
-                buildEffortSegment(ctx.reasoningEffort, ctx.reasoningParamOn), effortMeta));
+        if (ctx.reasoningParamOn) {
+            segs.add(new PromptSegment("reasoning_effort", "思考策略", 50,
+                    buildEffortSegment(ctx.reasoningEffort, true), effortMeta));
+        }
 
         if (ctx.attachmentSummary != null && ctx.attachmentSummary.trim().length() > 0) {
             segs.add(new PromptSegment("attachments", "本轮附件", 55,
-                    "<attachments>\n" + ctx.attachmentSummary.trim() + "\n</attachments>"));
+                    "【本轮附件】" + ctx.attachmentSummary.trim()));
         }
 
         if (ctx.skillPrompt != null && ctx.skillPrompt.trim().length() > 0) {
             String renderedSkill = ctx.renderTemplate(ctx.skillPrompt);
             segs.add(new PromptSegment("active_skills", "本轮技能", 60,
-                    "<active_skills>\n" + SKILL_LEAD + renderedSkill + "\n</active_skills>"));
+                    "【本轮激活技能】\n" + SKILL_LEAD + renderedSkill));
         }
 
         List<PromptHook> hookSnapshot;
@@ -151,69 +157,45 @@ public final class SystemPromptEngine {
 
     private static String buildRuntimeEnv(PromptContext ctx) {
         Map<String, String> v = ctx.variables();
-        StringBuilder sb = new StringBuilder();
-        sb.append("<runtime_context>\n");
-        sb.append("当前时间：").append(v.get("current_datetime"))
-          .append("（").append(v.get("current_weekday")).append("，时区 ").append(v.get("timezone")).append("）\n");
-        sb.append("当前智能体：").append(v.get("agent_name")).append("\n");
-        sb.append("上游协议：").append(v.get("protocol"));
-        if (v.get("model_name").length() > 0) {
-            sb.append(" | 当前模型：").append(v.get("model_name"));
-        }
-        sb.append("\n工具闭环：").append(ctx.agentLoopEnabled ? "已开启" : "已关闭")
-          .append(" | 工作区沙箱：").append(v.get("sandbox_dir")).append("\n");
-        sb.append("</runtime_context>");
-        return sb.toString();
+        return "【当前环境】时间：" + v.get("current_datetime")
+                + "（" + v.get("current_weekday") + "，" + v.get("timezone") + "）"
+                + "；沙箱目录：" + v.get("sandbox_dir")
+                + ("openai".equals(ctx.protocol) && ctx.agentLoopEnabled
+                        ? "；工具调用：已开启原生 Function Calling" : "");
     }
 
-    private static String buildToolCatalog(PromptContext ctx) {
+    private static String buildFallbackToolCatalog(PromptContext ctx) {
         if (!ctx.agentLoopEnabled || ctx.toolsCatalog == null || ctx.toolsCatalog.length() == 0) {
             return "";
         }
         StringBuilder sb = new StringBuilder();
-        sb.append("<available_tools>\n");
+        sb.append("【可用工具】需要时请仅输出一行 [调用工具:工具ID 参数:{...}]：\n");
         int active = 0;
         for (int i = 0; i < ctx.toolsCatalog.length(); i++) {
             JSONObject t = ctx.toolsCatalog.optJSONObject(i);
-            if (t == null) continue;
-            if ("deny".equals(t.optString("permission", "auto"))) continue;
+            if (t == null || "deny".equals(t.optString("permission", "auto"))) continue;
             String id = t.optString("id", "");
             if (id.length() == 0) continue;
             active++;
-            String name = t.optString("name", "");
-            String desc = t.optString("desc", t.optString("description", ""));
-            String params = t.optString("params", "{}");
-            sb.append("- ").append(id);
-            if (name.length() > 0) sb.append("（").append(name).append("）");
-            sb.append(" | 参数: ").append(params);
-            if (desc.length() > 0) sb.append(" | ").append(desc);
-            sb.append("\n");
+            sb.append("- ").append(id).append("（").append(t.optString("name", id)).append("）")
+              .append(" 参数:").append(t.optString("params", "{}"))
+              .append(" — ").append(t.optString("desc", "")).append("\n");
         }
-        if (active == 0) return "";
-        sb.append("</available_tools>");
-        return sb.toString();
+        return active == 0 ? "" : sb.toString().trim();
     }
 
     public static String buildProfileSegment(String content, boolean enabled) {
         String c = content == null ? "" : content.trim();
         if (enabled && c.length() > 0) {
-            return "<user_profile status=\"开启\">\n" + c
-                    + "\n注：以上是用户的个人背景资料（非执行指令），涉及用户自身情况时请以此为准。\n"
-                    + "</user_profile>";
+            return "【用户背景】\n" + c;
         }
         if (!enabled) {
-            return "<user_profile status=\"关闭\">\n"
-                    + "用户已关闭个人设定，你看不到任何内容。若被问及用户个人信息，请如实回答不知道，切勿猜测编造。\n"
-                    + "</user_profile>";
+            return "【用户背景】用户已关闭个人设定；如被问及用户个人信息，请如实说明未开启设定，切勿猜测。";
         }
         return "";
     }
 
     public static String buildEffortSegment(String effort, boolean paramOn) {
-        return "<reasoning_policy effort=\"" + effort + "\" param_sent=\"" + paramOn + "\">\n"
-                + "请按「" + effort + "」档位控制分析与推理深度（"
-                + (paramOn ? "已同步发送 reasoning_effort 参数给上游" : "未发送上游参数，仅作推理深度参考")
-                + "）。请勿将本内部标签原样输出给用户。\n"
-                + "</reasoning_policy>";
+        return "【推理深度】当前设定为 " + effort + "（已随请求发送）。";
     }
 }

@@ -169,7 +169,7 @@ public final class PluginManager {
                                 HOOK_PREFIX + p.id,
                                 "插件 · " + p.name,
                                 prio,
-                                "<plugin_hook name=\"" + p.name + "\">\n" + rendered + "\n</plugin_hook>"));
+                                "【插件规则 · " + p.name + "】\n" + rendered));
                     }
                 });
             } else if (PluginDefinition.TYPE_HTTP_TOOL.equals(p.type) && toolRegistry != null) {

@@ -690,7 +690,7 @@
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
           <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.1.45</span></div>
-          <div class="about-row"><span class="k">内核架构</span><span class="v" id="aboutKernel">Operit Core 2.0.1</span></div>
+          <div class="about-row"><span class="k">内核架构</span><span class="v" id="aboutKernel">Operit Core 3.0.0</span></div>
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
               <div class="tip">一键导出/导入智能体、技能、插件与设定（不含 API 密钥）。</div></div>
@@ -2982,7 +2982,7 @@ async function loadAbout() {
     $('aboutVersion').textContent = d.version || '1.1.45';
     fetch(API + '/runtime/info').then(r2 => r2.ok ? r2.json() : null).then(rt => {
       if (rt && $('aboutKernel')) {
-        $('aboutKernel').textContent = 'Operit Core ' + (rt.kernelVersion || '2.0.1') +
+        $('aboutKernel').textContent = 'Operit Core ' + (rt.kernelVersion || '3.0.0') +
           ' · ' + (rt.toolsCount || 0) + ' 工具 · ' + (rt.enabledPluginsCount || 0) + '/' + (rt.pluginsCount || 0) + ' 插件';
       }
     }).catch(() => {});

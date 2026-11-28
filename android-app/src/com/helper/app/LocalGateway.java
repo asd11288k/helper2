@@ -1,6 +1,8 @@
 package com.helper.app;
 
 import com.helper.app.core.agent.AgentRuntime;
+import com.helper.app.core.agent.OperitAgentExecutor;
+import com.helper.app.core.context.ContextManager;
 import com.helper.app.core.attachment.AttachmentManager;
 import com.helper.app.core.attachment.WorkspaceFileSystem;
 import com.helper.app.core.config.ConfigStore;
@@ -45,7 +47,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "2.0.1";
+    public static final String KERNEL_VERSION = "3.0.0";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 全面适配 Operit v2.0 内核的架构能力手册。 */
@@ -84,6 +86,7 @@ public final class LocalGateway {
     private final ToolRegistry toolRegistry;
     private final ToolOutputGuard toolOutputGuard;
     private final AgentRuntime agentRuntime;
+    private final OperitAgentExecutor operitExecutor;
     private final PluginManager pluginManager;
 
     private ServerSocket server;
@@ -125,6 +128,7 @@ public final class LocalGateway {
         BuiltinToolsBootstrap.registerAll(this.toolRegistry, this.tools, this.workspaceFs);
         this.toolOutputGuard = new ToolOutputGuard(sandboxDir);
         this.agentRuntime = new AgentRuntime(this.toolRegistry, this.toolOutputGuard, this.logger);
+        this.operitExecutor = new OperitAgentExecutor(this.toolRegistry, this.toolOutputGuard, this.logger);
         this.pluginManager = new PluginManager(dataDir, this.logger);
         this.pluginManager.syncToKernel(this.promptEngine, this.toolRegistry);
 
@@ -948,7 +952,7 @@ public final class LocalGateway {
         String setting = snapshot.optString("setting", "");
         String agentName = snapshot.optString("name", "小助手");
         final String upPrompt = stripZeroWidth(prompt);
-        final JSONArray hist = cleanHistForUpstream(hist0);
+        final JSONArray hist = ContextManager.prepareHistory(hist0, ContextManager.DEFAULT_MAX_HISTORY_CHARS);
 
         String effectiveChannel = (channelId == null || channelId.length() == 0)
                 ? (channels == null ? "builtin" : channels.defaultId()) : channelId;
@@ -985,7 +989,40 @@ public final class LocalGateway {
 
         String answer;
         JSONArray toolTrace = new JSONArray();
-        if (configStore.prefBoolean("agentLoop", true)) {
+        boolean loopOn = configStore.prefBoolean("agentLoop", true);
+        if ("openai".equals(protocol)) {
+            String baseUrl = "";
+            String apiKey = "";
+            String chosenModel = effectiveModel;
+            String chErr = null;
+            if (channels == null) {
+                baseUrl = settings.baseUrl();
+                apiKey = settings.apiKey();
+                chosenModel = settings.model();
+            } else {
+                JSONObject ch = channels.find(effectiveChannel);
+                if (ch == null) {
+                    chErr = "未配置上游：所选渠道不存在，请到设置里重新选择";
+                } else if (!ch.optBoolean("enabled", true)) {
+                    chErr = "未配置上游：该渠道已停用";
+                } else {
+                    baseUrl = ch.optString("baseUrl", "");
+                    apiKey = ch.optString("apiKey", "");
+                    chosenModel = pickChannelModel(ch, model);
+                }
+            }
+            if (chErr != null) {
+                answer = chErr;
+            } else if (baseUrl.length() == 0 || chosenModel == null || chosenModel.length() == 0) {
+                answer = "未配置上游：请在设置里补全该渠道的 Base URL 和模型名";
+            } else {
+                String effParam = paramOn ? effort : "";
+                answer = operitExecutor.runOpenAiNative(
+                        baseUrl, apiKey, chosenModel,
+                        assembled.systemText, hist, upPrompt, images,
+                        effParam, loopOn, toolTrace);
+            }
+        } else if (loopOn) {
             answer = agentRuntime.run(upPrompt, new AgentRuntime.UpstreamInvoker() {
                 public String invoke(String p, JSONArray extra) {
                     return callUpstreamWithSystem(channelId, p, hist, assembled.systemText, model, images, extra);
