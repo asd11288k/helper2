@@ -735,9 +735,9 @@ public final class LocalGateway {
             if (s == null) return;
             String curName = s.optString("name", "").trim();
             boolean isDefault = curName.length() == 0 || "会话".equals(curName) || "新会话".equals(curName)
-                    || curName.matches("^会话\s*\d+$");
+                    || curName.matches("^会话\\s*\\d+$");
             if (!isDefault) return;
-            String clean = userPrompt == null ? "" : userPrompt.replaceAll("\s+", " ").trim();
+            String clean = userPrompt == null ? "" : userPrompt.replaceAll("\\s+", " ").trim();
             if (clean.length() < 2) return;
             String title = clean.length() > 12 ? clean.substring(0, 12) + "…" : clean;
             store.renameSession(agentId, s.optString("id", sessionId), title);
@@ -758,8 +758,7 @@ public final class LocalGateway {
                 JSONObject m = msgs.optJSONObject(i);
                 if (m == null) continue;
                 String r = "user".equals(m.optString("role", "")) ? "用户" : "AI";
-                String c = stripZeroWidth(m.optString("content", "")).replace('
-', ' ').trim();
+                String c = stripZeroWidth(m.optString("content", "")).replace('\n', ' ').trim();
                 if (c.length() > 140) c = c.substring(0, 140) + "…";
                 if (c.length() > 0) sb.append(r).append("：").append(c).append("\n");
             }
