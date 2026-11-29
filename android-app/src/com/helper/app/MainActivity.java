@@ -411,6 +411,16 @@ public class MainActivity extends Activity {
         ws.setTextZoom(100);                    // v1.2.3：锁定缩放，防止系统大字体撑爆顶栏与输入栏
         ws.setSupportZoom(false);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        // v1.2.9：拦截非输入区原生系统长按识字/复制菜单（避免长按删除智能体触发手机复制），保留输入框粘贴
+        web.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                WebView.HitTestResult hit = web.getHitTestResult();
+                int type = hit != null ? hit.getType() : WebView.HitTestResult.UNKNOWN_TYPE;
+                if (type == WebView.HitTestResult.EDIT_TEXT_TYPE) return false;
+                return true;
+            }
+        });
         web.addJavascriptInterface(new ThemeBridge(), "AppBridge");
         web.setWebViewClient(new WebViewClient() {
             @Override
