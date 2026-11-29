@@ -194,7 +194,7 @@ public final class BuiltinToolsBootstrap {
                 new ToolDefinition(
                         "restore_file_backup", "恢复备份文件", "file",
                         "按 backup_id 将误删或覆盖前的沙箱文件恢复回原路径",
-                        "{"backup_id":"从 list_file_backups 获取的备份ID"}",
+                        "{\"backup_id\":\"从 list_file_backups 获取的备份ID\"}",
                         ToolDefinition.PERM_AUTO),
                 new ToolExecutor() {
                     public JSONObject execute(JSONObject args) throws Exception {
@@ -206,7 +206,7 @@ public final class BuiltinToolsBootstrap {
                 new ToolDefinition(
                         "read_logs", "查看运行日志", "system",
                         "读取应用最近脱敏后的内核运行日志（排查报错、中断原因与工具执行记录，对齐 Operit）",
-                        "{"limit":40,"level":"","keyword":""}",
+                        "{\"limit\":40,\"level\":\"\",\"keyword\":\"\"}",
                         ToolDefinition.PERM_AUTO),
                 new ToolExecutor() {
                     public JSONObject execute(JSONObject args) throws Exception {
