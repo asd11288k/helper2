@@ -1200,8 +1200,10 @@ public final class LocalGateway {
                 String numStr = idxStr.substring(0, idxStr.length() - "/truncate".length());
                 int tIdx;
                 try { tIdx = Integer.parseInt(numStr); } catch (Exception e) { return err(400, "bad index"); }
+                JSONObject td = parse(body);
+                String tsid = td == null ? "" : td.optString("sessionId", "");
                 synchronized (store) {
-                    if (!store.truncateFrom(aid, sid, tIdx)) return err(400, "invalid index");
+                    if (!store.truncateFrom(aid, tsid, tIdx)) return err(400, "invalid index");
                     return okJson();
                 }
             }
