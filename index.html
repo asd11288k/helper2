@@ -155,7 +155,7 @@
     position: absolute; inset: 0; background: transparent; color: var(--text); pointer-events: none;
     overflow-y: auto; user-select: none; border: none;
   }
-  #inputMirror .hl { background: #fde047; color: #713f12; border-radius: 3px; }
+  #inputMirror .hl { background: var(--accent-soft2, rgba(59,130,246,.14)); color: var(--accent); border-radius: 6px; padding: 0 3px; font-weight: 500; }
   #input {
     position: relative; z-index: 1; color: transparent; caret-color: var(--text);
     background: transparent; -webkit-text-fill-color: transparent;
@@ -702,6 +702,382 @@
   #channelPicker .pk-models { display: none; }
   #channelPicker .pk-models.open { display: block; margin: 2px 0 6px 8px;
     border-left: 2px solid var(--line); padding-left: 4px; }
+
+  /* ===== v1.2.8 全页面唯美美学大升级（主题色全域适配 + 零黄色高亮 + Operit 置顶思考条） ===== */
+  :root {
+    --accent-soft: rgba(59,130,246,.08);
+    --accent-soft2: rgba(59,130,246,.14);
+    --accent-border: rgba(59,130,246,.24);
+    --bg-top: #f8faff;
+    --bg-bot: #f2f5fc;
+  }
+  /* 全局消除 Android WebView 刺眼黄色/橙色焦点框 */
+  input:focus, textarea:focus, select:focus, button:focus { outline: none !important; }
+  body { background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bot) 100%) !important; color: var(--text); }
+  body.dark { background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bot) 100%) !important; }
+
+  /* 1) 主顶栏 & 全部子页面毛玻璃顶栏统一唯美风格 */
+  header,
+  #settingsBar, #userBar, #skillsBar, #toolsBar, #pluginsBar,
+  #logsBar, #promptBar, #wsFilesBar, #promptOverrideBar {
+    background: rgba(255,255,255,.82) !important;
+    backdrop-filter: blur(20px) saturate(1.4);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
+    color: var(--text) !important;
+    border-bottom: 1px solid rgba(15,23,42,.06) !important;
+    box-shadow: 0 2px 14px rgba(15,23,42,.03) !important;
+    padding: 12px 14px !important;
+  }
+  body.dark header,
+  body.dark #settingsBar, body.dark #userBar, body.dark #skillsBar,
+  body.dark #toolsBar, body.dark #pluginsBar, body.dark #logsBar,
+  body.dark #promptBar, body.dark #wsFilesBar, body.dark #promptOverrideBar {
+    background: rgba(13,20,36,.84) !important;
+    border-bottom-color: rgba(255,255,255,.07) !important;
+    box-shadow: 0 2px 14px rgba(0,0,0,.22) !important;
+  }
+  #settingsBar .st, #userBar .st, #skillsBar .st, #toolsBar .st,
+  #pluginsBar .st, #logsBar .st, #promptBar .st, #wsFilesBar .st, #promptOverrideBar .st {
+    font-size: 16px !important; font-weight: 700 !important; letter-spacing: -.2px; color: var(--text) !important;
+  }
+  /* 统一所有子页面背景（柔和主题渐变） */
+  #settingsPage, #userPage, #skillsPage, #toolsPage, #pluginsPage,
+  #logsPage, #promptPage, #wsFilesPage, #promptOverridePage, #chForm, #skForm {
+    background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bot) 100%) !important;
+  }
+  /* 统一柔和胶囊返回/次级操作按钮 */
+  #settingsBackBtn, #userBackBtn, #skillsBackBtn, #toolsBackBtn, #pluginsBackBtn,
+  #logsBackBtn, #logsRefreshBtn, #promptBackBtn, #promptClearBtn, #wsFilesBackBtn, #poBackBtn {
+    border: 1px solid rgba(15,23,42,.08) !important;
+    background: rgba(255,255,255,.78) !important;
+    color: var(--text) !important;
+    border-radius: 999px !important;
+    padding: 6px 13px !important;
+    font-size: 13px !important;
+    font-weight: 500;
+    transition: transform .12s, background .15s;
+  }
+  body.dark #settingsBackBtn, body.dark #userBackBtn, body.dark #skillsBackBtn,
+  body.dark #toolsBackBtn, body.dark #pluginsBackBtn, body.dark #logsBackBtn,
+  body.dark #logsRefreshBtn, body.dark #promptBackBtn, body.dark #promptClearBtn,
+  body.dark #wsFilesBackBtn, body.dark #poBackBtn {
+    background: rgba(255,255,255,.07) !important;
+    border-color: rgba(255,255,255,.09) !important;
+  }
+  #settingsBackBtn:active, #userBackBtn:active, #skillsBackBtn:active,
+  #toolsBackBtn:active, #pluginsBackBtn:active { transform: scale(.95); }
+
+  /* 2) 对话搜索栏：唯美干净、彻底告别刺眼黄色高亮与生硬外框 */
+  #chatSearchBar {
+    background: rgba(255,255,255,.78) !important;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid rgba(15,23,42,.06) !important;
+    padding: 8px 14px !important; gap: 8px !important;
+  }
+  body.dark #chatSearchBar {
+    background: rgba(15,23,42,.75) !important;
+    border-bottom-color: rgba(255,255,255,.06) !important;
+  }
+  #chatSearchBar input {
+    border-radius: 999px !important;
+    padding: 8px 14px !important;
+    font-size: 13.5px !important;
+    border: 1px solid rgba(15,23,42,.09) !important;
+    background: rgba(255,255,255,.9) !important;
+    color: var(--text) !important;
+    transition: border-color .16s, box-shadow .16s;
+  }
+  body.dark #chatSearchBar input {
+    background: rgba(255,255,255,.06) !important;
+    border-color: rgba(255,255,255,.1) !important;
+  }
+  #chatSearchBar input:focus {
+    border-color: var(--accent) !important;
+    box-shadow: 0 0 0 3px var(--accent-soft2) !important;
+  }
+  .msg.search-hit {
+    outline: none !important;
+    background: var(--accent-soft) !important;
+    box-shadow: 0 0 0 1.5px var(--accent-border) !important;
+    border-radius: 16px !important;
+    padding: 8px 12px !important;
+    transition: background .2s, box-shadow .2s;
+  }
+  .msg.user.search-hit {
+    background: var(--user-fill) !important;
+    box-shadow: 0 0 0 3px var(--accent-soft2) !important;
+  }
+  /* 气泡内 @技能/@工具 引用标签：柔和主题色胶囊，不再刺眼亮黄 */
+  .msg .hl {
+    background: var(--accent-soft2);
+    color: var(--accent);
+    border-radius: 6px;
+    padding: 1px 6px;
+    font-weight: 600;
+    font-size: .92em;
+  }
+  .msg.user .hl {
+    background: rgba(255,255,255,.22);
+    color: var(--user-text);
+  }
+
+  /* 3) Operit 风格置顶思考条：流式思考中与完成后 100% 同位同形、柔和唯美 */
+  .op-think-fold, .think.op-think-card {
+    background: var(--accent-soft) !important;
+    border: 1px solid var(--accent-border) !important;
+    border-left: 3px solid var(--accent) !important;
+    border-radius: 14px !important;
+    padding: 9px 13px !important;
+    margin: 0 0 10px 0 !important;
+    box-shadow: none !important;
+    transition: background .2s, border-color .2s;
+  }
+  .op-think-head, .op-think-hd {
+    display: flex !important; justify-content: space-between; align-items: center;
+    font-size: 12.5px !important; font-weight: 600; color: var(--text) !important;
+    cursor: pointer; user-select: none; gap: 8px;
+  }
+  .op-think-l { display: inline-flex; align-items: center; gap: 7px; opacity: .88; }
+  .op-think-ico { color: var(--accent); font-size: 12px; line-height: 1; }
+  .op-think-tog { font-size: 11.5px; color: var(--accent); font-weight: 600; flex-shrink: 0; }
+  .op-think-body, .op-think-bd {
+    display: none; margin-top: 8px; padding-top: 8px;
+    border-top: 1px dashed var(--accent-border) !important;
+    font-size: 12.5px; color: var(--sub); line-height: 1.68;
+    white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow-y: auto;
+  }
+  .op-think-fold.open .op-think-body, .think.op-think-card.open .op-think-bd { display: block !important; }
+
+  /* 4) 侧边栏：通透抽屉 + 柔美智能体卡片 + 真正生效的 2×2 底部磁贴 */
+  #sidebar {
+    width: 260px !important;
+    background: rgba(255,255,255,.92) !important;
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    border-right: 1px solid rgba(15,23,42,.07) !important;
+    box-shadow: 8px 0 32px rgba(15,23,42,.08) !important;
+    padding-bottom: 0 !important;
+  }
+  body.dark #sidebar {
+    background: rgba(14,22,38,.94) !important;
+    border-right-color: rgba(255,255,255,.07) !important;
+    box-shadow: 8px 0 32px rgba(0,0,0,.38) !important;
+  }
+  #agentList { padding: 10px 10px 6px !important; gap: 8px !important; }
+  .agent-item {
+    padding: 11px 12px !important;
+    border-radius: 14px !important;
+    background: rgba(15,23,42,.03) !important;
+    border: 1px solid transparent !important;
+    transition: background .16s, border-color .16s, transform .12s;
+  }
+  body.dark .agent-item { background: rgba(255,255,255,.04) !important; }
+  .agent-item.active {
+    background: var(--accent-soft) !important;
+    border-color: var(--accent-border) !important;
+    box-shadow: 0 3px 12px var(--accent-glow) !important;
+  }
+  .agent-item.active .aname { color: var(--accent) !important; }
+  .sess-item {
+    border-radius: 10px !important; padding: 7px 9px !important;
+    background: transparent !important; border: 1px solid transparent !important;
+  }
+  .sess-item.on {
+    background: var(--accent-soft) !important;
+    color: var(--accent) !important;
+    border-color: var(--accent-border) !important;
+    font-weight: 600;
+  }
+  #sideFoot {
+    display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px;
+    padding: 10px 10px calc(12px + env(safe-area-inset-bottom)) !important;
+    border-top: 1px solid rgba(15,23,42,.06) !important;
+    background: transparent;
+  }
+  body.dark #sideFoot { border-top-color: rgba(255,255,255,.07) !important; }
+  #userBtn, #skillBtn, #toolBtn, #pluginBtn {
+    margin: 0 !important; width: 100% !important; height: 44px !important;
+    border-radius: 14px !important;
+    display: flex !important; align-items: center; justify-content: center; gap: 6px;
+    font-size: 13px !important; font-weight: 600 !important;
+    background: var(--accent-soft) !important;
+    border: 1px solid var(--accent-border) !important;
+    color: var(--text) !important;
+    transition: transform .12s, background .15s;
+  }
+  #userBtn:active, #skillBtn:active, #toolBtn:active, #pluginBtn:active {
+    transform: scale(.96); background: var(--accent-soft2) !important;
+  }
+
+  /* 5) 设置页底部悬浮胶囊 Tab 栏 */
+  #settingsTabs {
+    display: flex; gap: 8px;
+    padding: 10px 14px calc(12px + env(safe-area-inset-bottom)) !important;
+    background: rgba(255,255,255,.86) !important;
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    border-top: 1px solid rgba(15,23,42,.06) !important;
+  }
+  body.dark #settingsTabs {
+    background: rgba(13,20,36,.88) !important;
+    border-top-color: rgba(255,255,255,.07) !important;
+  }
+  #settingsTabs button {
+    border: none !important; background: transparent !important;
+    color: var(--sub) !important; border-radius: 999px !important;
+    padding: 10px 6px !important; font-size: 13.5px !important; font-weight: 500;
+    transition: background .18s, color .18s, box-shadow .18s;
+  }
+  #settingsTabs button.on {
+    background: var(--accent-fill) !important;
+    color: var(--on-fill) !important;
+    font-weight: 700 !important;
+    box-shadow: 0 4px 14px var(--accent-glow) !important;
+  }
+
+  /* 6) 全页面卡片、表单、按钮、开关、色板统一唯美质感 */
+  .sec, #userBody, #skillsBody, #toolsBody, #pluginsBody, #logsBody, #promptBody, #wsFilesBody, #promptOverrideBody {
+    padding: 14px 14px calc(24px + env(safe-area-inset-bottom)) !important;
+  }
+  .card {
+    background: rgba(255,255,255,.9) !important;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(15,23,42,.055) !important;
+    border-radius: 20px !important;
+    padding: 16px !important;
+    margin-bottom: 14px !important;
+    box-shadow: 0 4px 20px rgba(15,23,42,.04) !important;
+  }
+  body.dark .card {
+    background: rgba(19,29,48,.86) !important;
+    border-color: rgba(255,255,255,.065) !important;
+    box-shadow: 0 4px 20px rgba(0,0,0,.25) !important;
+  }
+  .card h4 { font-size: 15px !important; font-weight: 700 !important; letter-spacing: -.1px; margin-bottom: 5px !important; }
+  .card .tip { font-size: 12.5px !important; color: var(--sub) !important; line-height: 1.6 !important; }
+  /* 按钮统一胶囊化 + 主题色适配 */
+  .btn { border-radius: 999px !important; padding: 10px 18px !important; font-weight: 600 !important; transition: transform .12s, opacity .15s; }
+  .btn:active { transform: scale(.96); }
+  .btn.small { padding: 7px 14px !important; font-size: 12.5px !important; }
+  .btn.primary { background: var(--accent-fill) !important; color: var(--on-fill) !important; box-shadow: 0 4px 12px var(--accent-glow) !important; }
+  .btn.ghost { background: var(--accent-soft) !important; color: var(--accent) !important; border: 1px solid var(--accent-border) !important; }
+  .ch-item button, .sk-item button, .pill-act {
+    border-radius: 999px !important; padding: 5px 11px !important; font-size: 12px !important; font-weight: 500 !important;
+    background: var(--accent-soft) !important; color: var(--accent) !important;
+    border: 1px solid var(--accent-border) !important;
+  }
+  .ch-item button.danger, .sk-item button.danger, .pill-act.danger {
+    background: rgba(239,68,68,.08) !important; color: #ef4444 !important; border-color: rgba(239,68,68,.24) !important;
+  }
+  /* 开关：iOS / Material You 柔美胶囊 */
+  .switch {
+    width: 46px !important; height: 26px !important; border-radius: 999px !important;
+    border: none !important; background: rgba(15,23,42,.14) !important;
+    transition: background .2s ease;
+  }
+  body.dark .switch { background: rgba(255,255,255,.16) !important; }
+  .switch::after {
+    top: 3px !important; left: 3px !important; width: 20px !important; height: 20px !important;
+    background: #ffffff !important; box-shadow: 0 2px 5px rgba(0,0,0,.18);
+    transition: left .2s cubic-bezier(.34,1.3,.64,1) !important;
+  }
+  .switch.on { background: var(--accent-fill) !important; }
+  .switch.on::after { left: 23px !important; }
+  /* 主题模式选择卡片 & 圆形唯美主题色板 */
+  #themeChoices { gap: 12px !important; }
+  #themeChoices button {
+    border-radius: 16px !important; padding: 15px 10px !important;
+    border: 1.5px solid rgba(15,23,42,.08) !important;
+    background: rgba(15,23,42,.03) !important;
+    font-weight: 600; transition: all .16s;
+  }
+  body.dark #themeChoices button { background: rgba(255,255,255,.04) !important; border-color: rgba(255,255,255,.08) !important; }
+  #themeChoices button.on {
+    border-color: var(--accent) !important;
+    background: var(--accent-soft) !important;
+    color: var(--accent) !important;
+    box-shadow: 0 4px 14px var(--accent-glow) !important;
+  }
+  #accentChoices { gap: 13px !important; padding: 4px 2px; }
+  .accent-dot {
+    width: 38px !important; height: 38px !important; border-radius: 50% !important;
+    border: 2px solid rgba(255,255,255,.75) !important;
+    box-shadow: 0 3px 10px rgba(0,0,0,.12);
+    transition: transform .15s, box-shadow .15s;
+  }
+  .accent-dot:active { transform: scale(.9); }
+  .accent-dot.on {
+    border-color: var(--panel) !important;
+    box-shadow: 0 0 0 2.5px var(--accent), 0 4px 12px var(--accent-glow) !important;
+    transform: scale(1.08);
+  }
+  .font-seg button { border-radius: 999px !important; padding: 6px 13px !important; border: 1px solid rgba(15,23,42,.08) !important; background: transparent !important; }
+  body.dark .font-seg button { border-color: rgba(255,255,255,.1) !important; }
+  .font-seg button.on { background: var(--accent-soft) !important; border-color: var(--accent) !important; color: var(--accent) !important; }
+
+  /* 表单输入框统一柔美质感 */
+  .field input, .field textarea, #chProvider, #userSetting, #poGuide, #poManual,
+  .plg-form input, .plg-form select, .plg-form textarea, .vt-field input, #mpSearch {
+    border-radius: 13px !important;
+    border: 1px solid rgba(15,23,42,.09) !important;
+    background: rgba(15,23,42,.03) !important;
+    padding: 10px 13px !important;
+    transition: border-color .16s, box-shadow .16s, background .16s;
+  }
+  body.dark .field input, body.dark .field textarea, body.dark #chProvider,
+  body.dark #userSetting, body.dark #poGuide, body.dark #poManual,
+  body.dark .plg-form input, body.dark .plg-form select, body.dark .plg-form textarea,
+  body.dark .vt-field input, body.dark #mpSearch {
+    background: rgba(255,255,255,.05) !important;
+    border-color: rgba(255,255,255,.1) !important;
+  }
+  .field input:focus, .field textarea:focus, #userSetting:focus, .plg-form input:focus,
+  .plg-form textarea:focus, .vt-field input:focus, #mpSearch:focus {
+    border-color: var(--accent) !important;
+    box-shadow: 0 0 0 3px var(--accent-soft2) !important;
+    background: var(--panel) !important;
+  }
+
+  /* 弹窗与浮层统一柔美毛玻璃 */
+  #modal, #notifyModal, #msgEdit, #modelPicker, #toolTestModal, #backupModal, #wsPreviewModal {
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    background: rgba(15,23,42,.38) !important;
+  }
+  .modal-box, #notifyModal .notify-box, #msgEdit .me-box, #modelPicker .mp-box, .m-box {
+    border-radius: 22px !important;
+    border: 1px solid rgba(255,255,255,.22) !important;
+    box-shadow: 0 20px 50px rgba(15,23,42,.22) !important;
+  }
+  #fOk, #notifyOk { border-radius: 999px !important; background: var(--accent-fill) !important; color: var(--on-fill) !important; font-weight: 600; box-shadow: 0 4px 12px var(--accent-glow); }
+  #fCancel, #notifyCancel { border-radius: 999px !important; }
+  #channelPicker, #plusMenu, #atList, #chatMoreMenu, #msgMenu {
+    border-radius: 18px !important;
+    border: 1px solid rgba(15,23,42,.08) !important;
+    box-shadow: 0 14px 36px rgba(15,23,42,.16) !important;
+  }
+  body.dark #channelPicker, body.dark #plusMenu, body.dark #atList,
+  body.dark #chatMoreMenu, body.dark #msgMenu {
+    border-color: rgba(255,255,255,.09) !important;
+    box-shadow: 0 14px 36px rgba(0,0,0,.45) !important;
+  }
+  .empty-avatar {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-fill) 100%) !important;
+    box-shadow: 0 8px 24px var(--accent-glow) !important;
+    border-radius: 20px !important;
+  }
+  .qs-pill {
+    background: rgba(255,255,255,.86) !important;
+    border: 1px solid var(--accent-border) !important;
+    color: var(--text) !important;
+    box-shadow: 0 3px 10px rgba(15,23,42,.04) !important;
+  }
+  body.dark .qs-pill { background: rgba(255,255,255,.06) !important; }
+  .qs-pill:active { background: var(--accent-soft2) !important; color: var(--accent) !important; }
+  .mem-item { background: var(--accent-soft) !important; border: 1px solid var(--accent-border) !important; border-radius: 14px !important; padding: 11px 12px !important; }
+  .opt-row, .ch-item, .sk-item, .about-row { border-top-color: rgba(15,23,42,.06) !important; }
+  body.dark .opt-row, body.dark .ch-item, body.dark .sk-item, body.dark .about-row { border-top-color: rgba(255,255,255,.07) !important; }
+  #send { background: var(--accent-fill) !important; color: var(--on-fill) !important; box-shadow: 0 4px 12px var(--accent-glow) !important; }
+  .msg.user { background: var(--user-fill) !important; color: var(--user-text) !important; box-shadow: 0 4px 16px var(--accent-glow) !important; }
+  .header-left #newAgentBtn { background: var(--accent-fill) !important; color: var(--on-fill) !important; box-shadow: 0 3px 10px var(--accent-glow) !important; }
+
 </style>
 </head>
 <body>
@@ -720,10 +1096,12 @@
   <div id="main">
     <aside id="sidebar" class="collapsed">
       <div id="agentList"></div>
-      <button id="userBtn">◉ 用户</button>
-      <button id="skillBtn">✦ 技能</button>
-      <button id="toolBtn">⚒ 工具</button>
-      <button id="pluginBtn">⬡ 插件</button>
+      <div id="sideFoot">
+        <button id="userBtn">◉ 用户</button>
+        <button id="skillBtn">✦ 技能</button>
+        <button id="toolBtn">⚒ 工具</button>
+        <button id="pluginBtn">⬡ 插件</button>
+      </div>
     </aside>
     <div id="empty">点击「新建智能体」开始</div>
     <div id="chatPanel">
@@ -883,8 +1261,8 @@
           <div class="tip">简单对话助手</div>
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
-          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.1.45</span></div>
-          <div class="about-row"><span class="k">内核架构</span><span class="v" id="aboutKernel">Operit Core 1.2.7</span></div>
+          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.2.8</span></div>
+          <div class="about-row"><span class="k">内核架构</span><span class="v" id="aboutKernel">Operit Core 1.2.8</span></div>
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
               <div class="tip">一键完整导出/恢复智能体、渠道与密钥、技能、插件、记忆与设定。</div></div>
@@ -1301,31 +1679,45 @@ function onColorFor(hex) {
   const lum = 0.299 * r + 0.587 * g + 0.114 * b;
   return lum < 150 ? '#ffffff' : '#111418';
 }
+function mixHex(hex1, hex2, w) {
+  const h1 = hex1.replace('#', ''), h2 = hex2.replace('#', '');
+  const r1 = parseInt(h1.substring(0, 2), 16), g1 = parseInt(h1.substring(2, 4), 16), b1 = parseInt(h1.substring(4, 6), 16);
+  const r2 = parseInt(h2.substring(0, 2), 16), g2 = parseInt(h2.substring(2, 4), 16), b2 = parseInt(h2.substring(4, 6), 16);
+  const r = Math.round(r1 * (1 - w) + r2 * w), g = Math.round(g1 * (1 - w) + g2 * w), b = Math.round(b1 * (1 - w) + b2 * w);
+  const toH = n => ('0' + Math.max(0, Math.min(255, n)).toString(16)).slice(-2);
+  return '#' + toH(r) + toH(g) + toH(b);
+}
 function applyAccent(id) {
   const p = accentPreset(id);
   const dark = currentTheme === 'dark';
-  const color = dark ? p.dark : p.light;   // 边框/文字/选中描边用（深色仍保留可读蓝）
-  const glow = hexToRgba(color, dark ? 0.30 : 0.18);
+  const color = dark ? p.dark : p.light;
+  const glow = hexToRgba(color, dark ? 0.28 : 0.16);
   const st = document.body.style;
   st.setProperty('--accent', color);
-  st.setProperty('--accent-glow', glow);     // 收编写死光晕，跟色一起换
-  // v1.1.31 #1：填充背景与主题色解耦——深色一律黑、用户气泡AI同款；浅色=主题色（保证选非蓝时填充也跟色）
-  const fill = dark ? '#000000' : color;
+  st.setProperty('--accent-glow', glow);
+  st.setProperty('--accent-soft', hexToRgba(color, dark ? 0.14 : 0.08));
+  st.setProperty('--accent-soft2', hexToRgba(color, dark ? 0.22 : 0.14));
+  st.setProperty('--accent-border', hexToRgba(color, dark ? 0.34 : 0.24));
+  // v1.2.8：全界面动态柔光表面（Material You / Operit 风格），深浅模式都优雅适配主题色
+  const bgTop = dark ? mixHex('#0a0f1c', color, 0.06) : mixHex('#fbfcff', color, 0.04);
+  const bgBot = dark ? mixHex('#0e1628', color, 0.09) : mixHex('#f3f5fb', color, 0.06);
+  st.setProperty('--bg', bgTop);
+  st.setProperty('--bg-top', bgTop);
+  st.setProperty('--bg-bot', bgBot);
+  // 深色模式下主要按钮/发送键/选中Tab也使用精致主题色，不再变成突兀纯黑方块
+  const fill = color;
   st.setProperty('--accent-fill', fill);
-  st.setProperty('--user-fill',   dark ? '#1f2329' : color);
-  // v1.1.38 #1：统一规则——所有「背景=主题色」元素的字体与其对应边框一律白色，
-  // 唯一例外：浅色模式的「柠檬黄」(p.id==='lemon')背景，其字体与边框转黑。按 id 判定，不用亮度。
-  const fillFg = (!dark && p.id === 'lemon') ? '#111418' : '#ffffff';
-  st.setProperty('--on-fill', fillFg);        // 主题色填充按钮字体(发送/确定/主要按钮/选中项…)
-  st.setProperty('--on-fill-soft', fillFg === '#ffffff' ? 'rgba(255,255,255,.82)' : 'rgba(0,0,0,.55)');
-  st.setProperty('--header-fg', fillFg);      // 顶栏字体
-  st.setProperty('--header-fg-soft', fillFg === '#ffffff' ? 'rgba(255,255,255,.82)' : 'rgba(0,0,0,.55)');
-  st.setProperty('--fill-border', fillFg);    // 主题色背景元素的对应边框(顶栏按钮/选中Tab/开关/候选模型/思考等级)
-  st.setProperty('--user-text', fillFg);      // 用户气泡字体
-  // v1.1.39 #1：「已连接」高亮色——浅色柠檬黄底转黑(可读)，其余主题色保留浅绿增强(v1.1.33)；深色=浅绿
-  st.setProperty('--status-ok', (!dark && p.id === 'lemon') ? '#111418' : '#d3f8dd');
-  // v1.1.32 #1：状态栏/导航栏色 = 顶栏填充色（修复顶部白边），第一参仍传 theme 兼容既有契约
-  if (window.AppBridge && window.AppBridge.setBars) window.AppBridge.setBars(currentTheme, fill);
+  st.setProperty('--user-fill', dark ? mixHex('#1a2438', color, 0.42) : color);
+  const fillFg = (!dark && p.id === 'lemon') ? '#1e293b' : '#ffffff';
+  st.setProperty('--on-fill', fillFg);
+  st.setProperty('--on-fill-soft', fillFg === '#ffffff' ? 'rgba(255,255,255,.85)' : 'rgba(15,23,42,.65)');
+  st.setProperty('--header-fg', dark ? '#f1f5f9' : '#1e293b');
+  st.setProperty('--header-fg-soft', dark ? '#94a3b8' : '#64748b');
+  st.setProperty('--fill-border', 'transparent');
+  st.setProperty('--user-text', (!dark && p.id === 'lemon') ? '#1e293b' : '#ffffff');
+  st.setProperty('--status-ok', dark ? '#4ade80' : '#16a34a');
+  // 状态栏与毛玻璃顶栏无缝同色融合，彻底告别顶部割裂色条
+  if (window.AppBridge && window.AppBridge.setBars) window.AppBridge.setBars(currentTheme, bgTop);
 }
 function renderAccentChoices() {
   const box = $('accentChoices'); if (!box) return;
@@ -1459,21 +1851,24 @@ function splitThink(text) {
 }
 /** #7/#8：把答案、思考块、工具详情、附加信息渲染进同一个气泡，各占独立子节点，
  *  流式逐段更新只改 .ans 的 textContent，不会覆盖 meta / 工具详情。 */
-function renderAnswerInto(bubble, parsed, progress, toolCalls) {
+function renderAnswerInto(bubble, parsed, progress, toolCalls, thinkOpts) {
   let thinkBox = bubble.querySelector('.think');
-  let ansBox = bubble.querySelector('.ans');
   let toolsBox = bubble.querySelector('.tools');
-  if (!thinkBox) { thinkBox = document.createElement('span'); thinkBox.className = 'think'; bubble.appendChild(thinkBox); }
-  if (!toolsBox) { toolsBox = document.createElement('span'); toolsBox.className = 'tools'; bubble.appendChild(toolsBox); }
+  let ansBox = bubble.querySelector('.ans');
+  if (!thinkBox) { thinkBox = document.createElement('div'); thinkBox.className = 'think'; bubble.appendChild(thinkBox); }
+  if (!toolsBox) { toolsBox = document.createElement('div'); toolsBox.className = 'tools'; bubble.appendChild(toolsBox); }
   if (!ansBox) { ansBox = document.createElement('span'); ansBox.className = 'ans'; bubble.appendChild(ansBox); }
   if (parsed.think) {
     thinkBox.style.display = 'block';
-    const wasOpen = thinkBox.classList && thinkBox.classList.contains('open');
+    const wasOpen = (thinkOpts && thinkOpts.open !== undefined) ? !!thinkOpts.open
+      : (thinkBox.classList && thinkBox.classList.contains('open'));
+    const durMs = thinkOpts && thinkOpts.durationMs ? thinkOpts.durationMs : 0;
+    const labelTxt = durMs > 0 ? ('已深度思考 ' + (durMs / 1000).toFixed(1) + 's') : '思考过程';
     thinkBox.className = 'think op-think-card' + (wasOpen ? ' open' : '');
     thinkBox.innerHTML = '';
     const thHead = document.createElement('div');
     thHead.className = 'op-think-hd';
-    thHead.innerHTML = '<span>💭 思考过程</span><span class="op-think-tog">' + (wasOpen ? '收起 ▴' : '展开 ▾') + '</span>';
+    thHead.innerHTML = '<span class="op-think-l"><span class="op-think-ico">✦</span><span>' + escHtml(labelTxt) + '</span></span><span class="op-think-tog">' + (wasOpen ? '收起 ▴' : '展开 ▾') + '</span>';
     const thBody = document.createElement('div');
     thBody.className = 'op-think-bd';
     thBody.textContent = parsed.think;
@@ -2116,6 +2511,8 @@ async function send() {
     // v1.2.4：开启流式且运行环境支持 ReadableStream 时，优先走真 SSE 流式接口 /chat_stream
     let data = null;
     let usedRealStream = false;
+    let streamThinkOpen = false;
+    let streamThinkMs = 0;
     if (streamMode && typeof TextDecoder !== 'undefined') {
       try {
         const sr = await fetch(API + '/agents/' + currentId + '/chat_stream', {
@@ -2130,33 +2527,35 @@ async function send() {
           bindLongPress(typing);
           const flowBox = document.createElement('div');
           flowBox.className = 'op-flow';
-          const statusLine = document.createElement('div');
-          statusLine.className = 'op-status-line';
-          statusLine.innerHTML = '<span class="sse-dot"></span><span class="sse-txt">正在思考…</span>';
-          const stTxt = statusLine.querySelector('.sse-txt');
-          const stepsBox = document.createElement('div');
-          stepsBox.style.cssText = 'display:flex;flex-direction:column;gap:5px';
+          // Operit 风格：思考块恒定置顶（流式中和回答后位置/样式 100% 一致，绝不上下跳位）
           const thinkFold = document.createElement('div');
-          thinkFold.className = 'op-think-fold';
+          thinkFold.className = 'op-think-fold thinking';
           thinkFold.style.display = 'none';
-          thinkFold.innerHTML = '<div class="op-think-head"><span>💭 思考过程</span><span class="op-think-tog">展开 ▾</span></div><div class="op-think-body"></div>';
+          thinkFold.innerHTML = '<div class="op-think-head"><span class="op-think-l"><span class="sse-dot"></span><span class="op-think-title">正在思考…</span></span><span class="op-think-tog">展开 ▾</span></div><div class="op-think-body"></div>';
           thinkFold.querySelector('.op-think-head').addEventListener('click', ev => {
             ev.stopPropagation();
             const isOpen = thinkFold.classList.toggle('open');
             const tg = thinkFold.querySelector('.op-think-tog');
             if (tg) tg.textContent = isOpen ? '收起 ▴' : '展开 ▾';
           });
+          const thinkTitleEl = thinkFold.querySelector('.op-think-title');
           const thinkBodyEl = thinkFold.querySelector('.op-think-body');
+          const statusLine = document.createElement('div');
+          statusLine.className = 'op-status-line';
+          statusLine.innerHTML = '<span class="sse-dot"></span><span class="sse-txt">正在思考…</span>';
+          const stTxt = statusLine.querySelector('.sse-txt');
+          const stepsBox = document.createElement('div');
+          stepsBox.style.cssText = 'display:flex;flex-direction:column;gap:5px';
           const liveAns = document.createElement('span');
           liveAns.className = 'ans';
+          flowBox.appendChild(thinkFold);
           flowBox.appendChild(statusLine);
           flowBox.appendChild(stepsBox);
-          flowBox.appendChild(thinkFold);
           typing.appendChild(flowBox);
           typing.appendChild(liveAns);
 
           const stepEls = {};
-          let accThink = '', accText = '', lastRenderAt = 0;
+          let accThink = '', accText = '', lastRenderAt = 0, thinkStartMs = 0, thinkEndMs = 0;
           const isNearBottom = () => !chatEl || (chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight) < 120;
           const smartScroll = () => { if (isNearBottom()) scrollBottom(); };
 
@@ -2196,18 +2595,26 @@ async function send() {
                 statusLine.style.display = 'none';
                 smartScroll();
               } else if (curEv === 'think' && evObj.text) {
+                if (!thinkStartMs) thinkStartMs = Date.now();
                 accThink += evObj.text;
                 thinkFold.style.display = 'block';
                 thinkBodyEl.textContent = accThink;
-                if (Object.keys(stepEls).length === 0) stTxt.textContent = '深度思考中…';
+                statusLine.style.display = 'none';
+                if (thinkTitleEl) thinkTitleEl.textContent = '正在思考… ' + ((Date.now() - thinkStartMs) / 1000).toFixed(1) + 's';
                 smartScroll();
               } else if (curEv === 'delta' && evObj.text) {
+                if (thinkStartMs && !thinkEndMs) {
+                  thinkEndMs = Date.now();
+                  thinkFold.classList.remove('thinking');
+                  const dot = thinkFold.querySelector('.sse-dot');
+                  if (dot) { dot.className = 'op-think-ico'; dot.textContent = '✦'; }
+                  if (thinkTitleEl) thinkTitleEl.textContent = '已深度思考 ' + ((thinkEndMs - thinkStartMs) / 1000).toFixed(1) + 's';
+                }
                 accText += evObj.text;
                 if (typing.classList.contains('streaming-bare')) {
                   typing.classList.remove('streaming-bare');
                 }
                 statusLine.style.display = 'none';
-                thinkFold.classList.remove('open');
                 const nowMs = Date.now();
                 if (nowMs - lastRenderAt > 45) {
                   lastRenderAt = nowMs;
@@ -2222,6 +2629,8 @@ async function send() {
               }
             }
           }
+          streamThinkOpen = thinkFold.classList.contains('open');
+          streamThinkMs = thinkStartMs ? ((thinkEndMs || Date.now()) - thinkStartMs) : 0;
           typing.classList.remove('streaming-bare');
           if (statusLine.parentNode) statusLine.remove();
           if (!data) data = { answer: accThink ? ('<think>\n' + accThink + '\n</think>\n' + accText) : accText };
@@ -2285,7 +2694,7 @@ async function send() {
           }
         }, 24);
       } else {
-        renderAnswerInto(typing, parsed, undefined, toolCalls);
+        renderAnswerInto(typing, parsed, undefined, toolCalls, { open: streamThinkOpen, durationMs: streamThinkMs });
         attachMeta(0);
       }
       if (data.agent) {
