@@ -56,6 +56,22 @@ public final class PluginManager {
         return arr;
     }
 
+    public synchronized int replaceAll(JSONArray arr) {
+        if (arr == null) return 0;
+        items.clear();
+        java.util.HashSet<String> seenKeys = new java.util.HashSet<String>();
+        for (int i = 0; i < arr.length(); i++) {
+            PluginDefinition p = PluginDefinition.fromJson(arr.optJSONObject(i));
+            if (p == null || p.name.length() == 0) continue;
+            String key = (p.toolId != null && p.toolId.length() > 0) ? ("t:" + p.toolId) : ("n:" + p.name);
+            if (seenKeys.contains(key)) continue;
+            seenKeys.add(key);
+            items.add(p);
+        }
+        save();
+        return items.size();
+    }
+
     public synchronized int count() {
         return items.size();
     }

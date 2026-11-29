@@ -44,6 +44,21 @@ public final class Store {
 
     public File file() { return file; }
 
+    /** v1.3.4 补丁：完整还原备份中的全部角色卡与会话聊天记录。 */
+    public synchronized int replaceAgents(JSONArray newAgents) {
+        if (newAgents == null || newAgents.length() == 0) return 0;
+        JSONArray clean = new JSONArray();
+        for (int i = 0; i < newAgents.length(); i++) {
+            JSONObject o = newAgents.optJSONObject(i);
+            if (o != null && o.optString("id", "").trim().length() > 0) clean.put(o);
+        }
+        if (clean.length() == 0) return 0;
+        this.agents = clean;
+        migrateSessions();
+        save();
+        return clean.length();
+    }
+
     public JSONArray agents() { return agents; }
 
     private JSONArray load() {

@@ -952,17 +952,22 @@ public final class LocalGateway {
                     configStore.mergeAndWritePrefs(pr);
                     restored++;
                 }
+                JSONArray ags = d.optJSONArray("agents");
+                if (ags != null && ags.length() > 0) {
+                    synchronized (store) {
+                        restored += store.replaceAgents(ags);
+                    }
+                }
+                JSONArray wbs = d.optJSONArray("worldbooks");
+                JSONArray pis = d.optJSONArray("promptInserts");
+                if (wbs != null || pis != null) {
+                    roleResources.replaceAll(wbs, pis);
+                    restored += (wbs == null ? 0 : wbs.length()) + (pis == null ? 0 : pis.length());
+                }
                 JSONArray plgs = d.optJSONArray("plugins");
                 if (plgs != null) {
-                    for (int i = 0; i < plgs.length(); i++) {
-                        JSONObject po = plgs.optJSONObject(i);
-                        if (po != null && po.optString("name", "").trim().length() > 0) {
-                            pluginManager.create(po);
-                            restored++;
-                        }
-                    }
+                    restored += pluginManager.replaceAll(plgs);
                     pluginManager.syncToKernel(promptEngine, toolRegistry);
-            roleResources.replaceAll(d.optJSONArray("worldbooks"), d.optJSONArray("promptInserts"));
                 }
                 JSONArray chs = d.optJSONArray("channels");
                 if (chs != null && channels != null) {
