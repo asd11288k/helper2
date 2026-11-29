@@ -1535,6 +1535,84 @@
     color: var(--accent); font-weight: 600;
   }
 
+
+  /* ===== v1.3.3 极致对齐、统一覆盖弹窗与侧栏折叠方框勾选 ===== */
+  #modal, .uni-modal {
+    position: fixed; inset: 0; z-index: 95 !important;
+    background: rgba(15,23,42,.42);
+    display: none; align-items: center; justify-content: center;
+    padding: 16px;
+  }
+  /* #6：侧边栏三功能图标等宽严格对齐 */
+  .nav-ico {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 20px; font-size: 15px; color: var(--accent); flex-shrink: 0;
+  }
+  /* #7：输入栏全部控件严格 38px 基线水平对齐 */
+  #row {
+    align-items: flex-end !important;
+    padding: 5px 7px !important;
+    gap: 4px !important;
+  }
+  #plusBtn, #expandInputBtn, #channelTrigger {
+    width: 38px !important; height: 38px !important;
+    padding: 0 !important; margin: 0 !important;
+    display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  }
+  #send {
+    height: 38px !important; line-height: 38px !important;
+    padding: 0 16px !important; margin: 0 !important;
+  }
+  #send.cancel { width: 38px !important; height: 38px !important; }
+  #inputWrap {
+    min-height: 38px !important; height: 38px;
+    display: flex; align-items: center;
+  }
+  #input, #inputMirror {
+    padding: 8px 6px !important;
+    line-height: 22px !important;
+    font-size: 15px !important;
+  }
+  /* #2：侧边栏单角色卡置顶折叠开关组 + 方框勾选 */
+  .rc-quick-cfg {
+    margin: 2px 0 8px !important;
+    padding: 4px 0 6px !important;
+    border-top: none !important;
+    border-bottom: 1px dashed var(--line) !important;
+    gap: 4px !important;
+  }
+  .rc-grp-hd {
+    width: 100%; display: flex; align-items: center; justify-content: space-between;
+    border: none; background: transparent; color: var(--sub);
+    font-size: 11.5px; font-weight: 600; padding: 4px 4px;
+    border-radius: 7px; cursor: pointer; font-family: inherit; text-align: left;
+  }
+  .rc-grp-hd:active { background: var(--accent-soft); color: var(--accent); }
+  .rc-cnt {
+    font-size: 10px; padding: 1px 6px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent); font-weight: 700;
+  }
+  .rc-grp-bd { display: none; flex-direction: column; gap: 3px; padding: 2px 0 4px 10px; }
+  .rc-grp.open .rc-grp-bd { display: flex; }
+  .rc-chk-row {
+    width: 100%; display: flex; align-items: center; gap: 7px;
+    border: none; background: transparent; color: var(--text);
+    font-size: 12px; padding: 4px 4px; border-radius: 7px;
+    cursor: pointer; font-family: inherit; text-align: left;
+  }
+  .rc-chk-row:active { background: var(--accent-soft); }
+  .rc-box {
+    width: 15px; height: 15px; border-radius: 4px; flex-shrink: 0;
+    border: 1.5px solid var(--sub); background: transparent;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 800; color: #fff;
+  }
+  .rc-chk-row.on .rc-box {
+    background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-fill);
+  }
+  .rc-lbl { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rc-empty { font-size: 11px; color: var(--sub); padding: 2px 4px; opacity: .8; }
+
 </style>
 </head>
 <body>
@@ -1561,9 +1639,9 @@
       </div>
       <div id="agentList"></div>
       <div id="sideFoot">
-        <button id="userBtn">◉ 用户</button>
-        <button id="roleCenterBtn">🎭 角色卡</button>
-        <button id="toolBtn">⚒ 工具</button>
+        <button id="userBtn"><span class="nav-ico">◉</span><span>用户</span></button>
+        <button id="roleCenterBtn"><span class="nav-ico">◈</span><span>角色卡</span></button>
+        <button id="toolBtn"><span class="nav-ico">⚒</span><span>工具</span></button>
       </div>
       <button id="skillBtn" style="display:none"></button>
       <button id="pluginBtn" style="display:none"></button>
@@ -1731,8 +1809,8 @@
           <div class="tip">简单对话助手</div>
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
-          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.3.2</span></div>
-          <div class="about-row"><span class="k">内核架构</span><span class="v" id="aboutKernel">Operit Core 1.3.2</span></div>
+          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.3.3</span></div>
+          
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
               <div class="tip">一键完整导出/恢复智能体、渠道与密钥、技能、插件、记忆与设定。</div></div>
@@ -1977,19 +2055,7 @@
               </div>
             </div>
             <div class="tip">世界书可绑定到酒馆角色卡，或在侧边栏角色卡快捷面板中自由多选挂载。</div>
-            <div id="wbForm" class="plg-form">
-              <input id="wbName" placeholder="世界书名称（如：赛博世界设定）" />
-              <input id="wbKeywords" placeholder="触发关键词（逗号分隔，留空或开常驻则始终生效）" />
-              <div class="opt-row" style="margin-top:6px;padding:6px 0">
-                <div style="font-size:13px">常驻生效（不依赖关键词）</div>
-                <div id="wbAlwaysSwitch" class="switch on" role="switch"></div>
-              </div>
-              <textarea id="wbContent" rows="5" placeholder="填写世界观背景、名词解释或剧情规则…"></textarea>
-              <div class="frow" style="margin-top:8px">
-                <button id="wbCancelBtn" class="btn ghost small">取消</button>
-                <button id="wbSaveBtn" class="btn primary small">保存世界书</button>
-              </div>
-            </div>
+
             <div id="wbList"></div>
           </div>
         </div>
@@ -2000,14 +2066,7 @@
               <button id="piAddToggleBtn" class="btn primary small">＋ 新建</button>
             </div>
             <div class="tip">勾选后将严格注入在「系统提示词」正下方，支持在侧边栏按角色卡自由多选开启。</div>
-            <div id="piForm" class="plg-form">
-              <input id="piName" placeholder="提示词名称（如：古风文笔增强 / 禁出戏规则）" />
-              <textarea id="piContent" rows="5" placeholder="填写要插入到系统提示词下方的指令内容…"></textarea>
-              <div class="frow" style="margin-top:8px">
-                <button id="piCancelBtn" class="btn ghost small">取消</button>
-                <button id="piSaveBtn" class="btn primary small">保存提示词</button>
-              </div>
-            </div>
+
             <div id="piList"></div>
           </div>
         </div>
@@ -2117,6 +2176,66 @@
       <button id="fiClearBtn" class="btn ghost small" type="button">清空</button>
       <button id="fiDoneBtn" class="btn ghost small" type="button">填回输入框</button>
       <button id="fiSendBtn" class="btn primary small" type="button">直接发送</button>
+    </div>
+  </div>
+
+  
+  <!-- v1.3.3：统一覆盖弹窗（世界书 / 提示词插入 / 技能 / 插件） -->
+  <div id="wbModal" class="uni-modal">
+    <div class="modal-box">
+      <h3 id="wbModalTitle">新建世界书</h3>
+      <div class="field"><label>名称</label><input id="wbName" placeholder="如：赛博世界设定" /></div>
+      <div class="field"><label>关键词</label><input id="wbKeywords" placeholder="逗号分隔，留空或开常驻则生效" /></div>
+      <div class="opt-row" style="margin-top:2px;padding:6px 0;border-top:none">
+        <div style="font-size:13px">常驻生效（不依赖关键词）</div>
+        <div id="wbAlwaysSwitch" class="switch on" role="switch"></div>
+      </div>
+      <div class="field"><label>内容</label><textarea id="wbContent" rows="5" placeholder="填写世界观背景、名词解释或剧情规则…"></textarea></div>
+      <div class="frow">
+        <button id="wbCancelBtn" class="btn ghost small">取消</button>
+        <button id="wbSaveBtn" class="btn primary small">保存</button>
+      </div>
+    </div>
+  </div>
+  <div id="piModal" class="uni-modal">
+    <div class="modal-box">
+      <h3 id="piModalTitle">新建提示词插入</h3>
+      <div class="field"><label>名称</label><input id="piName" placeholder="如：古风文笔增强" /></div>
+      <div class="field"><label>内容</label><textarea id="piContent" rows="6" placeholder="注入在系统提示词正下方的指令内容…"></textarea></div>
+      <div class="frow">
+        <button id="piCancelBtn" class="btn ghost small">取消</button>
+        <button id="piSaveBtn" class="btn primary small">保存</button>
+      </div>
+    </div>
+  </div>
+  <div id="skModal" class="uni-modal">
+    <div class="modal-box">
+      <h3 id="skModalTitle">新建技能</h3>
+      <div class="field"><label>名称</label><input id="skmName" placeholder="如：校对 / 翻译" /></div>
+      <div class="field"><label>备注</label><input id="skmNote" placeholder="简短说明这个技能的用途" /></div>
+      <div class="field"><label>指令</label><textarea id="skmPrompt" rows="5" placeholder="输入 @技能名 后发给 AI 执行的具体规则…"></textarea></div>
+      <div class="frow">
+        <button id="skmCancelBtn" class="btn ghost small">取消</button>
+        <button id="skmSaveBtn" class="btn primary small">保存</button>
+      </div>
+    </div>
+  </div>
+  <div id="plgModal" class="uni-modal">
+    <div class="modal-box">
+      <h3>新建插件</h3>
+      <div class="field"><label>名称</label><input id="plgmName" placeholder="如：天气查询 / 摘要规范" /></div>
+      <div class="field"><label>类型</label><select id="plgmType" style="flex:1;min-width:0"><option value="prompt_hook">提示词钩子</option><option value="http_tool">自定义 HTTP 工具</option></select></div>
+      <div class="field"><label>描述</label><input id="plgmDesc" placeholder="简短描述（可选）" /></div>
+      <div id="plgmHookBox" class="field"><label>内容</label><textarea id="plgmContent" rows="4" placeholder="提示词注入内容…"></textarea></div>
+      <div id="plgmHttpBox" style="display:none;flex-direction:column;gap:8px">
+        <div class="field"><label>ID</label><input id="plgmToolId" placeholder="英文工具 ID，如 get_weather" /></div>
+        <div class="field"><label>方法</label><select id="plgmMethod" style="flex:1;min-width:0"><option value="GET">GET</option><option value="POST">POST</option></select></div>
+        <div class="field"><label>URL</label><input id="plgmUrl" placeholder="https://..." /></div>
+      </div>
+      <div class="frow">
+        <button id="plgmCancelBtn" class="btn ghost small">取消</button>
+        <button id="plgmSaveBtn" class="btn primary small">保存</button>
+      </div>
     </div>
   </div>
 
@@ -2231,7 +2350,7 @@ let agents = [];
 let currentId = null;
 let busy = false;
 let activeStreamPartial = '', activeStreamThink = '', activeStreamBubble = null;
-const STOP_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="3"/></svg>';
+const STOP_ICON_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="4.5" y="4.5" width="15" height="15" rx="3"/></svg>';
 function updateForceSendVisibility() {
   const b = $('forceSendBtn');
   if (!b) return;
@@ -3120,6 +3239,13 @@ async function send() {
     let mm; while ((mm = re.exec(text)) !== null) {
       const nm = mm[1]; if (activeSkills.indexOf(nm) < 0) activeSkills.push(nm);
     }
+    const cleanTxt = text.replace(/\u200b/g, '');
+    (skills || []).forEach(s => {
+      const nm = s && s.name ? String(s.name).trim() : '';
+      if (nm && activeSkills.indexOf(nm) < 0 && cleanTxt.indexOf('@' + nm) >= 0) {
+        activeSkills.push(nm);
+      }
+    });
   }
   let bubbleText = text || (onlyImages ? '请查看图片' : (onlyFiles ? '请查看附件' : '请查看图片和附件'));
   if (attNames.length) bubbleText += (bubbleText ? '\n' : '') + attNames.join('\n');
@@ -4002,6 +4128,7 @@ if ($('memorizeBtn')) $('memorizeBtn').addEventListener('click', async () => {
 function openTools() {
   slideOpen($('toolsPage'));
   closeChannelPicker(); closePlusMenu(); closeAtList();
+  if (typeof toolsPager !== 'undefined' && toolsPager && toolsPager.setTab) toolsPager.setTab(0, false);
   loadTools(); loadPlugins(); loadWorkspaceFiles();
 }
 function closeTools() { slideClose($('toolsPage')); }
@@ -4241,15 +4368,7 @@ if ($('openBackupBtn')) $('openBackupBtn').addEventListener('click', () => {
   $('backupModal').style.display = 'flex';
 });
 if ($('bkCloseBtn')) $('bkCloseBtn').addEventListener('click', () => { $('backupModal').style.display = 'none'; });
-if ($('bkExportBtn')) $('bkExportBtn').addEventListener('click', async () => {
-  $('backupTip').textContent = '正在导出…';
-  try {
-    const r = await fetch(API + '/backup');
-    const d = await r.json();
-    $('backupText').value = JSON.stringify(d, null, 2);
-    $('backupTip').textContent = '完整备份导出成功（含渠道密钥与记忆），请妥善保存。';
-  } catch (e) { $('backupTip').textContent = '导出失败：网关未响应'; }
-});
+
 if ($('bkCopyBtn')) $('bkCopyBtn').addEventListener('click', () => copyTextSafe($('backupText').value, $('bkCopyBtn')));
 if ($('bkImportBtn')) $('bkImportBtn').addEventListener('click', async () => {
   const raw = ($('backupText').value || '').trim();
@@ -4632,6 +4751,7 @@ function bindOptionSwitches() {
   // v1.1.15 #4：工具自动执行已内置开启不提醒，此开关只控制「显示工具调用」
   $('loopSwitch').addEventListener('click', () => {
     showToolMode = !showToolMode;
+  if (currentId) selectAgent(currentId, currentSessionId);
     $('loopSwitch').className = 'switch' + (showToolMode ? ' on' : '');
     togglePref('showToolCalls', showToolMode);
   });
@@ -4915,8 +5035,21 @@ async function deleteSkill(id) {
 // ---------- ⑥ 手机返回键状态机 ----------
 /** 由 MainActivity.onKeyDown 通过 javascript: 调用：逐级关闭，聊天页才二次确认退出。 */
 function onHardwareBack() {
-  // v1.1.41 #2：居中通知弹窗是顶层临时态，返回键优先关掉它
+  // v1.3.3：全页面系统返回键完整接管（按 z-index 从顶层到底层依次关闭）
   if ($('notifyModal') && $('notifyModal').style.display === 'flex') { closeNotify(); return; }
+  if ($('imgLightbox') && $('imgLightbox').style.display === 'flex') { $('imgLightbox').style.display = 'none'; return; }
+  if ($('fullInputModal') && $('fullInputModal').style.display === 'flex') { closeFullInput(true); return; }
+  if ($('wbModal') && $('wbModal').style.display === 'flex') { $('wbModal').style.display = 'none'; return; }
+  if ($('piModal') && $('piModal').style.display === 'flex') { $('piModal').style.display = 'none'; return; }
+  if ($('skModal') && $('skModal').style.display === 'flex') { $('skModal').style.display = 'none'; return; }
+  if ($('plgModal') && $('plgModal').style.display === 'flex') { $('plgModal').style.display = 'none'; return; }
+  if ($('toolTestModal') && $('toolTestModal').style.display === 'flex') { $('toolTestModal').style.display = 'none'; return; }
+  if ($('backupModal') && $('backupModal').style.display === 'flex') { $('backupModal').style.display = 'none'; return; }
+  if ($('wsPreviewModal') && $('wsPreviewModal').style.display === 'flex') { $('wsPreviewModal').style.display = 'none'; return; }
+  if ($('modal') && $('modal').style.display === 'flex') { $('modal').style.display = 'none'; return; }
+  if ($('roleCenterPage') && $('roleCenterPage').style.display === 'flex') { slideClose($('roleCenterPage')); return; }
+  if ($('logsPage') && $('logsPage').style.display === 'flex') { slideClose($('logsPage')); return; }
+  if ($('wsFilesPage') && $('wsFilesPage').style.display === 'flex') { closeWsFilesPage(); return; }
   // v1.1.39 #3：长按拖拽删除模式是顶层临时态，返回键优先结束它（停止抖动、收起垃圾桶，页面返回原样）
   if (dragMode) { stopDragMode(); return; }
   // ⑪ 渠道表单是覆盖式浮层，返回键必须先收它
@@ -5017,39 +5150,34 @@ $('mmEdit').addEventListener('click', () => {
 if ($('mmRegen')) $('mmRegen').addEventListener('click', async () => {
   const idx = msgMenuIdx;
   closeMsgMenu();
-  if (!currentId || idx < 1 || busy) return;
-  const bubbles = chatEl ? Array.from(chatEl.querySelectorAll('.msg')).filter(el => !el.classList.contains('err')) : [];
-  const targetBubble = bubbles[idx] || null;
-  if (!targetBubble || !targetBubble.classList.contains('ai')) {
-    showToast('仅支持重新生成 AI 回复');
-    return;
-  }
-  const prevHtml = targetBubble.innerHTML;
-  targetBubble.innerHTML = '<div class="op-status-line"><span class="sse-dot"></span><span>正在原地重新生成这一条回复…</span></div>';
-  busy = true;
+  if (!currentId || idx < 0 || busy) return;
   try {
-    const r = await fetch(API + '/agents/' + currentId + '/messages/' + idx + '/regenerate', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        sessionId: currentSessionId,
-        channelId: selectedChannelId,
-        model: selectedModel,
-        reasoningEffort: reasoningParamMode ? reasoningEffort : ''
-      })
-    });
+    const r = await fetch(API + '/agents/' + currentId);
     const d = await r.json();
-    if (!r.ok || !d.ok) {
-      targetBubble.innerHTML = prevHtml;
-      showToast(d.error || '重新生成失败');
+    const ag = d.agent || {};
+    const ss = ag.sessions || [];
+    const curS = ss.find(s => s.id === currentSessionId) || ss[0] || {};
+    const msgs = curS.messages || ag.messages || [];
+    if (!msgs[idx]) return;
+    let userIdx = -1;
+    if (msgs[idx].role === 'user') {
+      userIdx = idx;
     } else {
-      await selectAgent(currentId, currentSessionId);
-      showToast('已重新生成该条回复');
+      for (let i = idx - 1; i >= 0; i--) {
+        if (msgs[i] && msgs[i].role === 'user') { userIdx = i; break; }
+      }
     }
-  } catch (e) {
-    targetBubble.innerHTML = prevHtml;
-    showToast('重新生成出错：' + (e && e.message ? e.message : e));
-  }
-  busy = false;
+    if (userIdx < 0) { showToast('未找到对应的用户提问'); return; }
+    const userText = String(msgs[userIdx].content || '').replace(/\u200b/g, '').trim();
+    if (!userText) return;
+    const tr = await fetch(API + '/agents/' + currentId + '/messages/' + userIdx + '/truncate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId: currentSessionId })
+    });
+    if (!tr.ok) { showToast('重置消息失败'); return; }
+    await selectAgent(currentId, currentSessionId);
+    if (inputEl) { inputEl.value = userText; send(); }
+  } catch (e) { showToast('重新生成失败'); }
 });
 $('mmDel').addEventListener('click', () => {
   const idx = msgMenuIdx; closeMsgMenu(); deleteHistoryMessage(idx);
@@ -5523,7 +5651,10 @@ function isPageVisible(el) { return el && el.style && (el.style.display === 'fle
 function topmostFloat() {
   return (modalEl && modalEl.style.display === 'flex') || isPageVisible($('msgEdit')) ||
     isPageVisible($('msgMenu')) || isPageVisible($('modelPicker')) || isPageVisible($('chForm')) ||
-    isPageVisible($('skForm')) || (channelPicker && channelPicker.style.display === 'block') ||
+    isPageVisible($('skForm')) || isPageVisible($('wbModal')) || isPageVisible($('piModal')) ||
+    isPageVisible($('skModal')) || isPageVisible($('plgModal')) || isPageVisible($('fullInputModal')) ||
+    isPageVisible($('roleCenterPage')) || isPageVisible($('toolsPage')) ||
+    (channelPicker && channelPicker.style.display === 'block') ||
     isPageVisible($('notifyModal')) || isPageVisible($('toolTestModal')) || isPageVisible($('backupModal')) || isPageVisible($('wsPreviewModal')) || isPageVisible($('imgLightbox'));
 }
 function swipeLayer() {
@@ -5985,7 +6116,7 @@ function triggerImportTavernCard(onDone) {
       if (!card) { showToast('未识别到有效的酒馆角色卡数据'); return; }
       const r = await fetch(API + '/agents', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: card.name, setting: card.setting })
+        body: JSON.stringify({ name: card.name, setting: card.setting, firstMes: card.firstMes || '' })
       });
       const res = await r.json();
       const newAg = res.agent || res;
@@ -6066,7 +6197,7 @@ function renderWorldbookList() {
       $('wbContent').value = w.content || '';
       wbAlwaysOn = w.alwaysOn !== false;
       $('wbAlwaysSwitch').className = 'switch' + (wbAlwaysOn ? ' on' : '');
-      $('wbForm').style.display = 'block';
+      if ($('wbModalTitle')) $('wbModalTitle').textContent = '编辑世界书'; $('wbModal').style.display = 'flex';
     });
     const bDel = document.createElement('button'); bDel.className = 'pill-act danger'; bDel.textContent = '删除';
     bDel.addEventListener('click', async () => {
@@ -6095,7 +6226,7 @@ function renderPromptInsertList() {
       editingPiId = p.id;
       $('piName').value = p.name || '';
       $('piContent').value = p.content || '';
-      $('piForm').style.display = 'block';
+      if ($('piModalTitle')) $('piModalTitle').textContent = '编辑提示词插入'; $('piModal').style.display = 'flex';
     });
     const bDel = document.createElement('button'); bDel.className = 'pill-act danger'; bDel.textContent = '删除';
     bDel.addEventListener('click', async () => {
@@ -6112,18 +6243,18 @@ function renderPromptInsertList() {
 if ($('wbAddToggleBtn')) $('wbAddToggleBtn').addEventListener('click', () => {
   editingWbId = ''; $('wbName').value = ''; $('wbKeywords').value = ''; $('wbContent').value = '';
   wbAlwaysOn = true; $('wbAlwaysSwitch').className = 'switch on';
-  $('wbForm').style.display = $('wbForm').style.display === 'block' ? 'none' : 'block';
+  if ($('wbModalTitle')) $('wbModalTitle').textContent = '新建世界书'; $('wbModal').style.display = 'flex';
 });
 if ($('wbAlwaysSwitch')) $('wbAlwaysSwitch').addEventListener('click', () => {
   wbAlwaysOn = !wbAlwaysOn; $('wbAlwaysSwitch').className = 'switch' + (wbAlwaysOn ? ' on' : '');
 });
-if ($('wbCancelBtn')) $('wbCancelBtn').addEventListener('click', () => { $('wbForm').style.display = 'none'; });
+if ($('wbCancelBtn')) $('wbCancelBtn').addEventListener('click', () => { $('wbModal').style.display = 'none'; });
 if ($('wbSaveBtn')) $('wbSaveBtn').addEventListener('click', async () => {
   const payload = { name: $('wbName').value.trim(), keywords: $('wbKeywords').value.trim(), content: $('wbContent').value.trim(), alwaysOn: wbAlwaysOn };
   if (!payload.name && !payload.content) return;
   const url = editingWbId ? (API + '/worldbooks/' + encodeURIComponent(editingWbId)) : (API + '/worldbooks');
   const r = await fetch(url, { method: editingWbId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-  if (r.ok) { $('wbForm').style.display = 'none'; loadRoleResources(); }
+  if (r.ok) { $('wbModal').style.display = 'none'; loadRoleResources(); }
 });
 if ($('wbImportJsonBtn')) $('wbImportJsonBtn').addEventListener('click', () => {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
@@ -6151,15 +6282,15 @@ if ($('wbImportJsonBtn')) $('wbImportJsonBtn').addEventListener('click', () => {
 
 if ($('piAddToggleBtn')) $('piAddToggleBtn').addEventListener('click', () => {
   editingPiId = ''; $('piName').value = ''; $('piContent').value = '';
-  $('piForm').style.display = $('piForm').style.display === 'block' ? 'none' : 'block';
+  if ($('piModalTitle')) $('piModalTitle').textContent = '新建提示词插入'; $('piModal').style.display = 'flex';
 });
-if ($('piCancelBtn')) $('piCancelBtn').addEventListener('click', () => { $('piForm').style.display = 'none'; });
+if ($('piCancelBtn')) $('piCancelBtn').addEventListener('click', () => { $('piModal').style.display = 'none'; });
 if ($('piSaveBtn')) $('piSaveBtn').addEventListener('click', async () => {
   const payload = { name: $('piName').value.trim(), content: $('piContent').value.trim() };
   if (!payload.name && !payload.content) return;
   const url = editingPiId ? (API + '/prompt_inserts/' + encodeURIComponent(editingPiId)) : (API + '/prompt_inserts');
   const r = await fetch(url, { method: editingPiId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-  if (r.ok) { $('piForm').style.display = 'none'; loadRoleResources(); }
+  if (r.ok) { $('piModal').style.display = 'none'; loadRoleResources(); }
 });
 
 // 7) 通用三页跟手左右滑动引擎（与设置页完全同手感：角色卡 3 页 + 工具/技能/插件 3 页！）
@@ -6233,7 +6364,7 @@ function syncToolsSkillsTab() {
       row.innerHTML = '<div class="sk-main"><div class="sk-name">@' + escHtml(s.name) + '</div><div class="sk-meta">' + escHtml(s.note || brief(s.prompt || '', 50)) + '</div></div>';
       const ops = document.createElement('div'); ops.style.cssText = 'display:flex;gap:6px;flex-shrink:0';
       const bE = document.createElement('button'); bE.className = 'pill-act'; bE.textContent = '编辑';
-      bE.addEventListener('click', () => { openSkills(); openSkillForm(s); });
+      bE.addEventListener('click', () => { editingModalSkillId = s.id; $('skModalTitle').textContent = '编辑技能'; $('skmName').value = s.name || ''; $('skmNote').value = s.note || ''; $('skmPrompt').value = s.prompt || ''; $('skModal').style.display = 'flex'; });
       const bD = document.createElement('button'); bD.className = 'pill-act danger'; bD.textContent = '删除';
       bD.addEventListener('click', async () => {
         if (!(await askConfirm('确定删除技能「' + s.name + '」吗？', '删除', '取消'))) return;
@@ -6273,8 +6404,9 @@ function syncToolsPluginsTab() {
   });
 }
 
-if ($('tAddSkillBtn')) $('tAddSkillBtn').addEventListener('click', () => { openSkills(); openSkillForm(null); });
-if ($('tAddPluginBtn')) $('tAddPluginBtn').addEventListener('click', () => { openPlugins(); if ($('pluginForm')) $('pluginForm').style.display = 'block'; });
+let editingModalSkillId = '';
+if ($('tAddSkillBtn')) $('tAddSkillBtn').addEventListener('click', () => { editingModalSkillId = ''; $('skModalTitle').textContent = '新建技能'; $('skmName').value = ''; $('skmNote').value = ''; $('skmPrompt').value = ''; $('skModal').style.display = 'flex'; });
+if ($('tAddPluginBtn')) $('tAddPluginBtn').addEventListener('click', () => { $('plgmName').value = ''; $('plgmDesc').value = ''; $('plgmContent').value = ''; $('plgmToolId').value = ''; $('plgmUrl').value = ''; $('plgModal').style.display = 'flex'; });
 if ($('roleCenterBtn')) $('roleCenterBtn').addEventListener('click', () => {
   slideOpen($('roleCenterPage'));
   loadRoleResources();
@@ -6282,7 +6414,8 @@ if ($('roleCenterBtn')) $('roleCenterBtn').addEventListener('click', () => {
 });
 if ($('roleCenterBackBtn')) $('roleCenterBackBtn').addEventListener('click', () => slideClose($('roleCenterPage')));
 
-// 8) 侧边栏角色卡展开后附加精致「快捷配置」面板（用户设定/记忆库/多选提示词插入/多选非绑定世界书）(#19)
+// 8) 侧边栏角色卡展开面板（v1.3.3：开关区置顶、会话在下方；全部默认折叠；系统含用户设定+记忆库；方框勾选）
+let rcFoldState = {};
 const _origRenderList = renderList;
 renderList = function() {
   _origRenderList();
@@ -6306,55 +6439,120 @@ renderList = function() {
     renderList();
   };
 
-  // Row 1: 用户设定 & 长期记忆 快捷开关
-  const rTop = document.createElement('div');
-  rTop.className = 'rc-cfg-row';
-  const mkTog = (label, on, onClick) => {
+  const mkChk = (label, on, onClick) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'rc-chip' + (on ? ' on' : '');
-    b.textContent = (on ? '● ' : '○ ') + label;
+    b.className = 'rc-chk-row' + (on ? ' on' : '');
+    b.innerHTML = '<span class="rc-box">' + (on ? '✓' : '') + '</span><span class="rc-lbl">' + escHtml(label) + '</span>';
     b.addEventListener('click', ev => { ev.stopPropagation(); onClick(); });
     return b;
   };
-  rTop.appendChild(mkTog('用户设定', !!cfg.useUserProfile, () => saveCfg({ useUserProfile: !cfg.useUserProfile })));
-  rTop.appendChild(mkTog('记忆库', !!cfg.useMemory, () => saveCfg({ useMemory: !cfg.useMemory })));
-  panel.appendChild(rTop);
 
-  // Row 2: 提示词插入多选
-  if (promptInserts.length) {
-    const lbl = document.createElement('div'); lbl.className = 'rc-cfg-lbl'; lbl.textContent = '提示词插入';
-    panel.appendChild(lbl);
-    const wrap = document.createElement('div'); wrap.className = 'rc-cfg-row';
-    const sel = Array.isArray(cfg.promptInsertIds) ? cfg.promptInsertIds : [];
+  const mkGroup = (key, title, countOn, builder) => {
+    const k = a.id + ':' + key;
+    const isOpen = !!rcFoldState[k];
+    const g = document.createElement('div');
+    g.className = 'rc-grp' + (isOpen ? ' open' : '');
+    const hd = document.createElement('button');
+    hd.type = 'button';
+    hd.className = 'rc-grp-hd';
+    hd.innerHTML = '<span>' + (isOpen ? '▾ ' : '▸ ') + escHtml(title) + '</span>' +
+      (countOn > 0 ? '<span class="rc-cnt">' + countOn + '</span>' : '');
+    hd.addEventListener('click', ev => {
+      ev.stopPropagation();
+      rcFoldState[k] = !rcFoldState[k];
+      renderList();
+    });
+    const bd = document.createElement('div');
+    bd.className = 'rc-grp-bd';
+    if (isOpen) builder(bd);
+    g.appendChild(hd);
+    g.appendChild(bd);
+    panel.appendChild(g);
+  };
+
+  // 分组 1：系统（用户设定 + 记忆库，默认折叠）
+  const sysOn = (cfg.useUserProfile ? 1 : 0) + (cfg.useMemory ? 1 : 0);
+  mkGroup('sys', '系统', sysOn, (bd) => {
+    bd.appendChild(mkChk('用户设定', !!cfg.useUserProfile, () => saveCfg({ useUserProfile: !cfg.useUserProfile })));
+    bd.appendChild(mkChk('记忆库', !!cfg.useMemory, () => saveCfg({ useMemory: !cfg.useMemory })));
+  });
+
+  // 分组 2：提示词插入（多选，默认折叠）
+  const selPi = Array.isArray(cfg.promptInsertIds) ? cfg.promptInsertIds : [];
+  mkGroup('pi', '提示词插入', selPi.filter(id => promptInserts.some(p => p.id === id)).length, (bd) => {
+    if (!promptInserts.length) {
+      bd.innerHTML = '<div class="rc-empty">暂无提示词插入</div>';
+      return;
+    }
     promptInserts.forEach(pi => {
-      const on = sel.indexOf(pi.id) >= 0;
-      wrap.appendChild(mkTog(pi.name, on, () => {
-        const next = on ? sel.filter(x => x !== pi.id) : sel.concat([pi.id]);
+      const on = selPi.indexOf(pi.id) >= 0;
+      bd.appendChild(mkChk(pi.name, on, () => {
+        const next = on ? selPi.filter(x => x !== pi.id) : selPi.concat([pi.id]);
         saveCfg({ promptInsertIds: next });
       }));
     });
-    panel.appendChild(wrap);
-  }
+  });
 
-  // Row 3: 世界书多选（自动隐藏已绑定到本角色卡的酒馆世界书！）
+  // 分组 3：世界书（多选，默认折叠，自动隐藏本角色卡已绑定的酒馆世界书）
   const availWbs = worldbooks.filter(w => w.boundAgentId !== a.id);
-  if (availWbs.length) {
-    const lbl = document.createElement('div'); lbl.className = 'rc-cfg-lbl'; lbl.textContent = '世界书';
-    panel.appendChild(lbl);
-    const wrap = document.createElement('div'); wrap.className = 'rc-cfg-row';
-    const sel = Array.isArray(cfg.worldbookIds) ? cfg.worldbookIds : [];
+  const selWb = Array.isArray(cfg.worldbookIds) ? cfg.worldbookIds : [];
+  mkGroup('wb', '世界书', selWb.filter(id => availWbs.some(w => w.id === id)).length, (bd) => {
+    if (!availWbs.length) {
+      bd.innerHTML = '<div class="rc-empty">暂无可选世界书</div>';
+      return;
+    }
     availWbs.forEach(w => {
-      const on = sel.indexOf(w.id) >= 0;
-      wrap.appendChild(mkTog(w.name, on, () => {
-        const next = on ? sel.filter(x => x !== w.id) : sel.concat([w.id]);
+      const on = selWb.indexOf(w.id) >= 0;
+      bd.appendChild(mkChk(w.name, on, () => {
+        const next = on ? selWb.filter(x => x !== w.id) : selWb.concat([w.id]);
         saveCfg({ worldbookIds: next });
       }));
     });
-    panel.appendChild(wrap);
-  }
-  sessBox.appendChild(panel);
+  });
+
+  // 放在会话列表正上方！
+  sessBox.insertBefore(panel, sessBox.firstChild);
 };
+
+// 统一技能/插件弹窗事件绑定
+if ($('skmCancelBtn')) $('skmCancelBtn').addEventListener('click', () => { $('skModal').style.display = 'none'; });
+if ($('skmSaveBtn')) $('skmSaveBtn').addEventListener('click', async () => {
+  const name = ($('skmName').value || '').trim();
+  const note = ($('skmNote').value || '').trim();
+  const prompt = ($('skmPrompt').value || '').trim();
+  if (!name) { showToast('请填写技能名称'); return; }
+  const url = editingModalSkillId ? (API + '/skills/' + encodeURIComponent(editingModalSkillId)) : (API + '/skills');
+  const r = await fetch(url, { method: editingModalSkillId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, note, prompt }) });
+  if (r.ok) { $('skModal').style.display = 'none'; syncToolsSkillsTab(); loadSkills(); showToast('技能已保存'); }
+  else { const d = await r.json().catch(() => ({})); showToast(d.error || '保存失败'); }
+});
+if ($('plgmType')) $('plgmType').addEventListener('change', () => {
+  const isHttp = $('plgmType').value === 'http_tool';
+  $('plgmHookBox').style.display = isHttp ? 'none' : 'flex';
+  $('plgmHttpBox').style.display = isHttp ? 'flex' : 'none';
+});
+if ($('plgmCancelBtn')) $('plgmCancelBtn').addEventListener('click', () => { $('plgModal').style.display = 'none'; });
+if ($('plgmSaveBtn')) $('plgmSaveBtn').addEventListener('click', async () => {
+  const name = ($('plgmName').value || '').trim();
+  if (!name) { showToast('请填写插件名称'); return; }
+  const type = $('plgmType').value;
+  const payload = {
+    name, type, description: ($('plgmDesc').value || '').trim(), enabled: true,
+    content: ($('plgmContent').value || '').trim(),
+    toolId: ($('plgmToolId').value || '').trim(),
+    httpMethod: $('plgmMethod').value || 'GET',
+    httpUrl: ($('plgmUrl').value || '').trim()
+  };
+  const r = await fetch(API + '/plugins', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  if (r.ok) { $('plgModal').style.display = 'none'; syncToolsPluginsTab(); loadTools(); showToast('插件已创建'); }
+  else { showToast('保存插件失败'); }
+});
+
+// 统一在弹窗外点遮罩关闭
+['wbModal', 'piModal', 'skModal', 'plgModal'].forEach(mid => {
+  if ($(mid)) $(mid).addEventListener('click', ev => { if (ev.target === $(mid)) $(mid).style.display = 'none'; });
+});
 
 loadRoleResources();
 

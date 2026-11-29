@@ -49,7 +49,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.3.2";
+    public static final String KERNEL_VERSION = "1.3.3";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 全面适配 Operit v2.0 内核的架构能力手册。 */
@@ -495,6 +495,10 @@ public final class LocalGateway {
                     if (store.nameExists(name, null)) return err(409, "name exists");
                     try {
                         JSONObject a = store.create(name, setting);
+                String firstMes = data.optString("firstMes", "").trim();
+                if (a != null && firstMes.length() > 0) {
+                    store.appendMessage(a.optString("id", ""), "", "assistant", firstMes);
+                }
                         JSONObject o = new JSONObject();
                         o.put("agent", publicAgent(a));
                         return json(201, o);
@@ -663,7 +667,7 @@ public final class LocalGateway {
         String recalledMem = memoryStore.recallForPrompt(upPrompt, 3);
         PromptContext pctx = buildPromptContext(
                 id, agentName, setting, sessionId, effectiveChannel, effectiveModel,
-                skillPrompt, attachSummary, recalledMem, effort, paramOn);
+                skillPrompt, attachSummary, recalledMem, effort, paramOn, upPrompt);
         final SystemPromptEngine.AssemblyResult assembled = promptEngine.assemble(pctx);
         String protocol = pctx.protocol;
 
@@ -724,9 +728,12 @@ public final class LocalGateway {
             else if (baseUrl.length() == 0 || chosenModel == null || chosenModel.length() == 0) {
                 answer = "未配置上游：请在设置里补全该渠道的 Base URL 和模型名";
             } else {
+                String llmUserPrompt = (skillPrompt != null && skillPrompt.trim().length() > 0)
+                        ? ("【系统已加载用户本轮激活的技能定义，请严格遵循】\n" + skillPrompt.trim() + "\n\n【用户消息】\n" + upPrompt)
+                        : upPrompt;
                 answer = operitExecutor.runOpenAiNative(
                         baseUrl, apiKey, chosenModel,
-                        assembled.systemText, hist, upPrompt, images,
+                        assembled.systemText, hist, llmUserPrompt, images,
                         paramOn ? effort : "", loopOn, toolTrace, sink);
             }
         } else {
@@ -955,6 +962,7 @@ public final class LocalGateway {
                         }
                     }
                     pluginManager.syncToKernel(promptEngine, toolRegistry);
+            roleResources.replaceAll(d.optJSONArray("worldbooks"), d.optJSONArray("promptInserts"));
                 }
                 JSONArray chs = d.optJSONArray("channels");
                 if (chs != null && channels != null) {
@@ -1188,6 +1196,15 @@ public final class LocalGateway {
         if (mi > 0) {
             String aid = rest.substring(0, mi);
             String idxStr = rest.substring(mi + "/messages/".length());
+            if ("POST".equals(method) && idxStr.endsWith("/truncate")) {
+                String numStr = idxStr.substring(0, idxStr.length() - "/truncate".length());
+                int tIdx;
+                try { tIdx = Integer.parseInt(numStr); } catch (Exception e) { return err(400, "bad index"); }
+                synchronized (store) {
+                    if (!store.truncateFrom(aid, sid, tIdx)) return err(400, "invalid index");
+                    return okJson();
+                }
+            }
             if ("POST".equals(method) && idxStr.endsWith("/regenerate")) {
                 String numStr = idxStr.substring(0, idxStr.length() - "/regenerate".length());
                 int rIdx;
@@ -1411,6 +1428,14 @@ public final class LocalGateway {
             String agentId, String agentName, String setting, String sessionId,
             String channelId, String modelName, String skillPrompt,
             String attachmentSummary, String recalledMemories, String effort, boolean paramOn) {
+        return buildPromptContext(agentId, agentName, setting, sessionId, channelId, modelName,
+                skillPrompt, attachmentSummary, recalledMemories, effort, paramOn, "");
+    }
+
+    private PromptContext buildPromptContext(
+            String agentId, String agentName, String setting, String sessionId,
+            String channelId, String modelName, String skillPrompt,
+            String attachmentSummary, String recalledMemories, String effort, boolean paramOn, String userPromptText) {
         PromptContext ctx = new PromptContext();
         ctx.agentId = agentId == null ? "" : agentId;
         ctx.agentName = (agentName == null || agentName.length() == 0) ? "小助手" : agentName;
@@ -1431,7 +1456,7 @@ public final class LocalGateway {
         ctx.guideText = piText.length() > 0 ? (effGuide() + "\n\n" + piText) : effGuide();
         ctx.manualText = effManual();
 
-        String wbText = roleResources.buildWorldbooksText(agentId, cardCfg == null ? null : cardCfg.optJSONArray("worldbookIds"), skillPrompt);
+        String wbText = roleResources.buildWorldbooksText(agentId, cardCfg == null ? null : cardCfg.optJSONArray("worldbookIds"), userPromptText);
         if (wbText.length() > 0) {
             ctx.agentSetting = (ctx.agentSetting.length() > 0 ? (ctx.agentSetting + "\n\n") : "") + wbText;
         }
@@ -1495,7 +1520,7 @@ public final class LocalGateway {
         String recalledMem = memoryStore.recallForPrompt(upPrompt, 3);
         PromptContext pctx = buildPromptContext(
                 id, agentName, setting, sessionId, effectiveChannel, effectiveModel,
-                skillPrompt, attachSummary, recalledMem, effort, paramOn);
+                skillPrompt, attachSummary, recalledMem, effort, paramOn, upPrompt);
         final SystemPromptEngine.AssemblyResult assembled = promptEngine.assemble(pctx);
         String protocol = pctx.protocol;
 

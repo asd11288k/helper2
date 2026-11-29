@@ -306,6 +306,26 @@ public final class Store {
         } catch (JSONException e) { return false; }
     }
 
+    /** v1.3.3：删除 fromIndex 及之后的所有消息（用于用户或 AI 消息重新生成前的干净回退）。 */
+    public boolean truncateFrom(String agentId, String sessionId, int fromIndex) {
+        JSONObject s1 = findSession(agentId, sessionId);
+        if (s1 == null) return false;
+        JSONArray ms = s1.optJSONArray("messages");
+        if (ms == null || fromIndex < 0 || fromIndex > ms.length()) return false;
+        try {
+            JSONArray next = new JSONArray();
+            for (int i = 0; i < fromIndex; i++) {
+                Object item = ms.opt(i);
+                if (item != null) next.put(item);
+            }
+            s1.put("messages", next);
+            JSONObject a = find(agentId);
+            if (a != null) a.put("messages", next);
+            save();
+            return true;
+        } catch (JSONException e) { return false; }
+    }
+
     public boolean deleteMessage(String agentId, String sessionId, int index) {
         JSONObject s1 = findSession(agentId, sessionId);
         if (s1 == null) return false;

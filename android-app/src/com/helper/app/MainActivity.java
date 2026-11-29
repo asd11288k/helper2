@@ -172,16 +172,50 @@ public class MainActivity extends Activity {
         /** v1.2.3：原生剪贴板写入，彻底解决 WebView 在 127.0.0.1 下剪贴板静默失败问题。 */
         @JavascriptInterface
         public String saveBackupFile(final String jsonText) {
+            String data = jsonText == null ? "{}" : jsonText;
+            java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US);
+            String fname = "helper_backup_" + sdf.format(new java.util.Date()) + ".json";
+            // 1) Android 10+ 优先通过 MediaStore.Downloads 写入公共目录 Download/helper/备份/（无需敏感权限弹窗）
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                try {
+                    android.content.ContentValues cv = new android.content.ContentValues();
+                    cv.put("_display_name", fname);
+                    cv.put("mime_type", "application/json");
+                    cv.put("relative_path", "Download/helper/备份");
+                    android.net.Uri uri = getContentResolver().insert(
+                            android.net.Uri.parse("content://media/external/downloads"), cv);
+                    if (uri != null) {
+                        java.io.OutputStream os = getContentResolver().openOutputStream(uri);
+                        if (os != null) {
+                            try { os.write(data.getBytes(java.nio.charset.Charset.forName("UTF-8"))); }
+                            finally { os.close(); }
+                            return "Download/helper/备份/" + fname;
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            }
+            // 2) 直接写入公共下载目录 /Download/helper/备份/
             try {
-                java.io.File dir = getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS);
-                if (dir == null) dir = new java.io.File(getFilesDir(), "backups");
+                java.io.File dl = android.os.Environment.getExternalStoragePublicDirectory(
+                        android.os.Environment.DIRECTORY_DOWNLOADS);
+                java.io.File dir = new java.io.File(new java.io.File(dl, "helper"), "备份");
                 if (!dir.exists()) dir.mkdirs();
-                java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US);
-                String fname = "helper_backup_" + sdf.format(new java.util.Date()) + ".json";
                 java.io.File out = new java.io.File(dir, fname);
                 java.io.OutputStreamWriter w = new java.io.OutputStreamWriter(
                         new java.io.FileOutputStream(out), java.nio.charset.Charset.forName("UTF-8"));
-                try { w.write(jsonText == null ? "{}" : jsonText); } finally { w.close(); }
+                try { w.write(data); } finally { w.close(); }
+                return out.getAbsolutePath();
+            } catch (Throwable ignored) {}
+            // 3) 兜底：外部应用下载目录
+            try {
+                java.io.File base = getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS);
+                if (base == null) base = getFilesDir();
+                java.io.File dir = new java.io.File(new java.io.File(base, "helper"), "备份");
+                if (!dir.exists()) dir.mkdirs();
+                java.io.File out = new java.io.File(dir, fname);
+                java.io.OutputStreamWriter w = new java.io.OutputStreamWriter(
+                        new java.io.FileOutputStream(out), java.nio.charset.Charset.forName("UTF-8"));
+                try { w.write(data); } finally { w.close(); }
                 return out.getAbsolutePath();
             } catch (Exception e) {
                 return "ERR:" + e.getMessage();

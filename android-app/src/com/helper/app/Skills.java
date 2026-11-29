@@ -187,10 +187,19 @@ public final class Skills {
 
     /** 按精确技能名取提示词；找不到返回 null。 */
     private String promptOf(String name) {
+        if (name == null) return null;
+        String target = name.trim();
         for (int i = 0; i < skills.length(); i++) {
             JSONObject s = skills.optJSONObject(i);
             if (s == null) continue;
-            if (name.equals(s.optString("name", ""))) return s.optString("prompt", "");
+            if (target.equals(s.optString("name", "").trim())) {
+                String p = s.optString("prompt", "").trim();
+                String n = s.optString("note", "").trim();
+                if (p.length() > 0 && n.length() > 0) return "技能说明：" + n + "\n执行规则：" + p;
+                if (p.length() > 0) return p;
+                if (n.length() > 0) return n;
+                return "（该技能已注册，名称为「" + target + "」，暂未填写具体指令）";
+            }
         }
         return null;
     }
