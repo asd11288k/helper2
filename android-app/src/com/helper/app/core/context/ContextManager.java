@@ -32,6 +32,13 @@ public final class ContextManager {
             String role = m.optString("role", "").trim();
             if (!"user".equals(role) && !"assistant".equals(role)) continue;
             String content = stripZeroWidth(m.optString("content", "")).trim();
+            boolean isInterrupted = m.optBoolean("interrupted", false);
+            if (isInterrupted && "assistant".equals(role)) {
+                String iNote = m.optString("interruptNote", "用户取消了本轮生成");
+                content = content.length() > 0
+                        ? (content + "\n\n（系统记录：以上是你刚输出到一半的内容，随后" + iNote + "，请结合半成品与上下文自然续接）")
+                        : ("（系统记录：" + iNote + "；上一条用户消息已保留在上下文中，请知悉）");
+            }
             if (content.length() == 0) continue;
             if (isDirtySystemPlaceholder(role, content)) {
                 lastWasInterrupted = true;

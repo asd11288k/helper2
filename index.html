@@ -1613,6 +1613,11 @@
   .rc-lbl { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rc-empty { font-size: 11px; color: var(--sub); padding: 2px 4px; opacity: .8; }
 
+
+  /* ===== v1.3.4 侧栏微调 ===== */
+  #userBtn .nav-ico { font-size: 13px !important; }
+  #sideFoot { padding: 6px 8px calc(4px + env(safe-area-inset-bottom)) !important; }
+
 </style>
 </head>
 <body>
@@ -1722,6 +1727,9 @@
         <label for="fSetting">设定</label>
         <textarea id="fSetting" rows="5" placeholder="描述它的角色与语气"></textarea>
       </div>
+      <div id="fBoundWbRow" style="display:none;font-size:12.5px;color:var(--sub);background:var(--accent-soft);border:1px solid var(--accent-border);border-radius:10px;padding:8px 10px">
+        <span style="font-weight:600;color:var(--accent)">绑定世界书：</span><span id="fBoundWbName"></span>
+      </div>
       <div id="agFormTip"></div>   <!-- v1.1.22 #3：智能体重名提示，复用技能同款样式 -->
       <div class="frow" style="justify-content:space-between;align-items:center">
         <button id="fImportTavern" type="button" class="btn ghost small">🍺 导入酒馆卡</button>
@@ -1809,11 +1817,11 @@
           <div class="tip">简单对话助手</div>
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
-          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.3.3</span></div>
+          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.3.4</span></div>
           
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
-              <div class="tip">一键完整导出/恢复智能体、渠道与密钥、技能、插件、记忆与设定。</div></div>
+              <div class="tip">一键导出/恢复：角色卡与会话聊天记录、世界书、提示词注入、渠道与密钥、技能、插件、记忆与用户设定。</div></div>
             <button id="openBackupBtn" class="btn ghost small">备份/恢复</button>
           </div>
           <!-- v1.1.24 #1：连点版本号 7 次解锁测试模式三开关（默认隐藏） -->
@@ -1884,15 +1892,7 @@
           <button id="memAddToggleBtn" class="btn ghost small">+ 记一条</button>
         </div>
         <div class="tip" style="margin-top:4px">跨会话自动召回：AI 会在这里沉淀你的偏好与重要背景，你也可以随时手动增删。</div>
-        <div id="memAddForm" class="plg-form">
-          <input id="memTitle" placeholder="记忆标题（如：回复风格偏好）" />
-          <textarea id="memContent" rows="3" placeholder="具体内容（如：平时喜欢简短口语化回答）"></textarea>
-          <input id="memTags" placeholder="标签（可选，逗号分隔，如：偏好,风格）" />
-          <div class="frow" style="margin-top:6px">
-            <button id="memCancelBtn" class="btn ghost small">取消</button>
-            <button id="memSaveBtn" class="btn primary small">保存记忆</button>
-          </div>
-        </div>
+
         <div id="memList"></div>
       </div>
     </div>
@@ -2181,14 +2181,36 @@
 
   
   <!-- v1.3.3：统一覆盖弹窗（世界书 / 提示词插入 / 技能 / 插件） -->
+    <div id="memModal" class="uni-modal">
+    <div class="modal-box">
+      <h3 id="memModalTitle">新建长期记忆</h3>
+      <div class="field"><label>标题</label><input id="memTitle" placeholder="如：回复风格偏好" /></div>
+      <div class="field"><label>内容</label><textarea id="memContent" rows="5" placeholder="如：平时喜欢简短口语化回答"></textarea></div>
+      <div class="field"><label>标签</label><input id="memTags" placeholder="可选，逗号分隔，如：偏好,风格" /></div>
+      <div class="frow">
+        <button id="memCancelBtn" class="btn ghost small">取消</button>
+        <button id="memSaveBtn" class="btn primary small">保存</button>
+      </div>
+    </div>
+  </div>
   <div id="wbModal" class="uni-modal">
     <div class="modal-box">
       <h3 id="wbModalTitle">新建世界书</h3>
       <div class="field"><label>名称</label><input id="wbName" placeholder="如：赛博世界设定" /></div>
-      <div class="field"><label>关键词</label><input id="wbKeywords" placeholder="逗号分隔，留空或开常驻则生效" /></div>
-      <div class="opt-row" style="margin-top:2px;padding:6px 0;border-top:none">
+      <div class="field"><label>位置</label><select id="wbPosition" style="flex:1;min-width:0"><option value="after_char">角色设定后（默认）</option><option value="before_char">角色设定前</option><option value="after_sys">系统提示词后</option></select></div>
+      <div class="field"><label>关键词</label><input id="wbKeywords" placeholder="主关键词（逗号分隔）" /></div>
+      <div class="field"><label>次级词</label><input id="wbSecKeywords" placeholder="可选：需同时命中才触发" /></div>
+      <div style="display:flex;gap:8px">
+        <div class="field" style="flex:1"><label style="width:42px">深度</label><input id="wbScanDepth" type="number" min="1" max="20" value="4" /></div>
+        <div class="field" style="flex:1"><label style="width:42px">权重</label><input id="wbOrder" type="number" value="100" /></div>
+      </div>
+      <div class="opt-row" style="margin-top:2px;padding:4px 0;border-top:none">
         <div style="font-size:13px">常驻生效（不依赖关键词）</div>
         <div id="wbAlwaysSwitch" class="switch on" role="switch"></div>
+      </div>
+      <div class="opt-row" style="margin-top:0;padding:4px 0;border-top:none">
+        <div style="font-size:13px">启用本世界书</div>
+        <div id="wbEnabledSwitch" class="switch on" role="switch"></div>
       </div>
       <div class="field"><label>内容</label><textarea id="wbContent" rows="5" placeholder="填写世界观背景、名词解释或剧情规则…"></textarea></div>
       <div class="frow">
@@ -2266,7 +2288,7 @@
   <div id="backupModal">
     <div class="m-box">
       <div style="font-size:15px;font-weight:700">数据备份与恢复</div>
-      <div class="tip">完整备份包含渠道与密钥、角色卡、世界书、提示词插入、技能、插件与长期记忆。导出内容为只读，防止手误改坏。</div>
+      <div class="tip">包含：角色卡与会话聊天记录、世界书、提示词注入、渠道与密钥、技能、插件、记忆与用户设定。导出内容只读，防止误改。</div>
       <div style="display:flex;gap:6px;margin:8px 0">
         <button id="bkModeExport" class="btn primary small" style="flex:1">导出备份（只读）</button>
         <button id="bkModeImport" class="btn ghost small" style="flex:1">恢复数据</button>
@@ -2349,13 +2371,14 @@ const skillListEl = $('skillList');
 let agents = [];
 let currentId = null;
 let busy = false;
+let isModelOutputting = false;
 let activeStreamPartial = '', activeStreamThink = '', activeStreamBubble = null;
 const STOP_ICON_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="4.5" y="4.5" width="15" height="15" rx="3"/></svg>';
 function updateForceSendVisibility() {
   const b = $('forceSendBtn');
   if (!b) return;
   const hasTxt = inputEl && inputEl.value.trim().length > 0;
-  b.style.display = (busy && hasTxt) ? 'inline-flex' : 'none';
+  b.style.display = (busy && isModelOutputting && hasTxt) ? 'inline-flex' : 'none';
 }
 let editingId = null;
 let channels = [];
@@ -3010,11 +3033,21 @@ async function selectAgent(id, sid) {
       if (m.role === 'user') {
         d = addMsg(m.content || '', 'user');
       } else {
-        d = document.createElement('div');
-        d.className = 'msg ai';
-        bindLongPress(d);
-        chatEl.appendChild(d);
-        renderAnswerInto(d, parseAnswer(m.content || ''), undefined, m.toolCalls || []);
+        const cleanRaw = String(m.content || '').replace(/\n*（系统记录：[\s\S]*$/, '').trim();
+        const wasCanceled = !!m.interrupted || String(m.content || '').indexOf('（系统记录：') >= 0;
+        if (cleanRaw) {
+          d = document.createElement('div');
+          d.className = 'msg ai';
+          bindLongPress(d);
+          chatEl.appendChild(d);
+          renderAnswerInto(d, parseAnswer(cleanRaw), undefined, m.toolCalls || []);
+        }
+        if (wasCanceled) {
+          const cn = document.createElement('div');
+          cn.className = 'msg cancel-note';
+          cn.textContent = '已取消生成';
+          chatEl.appendChild(cn);
+        }
       }
       if (d && d.dataset) d.dataset.msgIdx = String(mIdx);
       // v1.1.18 #3：历史会话重建「回复耗时」标注——后端已把本轮耗时持久化进
@@ -3034,25 +3067,38 @@ async function selectAgent(id, sid) {
     setStatus('已连接', 'ok');
   } catch (e) { setStatus('加载智能体失败', 'err'); }
 }
-function openModal() {
-  editingId = null;
-  modalTitleEl.textContent = '新建角色卡';
-  fOkEl.textContent = '创建';
-  fNameEl.value = ''; fSettingEl.value = '';
-  $('agFormTip').textContent = '';   // v1.1.22 #3：清空上次重名提示
+function openModal(a) {
+  if (a && a.id) {
+    editingId = a.id;
+    modalTitleEl.textContent = '编辑角色卡';
+    fOkEl.textContent = '保存';
+    fNameEl.value = a.name || '';
+    fSettingEl.value = a.setting || '';
+    if ($('fImportTavern')) $('fImportTavern').style.display = 'none';
+    const boundWbs = (typeof worldbooks !== 'undefined' ? worldbooks : []).filter(w => w.boundAgentId === a.id);
+    if ($('fBoundWbRow') && $('fBoundWbName')) {
+      if (boundWbs.length) {
+        $('fBoundWbName').textContent = boundWbs.map(w => w.name).join('、');
+        $('fBoundWbRow').style.display = 'block';
+      } else {
+        $('fBoundWbRow').style.display = 'none';
+      }
+    }
+  } else {
+    editingId = null;
+    modalTitleEl.textContent = '新建角色卡';
+    fOkEl.textContent = '创建';
+    fNameEl.value = ''; fSettingEl.value = '';
+    if ($('fImportTavern')) $('fImportTavern').style.display = '';
+    if ($('fBoundWbRow')) $('fBoundWbRow').style.display = 'none';
+  }
+  $('agFormTip').textContent = '';
   modalEl.style.display = 'flex';
 }
 function openEdit() {
   if (!currentId) return;
   const a = agents.find(x => x.id === currentId);
-  if (!a) return;
-  editingId = currentId;
-  modalTitleEl.textContent = '编辑角色卡';
-  fOkEl.textContent = '保存';
-  fNameEl.value = a.name;
-  fSettingEl.value = a.setting || '';
-  $('agFormTip').textContent = '';   // v1.1.22 #3：清空上次重名提示
-  modalEl.style.display = 'flex';
+  if (a) openModal(a);
 }
 function closeModal() {
   editingId = null;
@@ -3225,7 +3271,7 @@ async function send() {
   if (!currentId) { addMsg('请先创建或选择一个智能体', 'err'); return; }
   busy = true;
   closeAtList();   // v1.1.20 #2：发送时收起 @ 列表
-  sendBtn.innerHTML = STOP_ICON_SVG; sendBtn.classList.add('cancel'); activeStreamPartial = ''; activeStreamThink = ''; updateForceSendVisibility(); sendBtn.disabled = false;
+  sendBtn.innerHTML = STOP_ICON_SVG; sendBtn.classList.add('cancel'); isModelOutputting = false; activeStreamPartial = ''; activeStreamThink = ''; updateForceSendVisibility(); sendBtn.disabled = false;
   const tStart = Date.now();
   pendingAbort = (typeof AbortController !== 'undefined') ? new AbortController() : null;
   const attNames = pendingImages.map(x => '🖼 ' + x.name).concat(pendingFiles.map(x => '📄 ' + x.name));
@@ -3392,7 +3438,7 @@ async function send() {
                 smartScroll();
               } else if (curEv === 'think' && evObj.text) {
                 if (!thinkStartMs) thinkStartMs = Date.now();
-                accThink += evObj.text; activeStreamThink = accThink; activeStreamBubble = typing;
+                isModelOutputting = true; accThink += evObj.text; activeStreamThink = accThink; activeStreamBubble = typing; updateForceSendVisibility();
                 thinkFold.style.display = 'block';
                 thinkBodyEl.textContent = accThink;
                 statusLine.style.display = 'none';
@@ -3406,7 +3452,7 @@ async function send() {
                   if (dot) { dot.className = 'op-think-ico'; dot.textContent = '✦'; }
                   if (thinkTitleEl) thinkTitleEl.textContent = '思考过程';
                 }
-                accText += evObj.text; activeStreamPartial = accText; activeStreamBubble = typing;
+                isModelOutputting = true; accText += evObj.text; activeStreamPartial = accText; activeStreamBubble = typing; updateForceSendVisibility();
                 if (typing.classList.contains('streaming-bare')) {
                   typing.classList.remove('streaming-bare');
                 }
@@ -3517,7 +3563,7 @@ async function send() {
     }
   }
   busy = false; pendingAbort = null;
-  sendBtn.textContent = '发送'; sendBtn.classList.remove('cancel'); sendBtn.disabled = false; activeStreamPartial = ''; activeStreamThink = ''; activeStreamBubble = null; updateForceSendVisibility();
+  sendBtn.textContent = '发送'; sendBtn.classList.remove('cancel'); sendBtn.disabled = false; isModelOutputting = false; activeStreamPartial = ''; activeStreamThink = ''; activeStreamBubble = null; updateForceSendVisibility();
   scrollBottom();
 }
 /** #8 回复底部标注：只显示真实可测的时间。非流式没有「生成」阶段就不写 0.0 秒；
@@ -4033,29 +4079,7 @@ function renderToolList() {
     meta.textContent = t.desc || '';
     main.appendChild(nm); main.appendChild(meta);
     row.appendChild(main);
-    if (t.id) {
-      const denied = t.permission === 'deny';
-      const sw = document.createElement('div');
-      sw.className = 'switch' + (denied ? '' : ' on');
-      sw.setAttribute('role', 'switch');
-      sw.addEventListener('click', async () => {
-        const nextPerm = denied ? 'auto' : 'deny';
-        try {
-          const r = await fetch(API + '/tools/permissions', {
-            method: 'PUT', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: t.id, permission: nextPerm })
-          });
-          if (r.ok) { t.permission = nextPerm; renderToolList(); }
-        } catch (e) {}
-      });
-      const tbtn = document.createElement('button');
-      tbtn.className = 'pill-act';
-      tbtn.textContent = '测试';
-      tbtn.style.marginRight = '6px';
-      tbtn.addEventListener('click', () => openToolTest(t.id, t.name, t.params || '{}'));
-      row.appendChild(tbtn);
-      row.appendChild(sw);
-    }
+
     box.appendChild(row);
   });
 }
@@ -4818,7 +4842,7 @@ async function loadMemories() {
         $('memTitle').value = m.title || '';
         $('memContent').value = m.content || '';
         $('memTags').value = m.tags || '';
-        $('memAddForm').style.display = 'block';
+        if ($('memModalTitle')) $('memModalTitle').textContent = '编辑长期记忆'; $('memModal').style.display = 'flex';
         $('memSaveBtn').textContent = '更新记忆';
       });
       const del = document.createElement('button');
@@ -4836,10 +4860,9 @@ async function loadMemories() {
   } catch (e) {}
 }
 if ($('memAddToggleBtn')) $('memAddToggleBtn').addEventListener('click', () => {
-  const f = $('memAddForm');
-  f.style.display = f.style.display === 'block' ? 'none' : 'block';
+  if ($('memModalTitle')) $('memModalTitle').textContent = '新建长期记忆'; $('memTitle').value = ''; $('memContent').value = ''; $('memTags').value = ''; $('memModal').style.display = 'flex';
 });
-if ($('memCancelBtn')) $('memCancelBtn').addEventListener('click', () => { $('memAddForm').style.display = 'none'; });
+if ($('memCancelBtn')) $('memCancelBtn').addEventListener('click', () => { $('memModal').style.display = 'none'; });
 let editingMemoryId = '';
 if ($('memAddToggleBtn')) $('memAddToggleBtn').addEventListener('click', () => {
   editingMemoryId = '';
@@ -4861,7 +4884,7 @@ if ($('memSaveBtn')) $('memSaveBtn').addEventListener('click', async () => {
       editingMemoryId = '';
       $('memSaveBtn').textContent = '保存记忆';
       $('memTitle').value = ''; $('memContent').value = ''; $('memTags').value = '';
-      $('memAddForm').style.display = 'none';
+      $('memModal').style.display = 'none';
       loadMemories();
     }
   } catch (e) {}
@@ -5039,6 +5062,7 @@ function onHardwareBack() {
   if ($('notifyModal') && $('notifyModal').style.display === 'flex') { closeNotify(); return; }
   if ($('imgLightbox') && $('imgLightbox').style.display === 'flex') { $('imgLightbox').style.display = 'none'; return; }
   if ($('fullInputModal') && $('fullInputModal').style.display === 'flex') { closeFullInput(true); return; }
+  if ($('memModal') && $('memModal').style.display === 'flex') { $('memModal').style.display = 'none'; return; }
   if ($('wbModal') && $('wbModal').style.display === 'flex') { $('wbModal').style.display = 'none'; return; }
   if ($('piModal') && $('piModal').style.display === 'flex') { $('piModal').style.display = 'none'; return; }
   if ($('skModal') && $('skModal').style.display === 'flex') { $('skModal').style.display = 'none'; return; }
@@ -5483,6 +5507,56 @@ function renderPromptFlow(host, d) {
     add('第' + (++n) + '部分 · 对话上下文（共 ' + msgs.length + ' 条，含本轮消息）', merged, false, 'CTX', msgs.length + '条');
   }
 }
+function renderRealPayloadCards(container, snap) {
+  container.innerHTML = '';
+  if (!snap) {
+    container.innerHTML = '<div class="card"><div class="tip">本次启动后还没有发送过对话。先向 AI 发一条消息，这里就会原样展示模型收到的全部真实内容。</div></div>';
+    return;
+  }
+  const msgs = snap.messages || [];
+  const tools = snap.tools || [];
+  const rawJson = JSON.stringify({ model: snap.model || '', messages: msgs, tools: tools }, null, 2);
+  const dt = new Date(snap.ts || Date.now());
+  const tsStr = ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2) + ':' + ('0' + dt.getSeconds()).slice(-2);
+
+  const bar = document.createElement('div');
+  bar.className = 'pv-toolbar';
+  const bCopy = document.createElement('button');
+  bCopy.className = 'pv-btn active';
+  bCopy.textContent = '复制完整 JSON';
+  bCopy.addEventListener('click', () => copyTextSafe(rawJson, bCopy));
+  bar.appendChild(bCopy);
+  container.appendChild(bar);
+
+  const sum = document.createElement('div');
+  sum.className = 'pv-summary';
+  sum.innerHTML = '<div class="pv-stat"><span class="k">实际模型</span><span class="v">' + escHtml(snap.model || snap.channel || '-') + '</span></div>'
+    + '<div class="pv-stat"><span class="k">消息 / 工具</span><span class="v">' + msgs.length + ' 条 / ' + tools.length + ' 工具</span></div>'
+    + '<div class="pv-stat"><span class="k">时间 / 字符</span><span class="v">' + tsStr + ' · ' + rawJson.length + '</span></div>';
+  container.appendChild(sum);
+
+  msgs.forEach((m, i) => {
+    const card = document.createElement('div');
+    card.className = 'pr-item open';
+    const role = (m && m.role) ? String(m.role) : 'unknown';
+    const txt = (m && typeof m.content === 'string') ? m.content : JSON.stringify(m ? m.content : '', null, 2);
+    card.innerHTML = '<div class="pr-head"><span><span class="pv-badge">' + escHtml(role.toUpperCase()) + '</span>第 ' + (i + 1) + ' 条</span><span class="pv-meta">' + txt.length + ' 字</span></div>'
+      + '<div class="pr-detail"><pre>' + escHtml(txt) + '</pre></div>';
+    card.querySelector('.pr-head').addEventListener('click', () => card.classList.toggle('open'));
+    container.appendChild(card);
+  });
+
+  if (tools.length) {
+    const tCard = document.createElement('div');
+    tCard.className = 'pr-item';
+    const tJson = JSON.stringify(tools, null, 2);
+    tCard.innerHTML = '<div class="pr-head"><span><span class="pv-badge">TOOLS</span>附带工具定义（' + tools.length + ' 个，点击展开）</span><span class="pv-meta">' + tJson.length + ' 字</span></div>'
+      + '<div class="pr-detail"><pre>' + escHtml(tJson) + '</pre></div>';
+    tCard.querySelector('.pr-head').addEventListener('click', () => tCard.classList.toggle('open'));
+    container.appendChild(tCard);
+  }
+}
+
 function openPromptPage(mode) {
   closePlusMenu();
   slideOpen($('promptPage'));
@@ -5490,90 +5564,17 @@ function openPromptPage(mode) {
   $('promptClearBtn').style.display = mode === 'history' ? '' : 'none';
   const body = $('promptBody');
   if (mode === 'preview') {
-    body.innerHTML = '<div class="tip">正在读取本次真实发送给模型的完整请求内容…</div>';
-    const renderRealPayload = (snap) => {
-      body.innerHTML = '';
-      const bar = document.createElement('div');
-      bar.className = 'pv-toolbar';
-      const bReal = document.createElement('button');
-      bReal.className = 'pv-btn active'; bReal.textContent = '本次真实发送内容';
-      const bNext = document.createElement('button');
-      bNext.className = 'pv-btn'; bNext.textContent = '下一轮发送预演';
-      const bCopy = document.createElement('button');
-      bCopy.className = 'pv-btn'; bCopy.textContent = '复制完整 JSON';
-      bar.appendChild(bReal); bar.appendChild(bNext);
-      if (snap) bar.appendChild(bCopy);
-      body.appendChild(bar);
-      const wrap = document.createElement('div');
-      body.appendChild(wrap);
-
-      const showReal = () => {
-        bReal.classList.add('active'); bNext.classList.remove('active');
-        wrap.innerHTML = '';
-        if (!snap) {
-          wrap.innerHTML = '<div class="card"><div class="tip">本次启动后还没有发送过对话。先向 AI 发一条消息，这里就会原样展示模型实际收到的所有内容（System、全部上下文、记忆、技能与工具定义）。</div></div>';
-          return;
-        }
-        const msgs = snap.messages || [];
-        const tools = snap.tools || [];
-        const totalChars = JSON.stringify({ messages: msgs, tools: tools }).length;
-        const dt = new Date(snap.ts || Date.now());
-        const tsStr = ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2) + ':' + ('0' + dt.getSeconds()).slice(-2);
-        const sum = document.createElement('div');
-        sum.className = 'pv-summary';
-        sum.innerHTML = '<div class="pv-stat"><span class="k">实际模型</span><span class="v">' + escHtml(snap.model || snap.channel || '-') + '</span></div>'
-          + '<div class="pv-stat"><span class="k">消息 / 工具</span><span class="v">' + msgs.length + ' 条 / ' + tools.length + ' 工具</span></div>'
-          + '<div class="pv-stat"><span class="k">时间 / 字符</span><span class="v">' + tsStr + ' · ' + totalChars + '</span></div>';
-        wrap.appendChild(sum);
-
-        msgs.forEach((m, i) => {
-          const card = document.createElement('div');
-          card.className = 'pr-item open';
-          const role = m.role || 'unknown';
-          const txt = typeof m.content === 'string' ? m.content : JSON.stringify(m.content, null, 2);
-          card.innerHTML = '<div class="pr-head"><span><span class="pv-badge">' + escHtml(role.toUpperCase()) + '</span>第 ' + (i + 1) + ' 条消息</span><span class="pv-meta">' + txt.length + ' 字</span></div>'
-            + '<div class="pr-detail"><pre>' + escHtml(txt) + '</pre></div>';
-          card.querySelector('.pr-head').addEventListener('click', () => card.classList.toggle('open'));
-          wrap.appendChild(card);
-        });
-
-        if (tools.length) {
-          const tCard = document.createElement('div');
-          tCard.className = 'pr-item';
-          const tJson = JSON.stringify(tools, null, 2);
-          tCard.innerHTML = '<div class="pr-head"><span><span class="pv-badge">TOOLS</span>实际附带的工具定义（' + tools.length + ' 个，点击展开）</span><span class="pv-meta">' + tJson.length + ' 字</span></div>'
-            + '<div class="pr-detail"><pre>' + escHtml(tJson) + '</pre></div>';
-          tCard.querySelector('.pr-head').addEventListener('click', () => tCard.classList.toggle('open'));
-          wrap.appendChild(tCard);
-        }
-      };
-
-      bReal.addEventListener('click', showReal);
-      bCopy.addEventListener('click', () => {
-        if (!snap) return;
-        copyTextSafe(JSON.stringify({ model: snap.model, messages: snap.messages, tools: snap.tools }, null, 2), bCopy);
-      });
-      bNext.addEventListener('click', () => {
-        bNext.classList.add('active'); bReal.classList.remove('active');
-        wrap.innerHTML = '<div class="tip">正在生成下一轮预演…</div>';
-        const vtext = inputEl ? inputEl.value : '';
-        fetch(API + '/prompt_preview', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ agentId: currentId || '', sessionId: currentSessionId || '',
-            channelId: selectedChannelId || '', prompt: vtext, skills: collectActiveSkills(vtext) }) })
-          .then(r => r.json()).then(d => { wrap.innerHTML = ''; renderPromptFlow(wrap, d); })
-          .catch(() => { wrap.innerHTML = '<div class="tip">预演失败</div>'; });
-      });
-      showReal();
-    };
-    fetch(API + '/prompt_last').then(r => r.json()).then(d => renderRealPayload(d && d.hasData ? d.payload : null))
-      .catch(() => renderRealPayload(null));
+    body.innerHTML = '<div class="tip">正在读取本次真实发送给模型的完整内容…</div>';
+    fetch(API + '/prompt_last').then(r => r.json())
+      .then(d => renderRealPayloadCards(body, d && d.hasData ? d.payload : null))
+      .catch(() => renderRealPayloadCards(body, null));
     return;
   }
   body.innerHTML = '<div class="tip">加载中…</div>';
   fetch(API + '/prompt_log').then(r => r.json()).then(d => {
-    const items = (d.items || []).slice().reverse();   // 最新在前
+    const items = (d.items || []).slice().reverse();
     if (!items.length) {
-      body.innerHTML = '<div class="tip">暂无留档。先在 设置→关于→测试模式 里打开「提示词查看器（历史）」，再发几条消息。</div>';
+      body.innerHTML = '<div class="tip">暂无历史留档。请先在 设置→关于→测试模式 中开启「提示词查看器（历史）」。</div>';
       return;
     }
     body.innerHTML = '';
@@ -5584,19 +5585,23 @@ function openPromptPage(mode) {
       const hh = ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2) + ':' + ('0' + t.getSeconds()).slice(-2);
       const head = document.createElement('div');
       head.className = 'pr-head';
-      head.innerHTML = '<span>第 ' + (items.length - idx) + ' 轮 · ' + hh + ' · ' +
-        escHtml(it.model || it.channel || '') + '</span>' +
-        '<span class="pr-sum">' + escHtml(String(it.prompt || '').slice(0, 24)) +
-        (String(it.prompt || '').length > 24 ? '…' : '') + '</span>';
+      head.innerHTML = '<span>第 ' + (items.length - idx) + ' 轮 · ' + hh + ' · ' + escHtml(it.model || it.channel || '') + '</span>'
+        + '<span class="pr-sum">' + escHtml(String(it.prompt || '').slice(0, 22)) + (String(it.prompt || '').length > 22 ? '…' : '') + '</span>';
       const detail = document.createElement('div');
       detail.className = 'pr-detail';
-      head.addEventListener('click', () => row.classList.toggle('open'));
+      let rendered = false;
+      head.addEventListener('click', () => {
+        const openNow = row.classList.toggle('open');
+        if (openNow && !rendered) {
+          rendered = true;
+          renderRealPayloadCards(detail, it);
+        }
+      });
       row.appendChild(head);
       row.appendChild(detail);
       body.appendChild(row);
-      renderPromptFlow(detail, it);   // 与预览同一个渲染器：点开就是那一份按顺序的完整清单
     });
-  }).catch(() => { body.innerHTML = '<div class="tip">读取失败：本地网关未响应</div>'; });
+  }).catch(() => { body.innerHTML = '<div class="tip">加载失败</div>'; });
 }
 function closePromptPage() { slideClose($('promptPage')); }
 $('promptBackBtn').addEventListener('click', closePromptPage);
@@ -5651,7 +5656,7 @@ function isPageVisible(el) { return el && el.style && (el.style.display === 'fle
 function topmostFloat() {
   return (modalEl && modalEl.style.display === 'flex') || isPageVisible($('msgEdit')) ||
     isPageVisible($('msgMenu')) || isPageVisible($('modelPicker')) || isPageVisible($('chForm')) ||
-    isPageVisible($('skForm')) || isPageVisible($('wbModal')) || isPageVisible($('piModal')) ||
+    isPageVisible($('skForm')) || isPageVisible($('memModal')) || isPageVisible($('wbModal')) || isPageVisible($('piModal')) ||
     isPageVisible($('skModal')) || isPageVisible($('plgModal')) || isPageVisible($('fullInputModal')) ||
     isPageVisible($('roleCenterPage')) || isPageVisible($('toolsPage')) ||
     (channelPicker && channelPicker.style.display === 'block') ||
@@ -6024,6 +6029,7 @@ let promptInserts = [];
 let editingWbId = '';
 let editingPiId = '';
 let wbAlwaysOn = true;
+let wbEnabledOn = true;
 
 async function loadRoleResources() {
   try {
@@ -6194,9 +6200,15 @@ function renderWorldbookList() {
       editingWbId = w.id;
       $('wbName').value = w.name || '';
       $('wbKeywords').value = w.keywords || '';
+      if ($('wbSecKeywords')) $('wbSecKeywords').value = w.secondaryKeywords || '';
+      if ($('wbPosition')) $('wbPosition').value = w.position || 'after_char';
+      if ($('wbScanDepth')) $('wbScanDepth').value = String(w.scanDepth || 4);
+      if ($('wbOrder')) $('wbOrder').value = String(w.order !== undefined ? w.order : 100);
       $('wbContent').value = w.content || '';
       wbAlwaysOn = w.alwaysOn !== false;
+      wbEnabledOn = w.enabled !== false;
       $('wbAlwaysSwitch').className = 'switch' + (wbAlwaysOn ? ' on' : '');
+      if ($('wbEnabledSwitch')) $('wbEnabledSwitch').className = 'switch' + (wbEnabledOn ? ' on' : '');
       if ($('wbModalTitle')) $('wbModalTitle').textContent = '编辑世界书'; $('wbModal').style.display = 'flex';
     });
     const bDel = document.createElement('button'); bDel.className = 'pill-act danger'; bDel.textContent = '删除';
@@ -6241,8 +6253,8 @@ function renderPromptInsertList() {
 }
 
 if ($('wbAddToggleBtn')) $('wbAddToggleBtn').addEventListener('click', () => {
-  editingWbId = ''; $('wbName').value = ''; $('wbKeywords').value = ''; $('wbContent').value = '';
-  wbAlwaysOn = true; $('wbAlwaysSwitch').className = 'switch on';
+  editingWbId = ''; $('wbName').value = ''; $('wbKeywords').value = ''; if ($('wbSecKeywords')) $('wbSecKeywords').value = ''; if ($('wbPosition')) $('wbPosition').value = 'after_char'; if ($('wbScanDepth')) $('wbScanDepth').value = '4'; if ($('wbOrder')) $('wbOrder').value = '100'; $('wbContent').value = '';
+  wbAlwaysOn = true; wbEnabledOn = true; $('wbAlwaysSwitch').className = 'switch on'; if ($('wbEnabledSwitch')) $('wbEnabledSwitch').className = 'switch on';
   if ($('wbModalTitle')) $('wbModalTitle').textContent = '新建世界书'; $('wbModal').style.display = 'flex';
 });
 if ($('wbAlwaysSwitch')) $('wbAlwaysSwitch').addEventListener('click', () => {
@@ -6250,7 +6262,7 @@ if ($('wbAlwaysSwitch')) $('wbAlwaysSwitch').addEventListener('click', () => {
 });
 if ($('wbCancelBtn')) $('wbCancelBtn').addEventListener('click', () => { $('wbModal').style.display = 'none'; });
 if ($('wbSaveBtn')) $('wbSaveBtn').addEventListener('click', async () => {
-  const payload = { name: $('wbName').value.trim(), keywords: $('wbKeywords').value.trim(), content: $('wbContent').value.trim(), alwaysOn: wbAlwaysOn };
+  const payload = { name: $('wbName').value.trim(), keywords: $('wbKeywords').value.trim(), secondaryKeywords: ($('wbSecKeywords') ? $('wbSecKeywords').value.trim() : ''), position: ($('wbPosition') ? $('wbPosition').value : 'after_char'), scanDepth: Number($('wbScanDepth') ? $('wbScanDepth').value : 4) || 4, order: Number($('wbOrder') ? $('wbOrder').value : 100) || 100, content: $('wbContent').value.trim(), alwaysOn: wbAlwaysOn, enabled: wbEnabledOn };
   if (!payload.name && !payload.content) return;
   const url = editingWbId ? (API + '/worldbooks/' + encodeURIComponent(editingWbId)) : (API + '/worldbooks');
   const r = await fetch(url, { method: editingWbId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
@@ -6555,6 +6567,13 @@ if ($('plgmSaveBtn')) $('plgmSaveBtn').addEventListener('click', async () => {
 });
 
 loadRoleResources();
+
+
+if ($('wbEnabledSwitch')) $('wbEnabledSwitch').addEventListener('click', () => {
+  wbEnabledOn = !wbEnabledOn;
+  $('wbEnabledSwitch').className = 'switch' + (wbEnabledOn ? ' on' : '');
+});
+if ($('memModal')) $('memModal').addEventListener('click', ev => { if (ev.target === $('memModal')) $('memModal').style.display = 'none'; });
 
 </script>
 </body>

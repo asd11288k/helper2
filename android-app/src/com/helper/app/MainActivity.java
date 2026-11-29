@@ -43,6 +43,8 @@ public class MainActivity extends Activity {
     private LocalGateway gateway;
     private static final int REQ_IMAGE = 1001;
     private static final int REQ_FILE = 1002;
+    private static final int REQ_CHOOSER = 1003;
+    private android.webkit.ValueCallback<Uri[]> fileChooserCallback;
     private String pendingFileCallback = "";   // JS 回调函数名
     private volatile int lastBarColor = 0xFFFFFFFF;   // v1.1.42 #1：缓存当前系统栏色，供对话框压暗/还原
 
@@ -261,6 +263,24 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_CHOOSER) {
+            android.webkit.ValueCallback<Uri[]> cb = fileChooserCallback;
+            fileChooserCallback = null;
+            if (cb != null) {
+                Uri[] uris = null;
+                if (resultCode == RESULT_OK && data != null) {
+                    if (data.getData() != null) {
+                        uris = new Uri[] { data.getData() };
+                    } else if (data.getClipData() != null && data.getClipData().getItemCount() > 0) {
+                        int cnt = data.getClipData().getItemCount();
+                        uris = new Uri[cnt];
+                        for (int i = 0; i < cnt; i++) uris[i] = data.getClipData().getItemAt(i).getUri();
+                    }
+                }
+                cb.onReceiveValue(uris);
+            }
+            return;
+        }
         if ((requestCode != REQ_IMAGE && requestCode != REQ_FILE) || web == null) return;
         final String cb = pendingFileCallback;
         pendingFileCallback = "";
@@ -496,6 +516,25 @@ public class MainActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new ThemeBridge(), "AppBridge");
+        web.setWebChromeClient(new android.webkit.WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, android.webkit.ValueCallback<Uri[]> cb, FileChooserParams params) {
+                if (fileChooserCallback != null) {
+                    try { fileChooserCallback.onReceiveValue(null); } catch (Exception ignored) {}
+                }
+                fileChooserCallback = cb;
+                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("*/*");
+                try {
+                    startActivityForResult(Intent.createChooser(intent, "选择文件"), REQ_CHOOSER);
+                    return true;
+                } catch (Exception e) {
+                    fileChooserCallback = null;
+                    return false;
+                }
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {

@@ -49,7 +49,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.3.3";
+    public static final String KERNEL_VERSION = "1.3.4";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 全面适配 Operit v2.0 内核的架构能力手册。 */
@@ -1254,10 +1254,7 @@ public final class LocalGateway {
             String partial = id2 == null ? "" : id2.optString("partialContent", "").trim();
             synchronized (store) {
                 if (store.find(aid) == null) return err(404, "agent not found");
-                String savedText = partial.length() > 0
-                        ? (partial + "\n\n（系统记录：以上是你刚输出到一半的内容，随后" + note + "，请结合以上半成品与上下文自然续接）")
-                        : ("（系统记录：" + note + "；上一条用户消息已保留在上下文中，请知悉，不要假装本轮已回答）");
-                store.appendMessage(aid, sid, "assistant", savedText);
+                store.appendInterruptedMessage(aid, sid, partial, note);
                 logger.info("CHAT", "Generation interrupted by user (agent=" + aid + ", partialLen=" + partial.length() + ")");
                 return okJson();
             }
@@ -1454,14 +1451,29 @@ public final class LocalGateway {
                 if (agObj != null) cardCfg = agObj.optJSONObject("cardConfig");
             }
         }
-        String piText = roleResources.buildPromptInsertsText(cardCfg == null ? null : cardCfg.optJSONArray("promptInsertIds"));
-        ctx.guideText = piText.length() > 0 ? (effGuide() + "\n\n" + piText) : effGuide();
-        ctx.manualText = effManual();
-
-        String wbText = roleResources.buildWorldbooksText(agentId, cardCfg == null ? null : cardCfg.optJSONArray("worldbookIds"), userPromptText);
-        if (wbText.length() > 0) {
-            ctx.agentSetting = (ctx.agentSetting.length() > 0 ? (ctx.agentSetting + "\n\n") : "") + wbText;
+        JSONArray wbHist = null;
+        if (agentId != null && agentId.length() > 0) {
+            synchronized (store) {
+                JSONObject sObj = store.findSession(agentId, sessionId);
+                if (sObj != null) wbHist = sObj.optJSONArray("messages");
+            }
         }
+        JSONArray extraWbs = cardCfg == null ? null : cardCfg.optJSONArray("worldbookIds");
+        String piText = roleResources.buildPromptInsertsText(cardCfg == null ? null : cardCfg.optJSONArray("promptInsertIds"));
+        String wbAfterSys = roleResources.buildWorldbooksText(agentId, extraWbs, userPromptText, wbHist, "after_sys");
+        String wbBeforeChar = roleResources.buildWorldbooksText(agentId, extraWbs, userPromptText, wbHist, "before_char");
+        String wbAfterChar = roleResources.buildWorldbooksText(agentId, extraWbs, userPromptText, wbHist, "after_char");
+
+        // v1.3.4：提示词插入、角色卡设定、世界书全部归入系统提示词类别，严格保持注入顺序
+        StringBuilder sysBuf = new StringBuilder(effGuide());
+        if (piText.length() > 0) sysBuf.append("\n\n").append(piText);
+        if (wbAfterSys.length() > 0) sysBuf.append("\n\n").append(wbAfterSys);
+        if (wbBeforeChar.length() > 0) sysBuf.append("\n\n").append(wbBeforeChar);
+        if (ctx.agentSetting.length() > 0) sysBuf.append("\n\n【角色卡设定：").append(ctx.agentName).append("】\n").append(ctx.agentSetting);
+        if (wbAfterChar.length() > 0) sysBuf.append("\n\n").append(wbAfterChar);
+        ctx.guideText = sysBuf.toString();
+        ctx.agentSetting = "";
+        ctx.manualText = effManual();
 
         // v1.3.2：用户设定与长期记忆默认关闭，由每张角色卡独立开关控制
         boolean useProfile = cardCfg != null && cardCfg.optBoolean("useUserProfile", false);

@@ -245,6 +245,27 @@ public final class Store {
         } catch (JSONException e) { return false; }
     }
 
+    /** v1.3.4：取消生成时仅把干净半成品存入 content，中断说明存元数据，切回会话绝不露出后台系统提示。 */
+    public boolean appendInterruptedMessage(String agentId, String sessionId, String partialContent, String note) {
+        JSONObject s1 = findSession(agentId, sessionId);
+        if (s1 == null) return false;
+        JSONArray ms = s1.optJSONArray("messages");
+        if (ms == null) ms = new JSONArray();
+        try {
+            JSONObject m = new JSONObject()
+                    .put("role", "assistant")
+                    .put("content", partialContent == null ? "" : partialContent)
+                    .put("interrupted", true)
+                    .put("interruptNote", note == null ? "用户取消了本轮生成" : note);
+            ms.put(m);
+            s1.put("messages", ms);
+            JSONObject a = find(agentId);
+            if (a != null) a.put("messages", ms);
+            save();
+            return true;
+        } catch (JSONException e) { return false; }
+    }
+
     /** v1.3.2：保存每张角色卡独立的快捷开关配置（用户设定/记忆库默认关闭，世界书/提示词插入多选）。 */
     public JSONObject updateCardConfig(String agentId, JSONObject cfg) {
         JSONObject a = find(agentId);
