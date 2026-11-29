@@ -10,6 +10,7 @@ import com.helper.app.core.log.AppLogger;
 import com.helper.app.core.log.PromptAuditStore;
 import com.helper.app.core.plugin.PluginDefinition;
 import com.helper.app.core.memory.MemoryStore;
+import com.helper.app.core.role.RoleResourceStore;
 import com.helper.app.core.plugin.PluginManager;
 import com.helper.app.core.prompt.OperitPromptTemplates;
 import com.helper.app.core.prompt.PromptContext;
@@ -48,7 +49,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.3.1";
+    public static final String KERNEL_VERSION = "1.3.2";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 全面适配 Operit v2.0 内核的架构能力手册。 */
@@ -91,6 +92,7 @@ public final class LocalGateway {
     private final OperitAgentExecutor operitExecutor;
     private final PluginManager pluginManager;
     private final MemoryStore memoryStore;
+    private final RoleResourceStore roleResources;
 
     private ServerSocket server;
     private Thread acceptThread;
@@ -129,6 +131,7 @@ public final class LocalGateway {
         this.attachmentManager = new AttachmentManager();
         this.toolRegistry = new ToolRegistry(dataDir, this.logger);
         this.memoryStore = new MemoryStore(dataDir, this.logger);
+        this.roleResources = new RoleResourceStore(dataDir);
         BuiltinToolsBootstrap.registerAll(this.toolRegistry, this.tools, this.workspaceFs, this.memoryStore, this.logger);
         this.toolOutputGuard = new ToolOutputGuard(sandboxDir);
         this.agentRuntime = new AgentRuntime(this.toolRegistry, this.toolOutputGuard, this.logger);
@@ -317,6 +320,7 @@ public final class LocalGateway {
             o.put("id", a.optString("id", ""));
             o.put("name", a.optString("name", ""));
             o.put("setting", a.optString("setting", ""));
+            if (a.optJSONObject("cardConfig") != null) o.put("cardConfig", a.optJSONObject("cardConfig"));
             JSONArray m = a.optJSONArray("messages");
             o.put("count", m == null ? 0 : m.length());
             JSONArray ss = a.optJSONArray("sessions");
@@ -376,6 +380,10 @@ public final class LocalGateway {
         if ("/workspace/file".equals(path)) return workspaceFileItemRoute(method, query);
         if ("/memory".equals(path)) return memoryRoute(method, null, body);
         if (path.startsWith("/memory/")) return memoryRoute(method, path.substring("/memory/".length()), body);
+        if ("/worldbooks".equals(path)) return worldbooksRoute(method, null, body);
+        if (path.startsWith("/worldbooks/")) return worldbooksRoute(method, path.substring("/worldbooks/".length()), body);
+        if ("/prompt_inserts".equals(path)) return promptInsertsRoute(method, null, body);
+        if (path.startsWith("/prompt_inserts/")) return promptInsertsRoute(method, path.substring("/prompt_inserts/".length()), body);
         if ("/attachments".equals(path)) {
             if (!"GET".equals(method)) return err(405, "method not allowed");
             JSONObject o = new JSONObject();
@@ -744,7 +752,7 @@ public final class LocalGateway {
         try {
             done.put("answer", answer).put("elapsedMs", elapsedMs);
             synchronized (store) {
-                store.appendMessage(id, sessionId, "assistant", persisted, elapsedMs);
+                store.appendMessage(id, sessionId, "assistant", persisted, elapsedMs, failed ? null : toolTrace);
                 if (!failed) maybeAutoTitleSession(id, sessionId, upPrompt);
                 JSONObject a2 = store.find(id);
                 if (a2 != null) done.put("agent", publicAgent(a2));
@@ -817,6 +825,55 @@ public final class LocalGateway {
         }
     }
 
+    private Response worldbooksRoute(String method, String rest, byte[] body) {
+        if ("GET".equals(method) && (rest == null || rest.length() == 0)) {
+            try { return json(200, new JSONObject().put("worldbooks", roleResources.listWorldbooks())); }
+            catch (JSONException e) { return err(500, e.getMessage()); }
+        }
+        if ("POST".equals(method) && (rest == null || rest.length() == 0)) {
+            JSONObject d = parse(body);
+            JSONObject wb = roleResources.createWorldbook(d);
+            if (wb == null) return err(400, "name or content required");
+            try { return json(200, new JSONObject().put("ok", true).put("worldbook", wb)); }
+            catch (JSONException e) { return err(500, e.getMessage()); }
+        }
+        if ("PUT".equals(method) && rest != null && rest.length() > 0) {
+            JSONObject wb = roleResources.updateWorldbook(rest, parse(body));
+            if (wb == null) return err(404, "worldbook not found");
+            try { return json(200, new JSONObject().put("ok", true).put("worldbook", wb)); }
+            catch (JSONException e) { return err(500, e.getMessage()); }
+        }
+        if ("DELETE".equals(method) && rest != null && rest.length() > 0) {
+            if (!roleResources.deleteWorldbook(rest)) return err(404, "worldbook not found");
+            return okJson();
+        }
+        return err(405, "method not allowed");
+    }
+
+    private Response promptInsertsRoute(String method, String rest, byte[] body) {
+        if ("GET".equals(method) && (rest == null || rest.length() == 0)) {
+            try { return json(200, new JSONObject().put("promptInserts", roleResources.listPromptInserts())); }
+            catch (JSONException e) { return err(500, e.getMessage()); }
+        }
+        if ("POST".equals(method) && (rest == null || rest.length() == 0)) {
+            JSONObject pi = roleResources.createPromptInsert(parse(body));
+            if (pi == null) return err(400, "name or content required");
+            try { return json(200, new JSONObject().put("ok", true).put("promptInsert", pi)); }
+            catch (JSONException e) { return err(500, e.getMessage()); }
+        }
+        if ("PUT".equals(method) && rest != null && rest.length() > 0) {
+            JSONObject pi = roleResources.updatePromptInsert(rest, parse(body));
+            if (pi == null) return err(404, "promptInsert not found");
+            try { return json(200, new JSONObject().put("ok", true).put("promptInsert", pi)); }
+            catch (JSONException e) { return err(500, e.getMessage()); }
+        }
+        if ("DELETE".equals(method) && rest != null && rest.length() > 0) {
+            if (!roleResources.deletePromptInsert(rest)) return err(404, "promptInsert not found");
+            return okJson();
+        }
+        return err(405, "method not allowed");
+    }
+
     private Response memoryRoute(String method, String rest, byte[] body) {
         if (rest == null || rest.length() == 0) {
             if ("GET".equals(method)) {
@@ -836,6 +893,14 @@ public final class LocalGateway {
             }
             return err(405, "method not allowed");
         }
+        if ("PUT".equals(method)) {
+            JSONObject d = parse(body);
+            if (d == null) return err(400, "bad json");
+            JSONObject updated = memoryStore.updateMemory(rest, d.optString("title", ""), d.optString("content", ""), d.optString("tags", ""));
+            if (updated == null) return err(404, "memory not found");
+            try { return json(200, new JSONObject().put("ok", true).put("memory", updated)); }
+            catch (JSONException e) { return err(500, e.getMessage()); }
+        }
         if ("DELETE".equals(method)) {
             if (!memoryStore.delete(rest)) return err(404, "memory not found");
             return okJson();
@@ -853,6 +918,8 @@ public final class LocalGateway {
                 out.put("profile", configStore.readProfile());
                 out.put("prefs", configStore.readPrefsJson());
                 out.put("plugins", pluginManager.listJson());
+                out.put("worldbooks", roleResources.listWorldbooks());
+                out.put("promptInserts", roleResources.listPromptInserts());
                 out.put("memories", memoryStore.listJson());
                 if (channels != null) out.put("channels", channels.channels());
                 if (skills != null) out.put("skills", skills.publicJson());
@@ -1032,7 +1099,7 @@ public final class LocalGateway {
             if (msgs == null || idx <= 0 || idx >= msgs.length()) return err(400, "invalid message index");
             JSONObject target = msgs.optJSONObject(idx);
             if (target == null || !"assistant".equals(target.optString("role", ""))) {
-                return err(400, "only assistant message can be regenerated");
+                return err(400, "仅支持重新生成 AI 回复");
             }
             int userIdx = -1;
             for (int i = idx - 1; i >= 0; i--) {
@@ -1147,17 +1214,32 @@ public final class LocalGateway {
             }
             return err(405, "method not allowed");
         }
+        if (rest.endsWith("/config")) {
+            if (!"PUT".equals(method)) return err(405, "method not allowed");
+            String aid = rest.substring(0, rest.length() - "/config".length());
+            JSONObject d = parse(body);
+            if (d == null) return err(400, "bad json");
+            synchronized (store) {
+                JSONObject updated = store.updateCardConfig(aid, d);
+                if (updated == null) return err(404, "agent not found");
+                try { return json(200, new JSONObject().put("ok", true).put("cardConfig", updated)); }
+                catch (JSONException e) { return err(500, e.getMessage()); }
+            }
+        }
         if (rest.endsWith("/interrupt")) {
             if (!"POST".equals(method)) return err(405, "method not allowed");
             String aid = rest.substring(0, rest.length() - "/interrupt".length());
             JSONObject id2 = parse(body);
             String sid = id2 == null ? "" : id2.optString("sessionId", "");
             String note = id2 == null ? "" : id2.optString("note", "用户取消了本轮生成");
+            String partial = id2 == null ? "" : id2.optString("partialContent", "").trim();
             synchronized (store) {
                 if (store.find(aid) == null) return err(404, "agent not found");
-                store.appendMessage(aid, sid, "assistant",
-                        "（系统记录：" + note + "；上一条用户消息已保留在上下文中，请知悉，不要假装本轮已回答）");
-                logger.info("CHAT", "Generation interrupted by user (agent=" + aid + ")");
+                String savedText = partial.length() > 0
+                        ? (partial + "\n\n（系统记录：以上是你刚输出到一半的内容，随后" + note + "，请结合以上半成品与上下文自然续接）")
+                        : ("（系统记录：" + note + "；上一条用户消息已保留在上下文中，请知悉，不要假装本轮已回答）");
+                store.appendMessage(aid, sid, "assistant", savedText);
+                logger.info("CHAT", "Generation interrupted by user (agent=" + aid + ", partialLen=" + partial.length() + ")");
                 return okJson();
             }
         }
@@ -1338,19 +1420,35 @@ public final class LocalGateway {
         ctx.modelName = modelName == null ? "" : modelName;
         ctx.protocol = protocolOfChannel(channelId);
 
-        ctx.guideText = effGuide();
+        JSONObject cardCfg = null;
+        if (agentId != null && agentId.length() > 0) {
+            synchronized (store) {
+                JSONObject agObj = store.find(agentId);
+                if (agObj != null) cardCfg = agObj.optJSONObject("cardConfig");
+            }
+        }
+        String piText = roleResources.buildPromptInsertsText(cardCfg == null ? null : cardCfg.optJSONArray("promptInsertIds"));
+        ctx.guideText = piText.length() > 0 ? (effGuide() + "\n\n" + piText) : effGuide();
         ctx.manualText = effManual();
 
+        String wbText = roleResources.buildWorldbooksText(agentId, cardCfg == null ? null : cardCfg.optJSONArray("worldbookIds"), skillPrompt);
+        if (wbText.length() > 0) {
+            ctx.agentSetting = (ctx.agentSetting.length() > 0 ? (ctx.agentSetting + "\n\n") : "") + wbText;
+        }
+
+        // v1.3.2：用户设定与长期记忆默认关闭，由每张角色卡独立开关控制
+        boolean useProfile = cardCfg != null && cardCfg.optBoolean("useUserProfile", false);
+        boolean useMem = cardCfg != null && cardCfg.optBoolean("useMemory", false);
         JSONObject profile = configStore.readProfile();
         ctx.profileContent = profile.optString("content", "");
-        ctx.profileEnabled = profile.optBoolean("enabled", true);
+        ctx.profileEnabled = useProfile && ctx.profileContent.trim().length() > 0;
 
         ctx.reasoningEffort = effort;
         ctx.reasoningParamOn = paramOn;
         ctx.agentLoopEnabled = configStore.prefBoolean("agentLoop", true);
         ctx.skillPrompt = skillPrompt == null ? "" : skillPrompt;
         ctx.attachmentSummary = attachmentSummary == null ? "" : attachmentSummary;
-        ctx.recalledMemories = recalledMemories == null ? "" : recalledMemories;
+        ctx.recalledMemories = useMem && recalledMemories != null ? recalledMemories : "";
         ctx.toolsCatalog = toolRegistry.listJson();
         ctx.sandboxDir = workspaceFs.root().getAbsolutePath();
         return ctx;
@@ -1487,7 +1585,7 @@ public final class LocalGateway {
         try {
             o.put("answer", answer);
             synchronized (store) {
-                store.appendMessage(id, sessionId, "assistant", persisted, elapsedMs);
+                store.appendMessage(id, sessionId, "assistant", persisted, elapsedMs, failed ? null : toolTrace);
                 if (!failed) maybeAutoTitleSession(id, sessionId, upPrompt);
                 JSONObject a2 = store.find(id);
                 if (a2 != null) o.put("agent", publicAgent(a2));

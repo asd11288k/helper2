@@ -79,7 +79,7 @@ public final class OperitAgentExecutor {
 
         for (int round = 0; round < MAX_ROUNDS; round++) {
             if (sink != null && round == 0) {
-                sink.onStatus("正在思考…");
+                sink.onStatus("正在连接…");
             }
             OperitLlmClient.StreamCallback streamCb = sink == null ? null : new OperitLlmClient.StreamCallback() {
                 public void onDelta(String text) { sink.onDelta(text); }

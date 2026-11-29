@@ -87,6 +87,27 @@ public final class MemoryStore {
         return m;
     }
 
+    public synchronized JSONObject updateMemory(String id, String title, String content, String tags) {
+        if (id == null || id.trim().length() == 0) return null;
+        String t = title == null ? "" : title.trim();
+        String c = content == null ? "" : content.trim();
+        String tg = tags == null ? "" : tags.trim();
+        if (c.length() > 1500) c = c.substring(0, 1500);
+        for (int i = 0; i < items.size(); i++) {
+            JSONObject old = items.get(i);
+            if (!id.equals(old.optString("id", ""))) continue;
+            try {
+                if (t.length() > 0) old.put("title", t);
+                old.put("content", c);
+                old.put("tags", tg);
+                old.put("updatedAt", System.currentTimeMillis());
+                saveToDisk();
+                return old;
+            } catch (JSONException ignored) {}
+        }
+        return null;
+    }
+
     public synchronized boolean delete(String id) {
         if (id == null || id.length() == 0) return false;
         for (int i = 0; i < items.size(); i++) {

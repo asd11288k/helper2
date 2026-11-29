@@ -1425,6 +1425,116 @@
   #sideHead { background: transparent !important; border-bottom: 1px solid var(--line) !important; }
   #sideFoot { background: transparent !important; border-top: 1px solid var(--line) !important; }
 
+
+  /* ===== v1.3.2 角色卡生态 + 经典红色停止键 + 强制发送浮标 + 三页滑动 ===== */
+  #send.cancel {
+    background: #ef4444 !important;
+    color: #ffffff !important;
+    width: 36px !important;
+    height: 36px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    display: inline-flex !important;
+    align-items: center; justify-content: center;
+    box-shadow: 0 4px 12px rgba(239,68,68,.35) !important;
+  }
+  #forceSendBtn {
+    display: none;
+    position: absolute;
+    right: 14px;
+    bottom: calc(100% + 6px);
+    z-index: 45;
+    border: none;
+    background: var(--accent-fill);
+    color: var(--on-fill);
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-size: 12.5px;
+    font-weight: 700;
+    box-shadow: 0 6px 18px var(--accent-glow);
+    cursor: pointer;
+    align-items: center; gap: 4px;
+    white-space: nowrap;
+  }
+  .msg.cancel-note {
+    align-self: center;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    color: var(--sub) !important;
+    font-size: 12px !important;
+    padding: 2px 8px !important;
+    margin: -6px 0 2px !important;
+    opacity: .8;
+  }
+  #plusBtn, #channelTrigger, #expandInputBtn {
+    width: 36px !important; height: 36px !important;
+  }
+  /* 角色卡中心 & 工具三合一页面 */
+  #roleCenterPage {
+    position: fixed; inset: 0; z-index: 60;
+    background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bot) 100%);
+    display: none; flex-direction: column;
+  }
+  #roleCenterPage.slide-r { animation: slideInR .22s ease; }
+  #roleCenterPage.slide-out { animation: slideOutR .22s ease forwards; }
+  #roleCenterBar {
+    display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+    background: var(--header-bg, var(--accent-fill));
+    color: var(--header-fg, #fff); flex-shrink: 0;
+  }
+  #roleCenterBar .st { font-size: 16px; font-weight: 700; flex: 1; color: var(--header-fg, #fff); }
+  #roleCenterBackBtn {
+    background: var(--header-btn-bg, rgba(255,255,255,.16));
+    color: var(--header-fg, #fff);
+    border: 1px solid var(--header-btn-bd, rgba(255,255,255,.24));
+    border-radius: 999px; padding: 6px 13px; font-size: 13px; cursor: pointer;
+  }
+  #roleCenterBody { flex: 1; overflow: hidden; }
+  .swipe-track { display: flex; align-items: stretch; height: 100%; width: 100%; will-change: transform; }
+  .sub-tabs {
+    display: flex; gap: 8px;
+    padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
+    background: var(--surface, var(--panel));
+    border-top: 1px solid var(--line);
+    flex-shrink: 0;
+  }
+  .sub-tabs button {
+    flex: 1; border: none; background: transparent; color: var(--sub);
+    border-radius: 999px; padding: 10px 6px; font-size: 13.5px; font-weight: 500;
+    cursor: pointer; font-family: inherit; white-space: nowrap;
+  }
+  .sub-tabs button.on {
+    background: var(--accent-fill); color: var(--on-fill); font-weight: 700;
+    box-shadow: 0 4px 12px var(--accent-glow);
+  }
+  #roleCenterBtn {
+    margin: 0 !important; width: 100% !important; height: 40px !important;
+    padding: 0 12px !important; border-radius: 11px !important;
+    display: flex !important; align-items: center !important; justify-content: flex-start !important;
+    gap: 10px !important; font-size: 13.5px !important; font-weight: 500 !important;
+    background: transparent !important; border: none !important; color: var(--text) !important;
+    cursor: pointer; font-family: inherit;
+  }
+  #roleCenterBtn:active { background: var(--accent-soft) !important; color: var(--accent) !important; }
+  /* 侧边栏角色卡快捷配置面板 */
+  .rc-quick-cfg {
+    margin-top: 6px; padding-top: 7px;
+    border-top: 1px dashed var(--line);
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .rc-cfg-lbl { font-size: 10.5px; color: var(--sub); font-weight: 600; margin-top: 2px; }
+  .rc-cfg-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  .rc-chip {
+    border: 1px solid var(--line); background: transparent; color: var(--sub);
+    border-radius: 999px; padding: 3px 8px; font-size: 11px; cursor: pointer;
+    font-family: inherit; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .rc-chip.on {
+    background: var(--accent-soft); border-color: var(--accent-border);
+    color: var(--accent); font-weight: 600;
+  }
+
 </style>
 </head>
 <body>
@@ -1445,19 +1555,20 @@
       <div id="sideHead">
         <div class="sh-dot"></div>
         <div class="sh-info">
-          <div class="sh-title">对话与智能体</div>
-          <div class="sh-sub">长按智能体可拖拽删除</div>
+          <div class="sh-title">对话与角色卡</div>
+          <div class="sh-sub">长按角色卡可拖拽删除</div>
         </div>
       </div>
       <div id="agentList"></div>
       <div id="sideFoot">
         <button id="userBtn">◉ 用户</button>
-        <button id="skillBtn">✦ 技能</button>
+        <button id="roleCenterBtn">🎭 角色卡</button>
         <button id="toolBtn">⚒ 工具</button>
-        <button id="pluginBtn">⬡ 插件</button>
       </div>
+      <button id="skillBtn" style="display:none"></button>
+      <button id="pluginBtn" style="display:none"></button>
     </aside>
-    <div id="empty">点击「新建智能体」开始</div>
+    <div id="empty">点击「＋ 新建」创建或导入角色卡</div>
     <div id="chatPanel">
       <div id="chatHeader">
         <div>
@@ -1472,7 +1583,7 @@
         </button>
         <div id="chatMoreMenu">
           <button id="memorizeBtn" title="提炼当前对话存入长期记忆">✨ 存入长期记忆</button>
-          <button id="editAgentBtn">✏️ 编辑智能体</button>
+          <button id="editAgentBtn">✏️ 编辑角色卡</button>
           <div class="cm-sep"></div>
           <button id="clearChatBtn">🧹 清除消息</button>
           <button id="delAgentBtn">🗑 删除会话</button>
@@ -1490,9 +1601,10 @@
       </div>
       <div id="chat"></div>
        <div id="bar">
+         <button id="forceSendBtn" type="button">⚡ 强制发送</button>
          <div id="attachBar"></div>
          <div id="row">
-            <button id="plusBtn" title="添加附件">＋</button>
+            <button id="plusBtn" title="添加附件" aria-label="添加附件"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
             <!-- v1.1.20 #3：透明 textarea + 底层黄色高亮镜像层（A 方案）。
                  mirror 与 textarea 盒模型完全一致；textarea 文字透明、只保留光标，
                  激活的 @token 在镜像层显示为黄色高亮。 -->
@@ -1523,19 +1635,22 @@
   <!-- 智能体新建/编辑：昵称 + 设定（5 行） -->
   <div id="modal">
     <div class="modal-box">
-      <h3 id="modalTitle">新建智能体</h3>
+      <h3 id="modalTitle">新建角色卡</h3>
       <div class="field">
         <label for="fName">昵称</label>
-        <input id="fName" placeholder="给智能体起个名字">
+        <input id="fName" placeholder="给角色卡起个名字">
       </div>
       <div class="field">
         <label for="fSetting">设定</label>
         <textarea id="fSetting" rows="5" placeholder="描述它的角色与语气"></textarea>
       </div>
       <div id="agFormTip"></div>   <!-- v1.1.22 #3：智能体重名提示，复用技能同款样式 -->
-      <div class="frow">
-        <button id="fCancel">取消</button>
-        <button id="fOk">创建</button>
+      <div class="frow" style="justify-content:space-between;align-items:center">
+        <button id="fImportTavern" type="button" class="btn ghost small">🍺 导入酒馆卡</button>
+        <div style="display:flex;gap:8px">
+          <button id="fCancel">取消</button>
+          <button id="fOk">创建</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1616,8 +1731,8 @@
           <div class="tip">简单对话助手</div>
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
-          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.3.1</span></div>
-          <div class="about-row"><span class="k">内核架构</span><span class="v" id="aboutKernel">Operit Core 1.3.1</span></div>
+          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.3.2</span></div>
+          <div class="about-row"><span class="k">内核架构</span><span class="v" id="aboutKernel">Operit Core 1.3.2</span></div>
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
               <div class="tip">一键完整导出/恢复智能体、渠道与密钥、技能、插件、记忆与设定。</div></div>
@@ -1677,11 +1792,8 @@
       <div class="card">
         <h4>关于用户的设定</h4>
         <div class="tip">填写你的称呼、偏好、背景等；开启后每次对话都会常驻注入给 AI，不显示在聊天里。</div>
-        <div class="opt-row">
-          <div><div style="font-size:14px;font-weight:600">常驻提示词</div>
-            <div class="tip">关闭后 AI 不再自动读取这份设定。</div></div>
-          <div id="userProfileSwitch" class="switch" role="switch" aria-label="常驻用户设定"></div>
-        </div>
+        <div class="tip" style="margin-bottom:8px">提示：用户设定与长期记忆默认关闭，请在侧边栏展开对应角色卡的「快捷配置」按需开启。</div>
+        <div id="userProfileSwitch" style="display:none"></div>
         <textarea id="userSetting" rows="7"></textarea>
         <div class="frow" style="margin-top:10px">
           <button id="userSaveBtn" class="btn primary small">保存</button>
@@ -1700,7 +1812,7 @@
           <input id="memTags" placeholder="标签（可选，逗号分隔，如：偏好,风格）" />
           <div class="frow" style="margin-top:6px">
             <button id="memCancelBtn" class="btn ghost small">取消</button>
-            <button id="memSaveBtn" class="btn small">保存记忆</button>
+            <button id="memSaveBtn" class="btn primary small">保存记忆</button>
           </div>
         </div>
         <div id="memList"></div>
@@ -1789,18 +1901,122 @@
       <div id="chHint"></div>
   </div>
 
-  <!-- 需求③：工具页（内置五个，不可增删） -->
+  <!-- v1.3.2：工具中心（三页左右滑动：工具 / 技能 / 插件，与设置页手感完全一致） -->
   <div id="toolsPage">
     <div id="toolsBar">
       <button id="toolsBackBtn">← 返回</button>
       <div class="st">工具</div>
     </div>
-    <div id="toolsBody">
-      <div class="card">
-        <h4>可用工具</h4>
-        <div class="tip">工具是真实执行的能力：AI 会在需要时建议调用，用户也可在聊天框用 @工具名 直接要求执行。</div>
-        <div id="toolList"></div>
+    <div id="toolsBody" style="overflow:hidden;padding:0!important">
+      <div id="toolsTrack" class="swipe-track">
+        <div id="tTabTools" class="sec on">
+          <div class="card">
+            <h4>内置工具</h4>
+            <div class="tip">工具是 AI 可直接调用的系统能力，不含第三方插件。</div>
+            <div id="toolList"></div>
+          </div>
+        </div>
+        <div id="tTabSkills" class="sec">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+              <h4 style="margin:0">技能列表</h4>
+              <button id="tAddSkillBtn" class="btn primary small">＋ 新建技能</button>
+            </div>
+            <div class="tip">在聊天框输入 @技能名 即可激活对应技能规则。</div>
+            <div id="tSkillList"></div>
+          </div>
+        </div>
+        <div id="tTabPlugins" class="sec">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+              <h4 style="margin:0">插件列表</h4>
+              <button id="tAddPluginBtn" class="btn primary small">＋ 新建插件</button>
+            </div>
+            <div class="tip">支持「提示词钩子」和「自定义 HTTP 工具」两类扩展插件。</div>
+            <div id="tPluginsEmpty" class="tip">暂无插件。</div>
+            <div id="tPluginList"></div>
+          </div>
+        </div>
       </div>
+    </div>
+    <div id="toolsTabs" class="sub-tabs">
+      <button id="tBtnTools" class="on">工具</button>
+      <button id="tBtnSkills">技能</button>
+      <button id="tBtnPlugins">插件</button>
+    </div>
+  </div>
+
+  <!-- v1.3.2：角色卡中心（三页左右滑动：角色卡 / 世界书 / 提示词插入） -->
+  <div id="roleCenterPage">
+    <div id="roleCenterBar">
+      <button id="roleCenterBackBtn">← 返回</button>
+      <div class="st">角色卡</div>
+    </div>
+    <div id="roleCenterBody" style="overflow:hidden;padding:0!important">
+      <div id="roleTrack" class="swipe-track">
+        <div id="rTabCards" class="sec on">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap">
+              <h4 style="margin:0">角色卡管理</h4>
+              <div style="display:flex;gap:6px">
+                <button id="rcImportTavernBtn" class="btn ghost small">🍺 导入酒馆卡</button>
+                <button id="rcNewCardBtn" class="btn primary small">＋ 新建</button>
+              </div>
+            </div>
+            <div class="tip">支持 SillyTavern 酒馆角色卡（PNG / JSON）一键导入，并自动解析绑定其专属世界书。</div>
+            <div id="rcCardList"></div>
+          </div>
+        </div>
+        <div id="rTabWorldbooks" class="sec">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px">
+              <h4 style="margin:0">世界书</h4>
+              <div style="display:flex;gap:6px">
+                <button id="wbImportJsonBtn" class="btn ghost small">导入 JSON</button>
+                <button id="wbAddToggleBtn" class="btn primary small">＋ 新建</button>
+              </div>
+            </div>
+            <div class="tip">世界书可绑定到酒馆角色卡，或在侧边栏角色卡快捷面板中自由多选挂载。</div>
+            <div id="wbForm" class="plg-form">
+              <input id="wbName" placeholder="世界书名称（如：赛博世界设定）" />
+              <input id="wbKeywords" placeholder="触发关键词（逗号分隔，留空或开常驻则始终生效）" />
+              <div class="opt-row" style="margin-top:6px;padding:6px 0">
+                <div style="font-size:13px">常驻生效（不依赖关键词）</div>
+                <div id="wbAlwaysSwitch" class="switch on" role="switch"></div>
+              </div>
+              <textarea id="wbContent" rows="5" placeholder="填写世界观背景、名词解释或剧情规则…"></textarea>
+              <div class="frow" style="margin-top:8px">
+                <button id="wbCancelBtn" class="btn ghost small">取消</button>
+                <button id="wbSaveBtn" class="btn primary small">保存世界书</button>
+              </div>
+            </div>
+            <div id="wbList"></div>
+          </div>
+        </div>
+        <div id="rTabInserts" class="sec">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px">
+              <h4 style="margin:0">提示词插入</h4>
+              <button id="piAddToggleBtn" class="btn primary small">＋ 新建</button>
+            </div>
+            <div class="tip">勾选后将严格注入在「系统提示词」正下方，支持在侧边栏按角色卡自由多选开启。</div>
+            <div id="piForm" class="plg-form">
+              <input id="piName" placeholder="提示词名称（如：古风文笔增强 / 禁出戏规则）" />
+              <textarea id="piContent" rows="5" placeholder="填写要插入到系统提示词下方的指令内容…"></textarea>
+              <div class="frow" style="margin-top:8px">
+                <button id="piCancelBtn" class="btn ghost small">取消</button>
+                <button id="piSaveBtn" class="btn primary small">保存提示词</button>
+              </div>
+            </div>
+            <div id="piList"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="roleTabs" class="sub-tabs">
+      <button id="rBtnCards" class="on">角色卡</button>
+      <button id="rBtnWorldbooks">世界书</button>
+      <button id="rBtnInserts">提示词插入</button>
     </div>
   </div>
 
@@ -1930,15 +2146,20 @@
   </div>
   <div id="backupModal">
     <div class="m-box">
-      <div style="font-size:15px;font-weight:600">数据备份与恢复</div>
-      <div class="tip">完整备份包含你的渠道 API 密钥、智能体、技能、插件与长期记忆，请妥善私密保存。</div>
-      <textarea id="backupText" rows="8" placeholder="点击下方「导出备份」获取数据，或粘贴之前保存的 JSON 备份..."></textarea>
-      <div class="tip" id="backupTip"></div>
+      <div style="font-size:15px;font-weight:700">数据备份与恢复</div>
+      <div class="tip">完整备份包含渠道与密钥、角色卡、世界书、提示词插入、技能、插件与长期记忆。导出内容为只读，防止手误改坏。</div>
+      <div style="display:flex;gap:6px;margin:8px 0">
+        <button id="bkModeExport" class="btn primary small" style="flex:1">导出备份（只读）</button>
+        <button id="bkModeImport" class="btn ghost small" style="flex:1">恢复数据</button>
+      </div>
+      <textarea id="backupText" rows="7" readonly placeholder="点击下方「生成并导出备份」…"></textarea>
+      <div class="tip" id="backupTip" style="word-break:break-all"></div>
       <div class="frow" style="margin-top:8px;flex-wrap:wrap;gap:6px">
         <button id="bkCloseBtn" class="btn ghost small">关闭</button>
-        <button id="bkExportBtn" class="btn ghost small">导出备份</button>
+        <button id="bkExportBtn" class="btn primary small">导出并保存文件</button>
         <button id="bkCopyBtn" class="btn ghost small">复制</button>
-        <button id="bkImportBtn" class="btn small">恢复数据</button>
+        <button id="bkPickFileBtn" class="btn ghost small" style="display:none">选 JSON 文件</button>
+        <button id="bkImportBtn" class="btn primary small" style="display:none">确认恢复</button>
       </div>
     </div>
   </div>
@@ -2009,6 +2230,14 @@ const skillListEl = $('skillList');
 let agents = [];
 let currentId = null;
 let busy = false;
+let activeStreamPartial = '', activeStreamThink = '', activeStreamBubble = null;
+const STOP_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="3"/></svg>';
+function updateForceSendVisibility() {
+  const b = $('forceSendBtn');
+  if (!b) return;
+  const hasTxt = inputEl && inputEl.value.trim().length > 0;
+  b.style.display = (busy && hasTxt) ? 'inline-flex' : 'none';
+}
 let editingId = null;
 let channels = [];
 let selectedChannelId = 'builtin';
@@ -2243,7 +2472,7 @@ function renderAnswerInto(bubble, parsed, progress, toolCalls, thinkOpts) {
     const wasOpen = (thinkOpts && thinkOpts.open !== undefined) ? !!thinkOpts.open
       : (thinkBox.classList && thinkBox.classList.contains('open'));
     const durMs = thinkOpts && thinkOpts.durationMs ? thinkOpts.durationMs : 0;
-    const labelTxt = durMs > 0 ? ('已深度思考 ' + (durMs / 1000).toFixed(1) + 's') : '思考过程';
+    const labelTxt = '思考过程';
     thinkBox.className = 'think op-think-card' + (wasOpen ? ' open' : '');
     thinkBox.innerHTML = '';
     const thHead = document.createElement('div');
@@ -2360,7 +2589,7 @@ function bindLongPress(d) {
     longPressTimer = setTimeout(() => {
       const idx = messageIndexOf(d);
       if (idx >= 0) openMsgMenu(d, idx, x, y);
-    }, 500);
+    }, 360);
   });
   d.addEventListener('touchend', clearLongPress);
   d.addEventListener('touchmove', clearLongPress);
@@ -2657,9 +2886,18 @@ async function selectAgent(id, sid) {
     agentSettingEl.textContent = brief(a.setting, 60) || '无设定';
     agentSettingEl.title = a.setting || '';
     chatEl.innerHTML = '';
-    (msgs || []).forEach(m => {
-      const body = splitThink(m.content);
-      const d = addMsg(body, m.role === 'user' ? 'user' : 'ai');
+    (msgs || []).forEach((m, mIdx) => {
+      let d;
+      if (m.role === 'user') {
+        d = addMsg(m.content || '', 'user');
+      } else {
+        d = document.createElement('div');
+        d.className = 'msg ai';
+        bindLongPress(d);
+        chatEl.appendChild(d);
+        renderAnswerInto(d, parseAnswer(m.content || ''), undefined, m.toolCalls || []);
+      }
+      if (d && d.dataset) d.dataset.msgIdx = String(mIdx);
       // v1.1.18 #3：历史会话重建「回复耗时」标注——后端已把本轮耗时持久化进
       // 该条消息的 elapsedMs，切换会话不再丢失（受 timingMode 控制，文本与实时同款）。
       if (m.role !== 'user' && m.elapsedMs > 0) {
@@ -2679,7 +2917,7 @@ async function selectAgent(id, sid) {
 }
 function openModal() {
   editingId = null;
-  modalTitleEl.textContent = '新建智能体';
+  modalTitleEl.textContent = '新建角色卡';
   fOkEl.textContent = '创建';
   fNameEl.value = ''; fSettingEl.value = '';
   $('agFormTip').textContent = '';   // v1.1.22 #3：清空上次重名提示
@@ -2690,7 +2928,7 @@ function openEdit() {
   const a = agents.find(x => x.id === currentId);
   if (!a) return;
   editingId = currentId;
-  modalTitleEl.textContent = '编辑智能体';
+  modalTitleEl.textContent = '编辑角色卡';
   fOkEl.textContent = '保存';
   fNameEl.value = a.name;
   fSettingEl.value = a.setting || '';
@@ -2786,7 +3024,7 @@ function stopDragMode() {
 async function dropDrag(aid) {   // 拖入红色垃圾桶 = 进入删除确认（二次确认后才真删）
   const a = agents.find(x => x.id === aid); if (!a) return;
   vibrate(30);
-  if (!(await askConfirm('确定删除该智能体及其所有对话吗？', '删除', '取消'))) {
+  if (!(await askConfirm('确定删除该角色卡及其所有对话吗？', '删除', '取消'))) {
     const t = $('trashBtn'); if (t) t.classList.remove('armed');
     return;   // 取消则维持拖拽模式，可继续拖别的
   }
@@ -2868,7 +3106,7 @@ async function send() {
   if (!currentId) { addMsg('请先创建或选择一个智能体', 'err'); return; }
   busy = true;
   closeAtList();   // v1.1.20 #2：发送时收起 @ 列表
-  sendBtn.textContent = '取消'; sendBtn.classList.add('cancel'); sendBtn.disabled = false;
+  sendBtn.innerHTML = STOP_ICON_SVG; sendBtn.classList.add('cancel'); activeStreamPartial = ''; activeStreamThink = ''; updateForceSendVisibility(); sendBtn.disabled = false;
   const tStart = Date.now();
   pendingAbort = (typeof AbortController !== 'undefined') ? new AbortController() : null;
   const attNames = pendingImages.map(x => '🖼 ' + x.name).concat(pendingFiles.map(x => '📄 ' + x.name));
@@ -2956,7 +3194,7 @@ async function send() {
           const thinkBodyEl = thinkFold.querySelector('.op-think-body');
           const statusLine = document.createElement('div');
           statusLine.className = 'op-status-line';
-          statusLine.innerHTML = '<span class="sse-dot"></span><span class="sse-txt">正在连接模型…</span>';
+          statusLine.innerHTML = '<span class="sse-dot"></span><span class="sse-txt">正在连接…</span>';
           const stTxt = statusLine.querySelector('.sse-txt');
           const stepsBox = document.createElement('div');
           stepsBox.style.cssText = 'display:flex;flex-direction:column;gap:5px';
@@ -3028,7 +3266,7 @@ async function send() {
                 smartScroll();
               } else if (curEv === 'think' && evObj.text) {
                 if (!thinkStartMs) thinkStartMs = Date.now();
-                accThink += evObj.text;
+                accThink += evObj.text; activeStreamThink = accThink; activeStreamBubble = typing;
                 thinkFold.style.display = 'block';
                 thinkBodyEl.textContent = accThink;
                 statusLine.style.display = 'none';
@@ -3040,9 +3278,9 @@ async function send() {
                   thinkFold.classList.remove('thinking');
                   const dot = thinkFold.querySelector('.sse-dot');
                   if (dot) { dot.className = 'op-think-ico'; dot.textContent = '✦'; }
-                  if (thinkTitleEl) thinkTitleEl.textContent = '已深度思考 ' + ((thinkEndMs - thinkStartMs) / 1000).toFixed(1) + 's';
+                  if (thinkTitleEl) thinkTitleEl.textContent = '思考过程';
                 }
-                accText += evObj.text;
+                accText += evObj.text; activeStreamPartial = accText; activeStreamBubble = typing;
                 if (typing.classList.contains('streaming-bare')) {
                   typing.classList.remove('streaming-bare');
                 }
@@ -3131,12 +3369,29 @@ async function send() {
     }
   } catch (e) {
     stopTypingTimer();
-    typing.remove();
-    if (e && e.name === 'AbortError') { addMsg('已取消生成', 'err'); }
-    else { addMsg('请求失败：' + (e && e.message ? e.message : e), 'err'); setStatus('请求失败', 'err'); }
+    if (e && e.name === 'AbortError') {
+      const partialFull = (activeStreamThink ? ('<think>\n' + activeStreamThink + '\n</think>\n') : '') + (activeStreamPartial || '');
+      if (partialFull.trim()) {
+        typing.className = 'msg ai';
+        typing.innerHTML = '';
+        bindLongPress(typing);
+        renderAnswerInto(typing, parseAnswer(partialFull), undefined, []);
+      } else {
+        typing.remove();
+      }
+      const cn = document.createElement('div');
+      cn.className = 'msg cancel-note';
+      cn.textContent = '已取消生成';
+      chatEl.appendChild(cn);
+      scrollBottom();
+    } else {
+      typing.remove();
+      addMsg('请求失败：' + (e && e.message ? e.message : e), 'err');
+      setStatus('请求失败', 'err');
+    }
   }
   busy = false; pendingAbort = null;
-  sendBtn.textContent = '发送'; sendBtn.classList.remove('cancel'); sendBtn.disabled = false;
+  sendBtn.textContent = '发送'; sendBtn.classList.remove('cancel'); sendBtn.disabled = false; activeStreamPartial = ''; activeStreamThink = ''; activeStreamBubble = null; updateForceSendVisibility();
   scrollBottom();
 }
 /** #8 回复底部标注：只显示真实可测的时间。非流式没有「生成」阶段就不写 0.0 秒；
@@ -3159,17 +3414,22 @@ function refreshTimingMetas() {
 }
 /** #12 点「取消」中断本次请求，并通知网关把「用户取消了本轮生成」写进上下文，
  *  让之后的 AI 确知这条用户消息存在但本轮未完成（消息本身在网关入口已落库）。 */
-function onSendCancel() {
+function onSendCancel(customNote) {
   if (!busy) return;
+  const savedPartial = (activeStreamThink ? ('<think>\n' + activeStreamThink + '\n</think>\n') : '') + (activeStreamPartial || '');
   if (pendingAbort) { try { pendingAbort.abort(); } catch (e) {} }
   pendingAbort = null;
   if (currentId) {
     try {
       fetch(API + '/agents/' + currentId + '/interrupt', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId: currentSessionId, note: '用户取消了本轮生成' })
+        body: JSON.stringify({
+          sessionId: currentSessionId,
+          note: customNote || '用户取消了本轮生成',
+          partialContent: savedPartial
+        })
       });
-    } catch (e) { /* 通知失败不阻塞本地取消 */ }
+    } catch (e) {}
   }
 }
 
@@ -3223,7 +3483,7 @@ function openChannelPicker() {
   closeChannelPicker();
   const outside = (ev) => {
     if (channelPicker.contains && channelPicker.contains(ev.target)) return;
-    if (ev.target === channelTrigger) return;
+    if (ev.target === channelTrigger || (channelTrigger.contains && channelTrigger.contains(ev.target))) return;
     closeChannelPicker();
   };
   pickerOutsideListener = outside;
@@ -4183,7 +4443,7 @@ function collectAtItems() {
   const items = [];
   // #18 '插件' 作用域只返回插件（当前为空），不能把技能/工具混进来
   if (!atScope || atScope === '技能') skills.forEach(s => items.push({ name: s.name, kind: '技能', cls: 'k-skill' }));
-  if (!atScope || atScope === '工具') toolItems.forEach(t => items.push({ name: t.name, kind: '工具', cls: 'k-tool' }));
+  if (!atScope || atScope === '工具') toolItems.filter(t => t && t.category !== 'plugin' && !(t.id && String(t.id).startsWith('plg_'))).forEach(t => items.push({ name: t.name, kind: '工具', cls: 'k-tool' }));
   if (!atScope || atScope === '插件') (plugins || []).forEach(p => items.push({ name: p.name, kind: '插件', cls: 'k-plugin' }));
   return items;
 }
@@ -4428,6 +4688,19 @@ async function loadMemories() {
       el.innerHTML = '<div class="mem-head"><span>' + escHtml(m.title || '未命名记忆') + '</span></div>' +
         '<div class="mem-body">' + escHtml(m.content || '') + '</div>' +
         (m.tags ? '<div class="mem-tags">#' + escHtml(m.tags) + '</div>' : '');
+      const ops = document.createElement('div');
+      ops.style.cssText = 'display:flex;gap:6px;flex-shrink:0';
+      const ed = document.createElement('button');
+      ed.className = 'pill-act';
+      ed.textContent = '编辑';
+      ed.addEventListener('click', () => {
+        editingMemoryId = m.id;
+        $('memTitle').value = m.title || '';
+        $('memContent').value = m.content || '';
+        $('memTags').value = m.tags || '';
+        $('memAddForm').style.display = 'block';
+        $('memSaveBtn').textContent = '更新记忆';
+      });
       const del = document.createElement('button');
       del.className = 'pill-act danger';
       del.textContent = '删除';
@@ -4436,7 +4709,8 @@ async function loadMemories() {
         const r2 = await fetch(API + '/memory/' + encodeURIComponent(m.id), { method: 'DELETE' });
         if (r2.ok) loadMemories();
       });
-      el.querySelector('.mem-head').appendChild(del);
+      ops.appendChild(ed); ops.appendChild(del);
+      el.querySelector('.mem-head').appendChild(ops);
       box.appendChild(el);
     });
   } catch (e) {}
@@ -4446,17 +4720,26 @@ if ($('memAddToggleBtn')) $('memAddToggleBtn').addEventListener('click', () => {
   f.style.display = f.style.display === 'block' ? 'none' : 'block';
 });
 if ($('memCancelBtn')) $('memCancelBtn').addEventListener('click', () => { $('memAddForm').style.display = 'none'; });
+let editingMemoryId = '';
+if ($('memAddToggleBtn')) $('memAddToggleBtn').addEventListener('click', () => {
+  editingMemoryId = '';
+  $('memSaveBtn').textContent = '保存记忆';
+});
 if ($('memSaveBtn')) $('memSaveBtn').addEventListener('click', async () => {
   const title = ($('memTitle').value || '').trim();
   const content = ($('memContent').value || '').trim();
   const tags = ($('memTags').value || '').trim();
   if (!title && !content) return;
   try {
-    const r = await fetch(API + '/memory', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const url = editingMemoryId ? (API + '/memory/' + encodeURIComponent(editingMemoryId)) : (API + '/memory');
+    const method = editingMemoryId ? 'PUT' : 'POST';
+    const r = await fetch(url, {
+      method: method, headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title, content, tags })
     });
     if (r.ok) {
+      editingMemoryId = '';
+      $('memSaveBtn').textContent = '保存记忆';
       $('memTitle').value = ''; $('memContent').value = ''; $('memTags').value = '';
       $('memAddForm').style.display = 'none';
       loadMemories();
@@ -4700,7 +4983,7 @@ function measureInputContentHeight() {
 }
 inputEl.addEventListener('input', () => {
   setControlRowHeight(measureInputContentHeight());   // v1.1.30 #2：先复位再量，删空自动恢复原高
-  renderInputMirror();   // v1.1.20 #3：正文/删除时同步重绘黄色高亮镜像层
+  renderInputMirror(); updateForceSendVisibility();
 });
 inputEl.addEventListener('scroll', () => {
   const m = $('inputMirror'); if (m) m.scrollTop = inputEl.scrollTop;   // 镜像层跟随滚动
@@ -5512,6 +5795,568 @@ if ($('fiSendBtn')) $('fiSendBtn').addEventListener('click', () => {
   closeFullInput(true);
   if (inputEl && inputEl.value.trim()) send();
 });
+
+
+// ========== v1.3.2 核心交互与角色卡/世界书/提示词插入/工具三合一模块 ==========
+// 1) 强制发送（AI 回复中插话：自动打断并保留半成品，再发送新消息）
+if ($('forceSendBtn')) $('forceSendBtn').addEventListener('click', () => {
+  if (!busy) return;
+  const txt = inputEl ? inputEl.value.trim() : '';
+  if (!txt) return;
+  haptic(12);
+  onSendCancel('用户在回复中途插入了新消息');
+  setTimeout(() => {
+    if (inputEl && !busy) send();
+    else {
+      const waitIv = setInterval(() => {
+        if (!busy) { clearInterval(waitIv); if (inputEl && inputEl.value.trim()) send(); }
+      }, 60);
+      setTimeout(() => clearInterval(waitIv), 2000);
+    }
+  }, 80);
+});
+
+// 2) 消息长按菜单支持滑屏取消 (#9)
+(function bindMsgMenuSwipeDismiss() {
+  let sy = 0, sx = 0;
+  document.addEventListener('touchstart', ev => {
+    const m = $('msgMenu');
+    if (!m || m.style.display !== 'block') return;
+    const t = ev.touches && ev.touches[0];
+    if (t) { sx = t.clientX; sy = t.clientY; }
+  }, { passive: true });
+  document.addEventListener('touchmove', ev => {
+    const m = $('msgMenu');
+    if (!m || m.style.display !== 'block') return;
+    if (m.contains && m.contains(ev.target)) return;
+    const t = ev.touches && ev.touches[0];
+    if (t && (Math.abs(t.clientX - sx) > 12 || Math.abs(t.clientY - sy) > 12)) closeMsgMenu();
+  }, { passive: true });
+  if (chatEl) chatEl.addEventListener('scroll', () => {
+    const m = $('msgMenu');
+    if (m && m.style.display === 'block') closeMsgMenu();
+  }, { passive: true });
+})();
+
+// 3) 备份弹窗升级：导出只读 + 保存到手机文件并告知精确路径 (#4)
+(function upgradeBackupModal() {
+  const mExp = $('bkModeExport'), mImp = $('bkModeImport'), ta = $('backupText'), tip = $('backupTip');
+  const bExp = $('bkExportBtn'), bCopy = $('bkCopyBtn'), bPick = $('bkPickFileBtn'), bImp = $('bkImportBtn');
+  if (!mExp || !mImp || !ta) return;
+  const setMode = (isExport) => {
+    mExp.className = isExport ? 'btn primary small' : 'btn ghost small';
+    mImp.className = isExport ? 'btn ghost small' : 'btn primary small';
+    ta.readOnly = isExport;
+    ta.placeholder = isExport ? '点击「导出并保存文件」生成只读备份…' : '粘贴备份 JSON 内容，或点击下方「选 JSON 文件」导入…';
+    if (bExp) bExp.style.display = isExport ? '' : 'none';
+    if (bCopy) bCopy.style.display = isExport ? '' : 'none';
+    if (bPick) bPick.style.display = isExport ? 'none' : '';
+    if (bImp) bImp.style.display = isExport ? 'none' : '';
+    if (!isExport) { ta.value = ''; if (tip) tip.textContent = '请选择之前导出的备份文件或粘贴完整 JSON。'; }
+  };
+  mExp.addEventListener('click', () => setMode(true));
+  mImp.addEventListener('click', () => setMode(false));
+  if (bExp) bExp.addEventListener('click', async () => {
+    try {
+      const r = await fetch(API + '/backup');
+      const d = await r.json();
+      const txt = JSON.stringify(d, null, 2);
+      ta.readOnly = true;
+      ta.value = txt;
+      if (window.AppBridge && window.AppBridge.saveBackupFile) {
+        const saved = window.AppBridge.saveBackupFile(txt);
+        if (saved && !String(saved).startsWith('ERR:')) {
+          if (tip) tip.textContent = '✅ 已导出并保存到手机路径：' + saved;
+          showToast('备份已保存到手机');
+          return;
+        }
+      }
+      if (tip) tip.textContent = '已生成只读备份（共 ' + txt.length + ' 字符），可点「复制」妥善保存。';
+    } catch (e) { if (tip) tip.textContent = '导出失败：' + e.message; }
+  });
+  if (bPick) bPick.addEventListener('click', () => {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = '.json,application/json,text/plain';
+    inp.onchange = () => {
+      const f = inp.files && inp.files[0]; if (!f) return;
+      const fr = new FileReader();
+      fr.onload = () => { ta.value = String(fr.result || ''); if (tip) tip.textContent = '已载入文件：' + f.name + '，点击「确认恢复」即可导入。'; };
+      fr.readAsText(f, 'utf-8');
+    };
+    inp.click();
+  });
+})();
+
+// 4) 世界书 & 提示词插入全局状态与 API
+let worldbooks = [];
+let promptInserts = [];
+let editingWbId = '';
+let editingPiId = '';
+let wbAlwaysOn = true;
+
+async function loadRoleResources() {
+  try {
+    const [r1, r2] = await Promise.all([fetch(API + '/worldbooks'), fetch(API + '/prompt_inserts')]);
+    if (r1.ok) worldbooks = (await r1.json()).worldbooks || [];
+    if (r2.ok) promptInserts = (await r2.json()).promptInserts || [];
+    renderWorldbookList();
+    renderPromptInsertList();
+    renderRoleCardManager();
+    renderList();
+  } catch (e) {}
+}
+
+// 5) SillyTavern 酒馆角色卡（PNG tEXt/chara + JSON V1/V2）纯前端解析导入 (#16 / #18)
+function parsePngCharaJson(arrayBuf) {
+  const bytes = new Uint8Array(arrayBuf);
+  if (bytes.length < 8 || bytes[0] !== 137 || bytes[1] !== 80 || bytes[2] !== 78 || bytes[3] !== 71) return null;
+  let off = 8;
+  while (off + 8 <= bytes.length) {
+    const len = ((bytes[off] << 24) | (bytes[off + 1] << 16) | (bytes[off + 2] << 8) | bytes[off + 3]) >>> 0;
+    const type = String.fromCharCode(bytes[off + 4], bytes[off + 5], bytes[off + 6], bytes[off + 7]);
+    const start = off + 8, end = start + len;
+    if (end > bytes.length) break;
+    if (type === 'tEXt') {
+      let sep = start;
+      while (sep < end && bytes[sep] !== 0) sep++;
+      const kw = String.fromCharCode.apply(null, Array.from(bytes.slice(start, sep))).toLowerCase();
+      if (kw === 'chara' || kw === 'ccv3') {
+        const b64 = String.fromCharCode.apply(null, Array.from(bytes.slice(sep + 1, end)));
+        const bin = atob(b64.replace(/\s+/g, ''));
+        const u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        const jsonStr = new TextDecoder('utf-8').decode(u8);
+        return JSON.parse(jsonStr);
+      }
+    }
+    off = end + 4;
+  }
+  return null;
+}
+
+function extractTavernCard(rawObj) {
+  if (!rawObj || typeof rawObj !== 'object') return null;
+  const d = (rawObj.data && typeof rawObj.data === 'object') ? rawObj.data : rawObj;
+  const name = String(d.name || rawObj.name || '').trim();
+  if (!name) return null;
+  const parts = [];
+  if (d.system_prompt) parts.push(String(d.system_prompt).trim());
+  if (d.description) parts.push('【角色设定】\n' + String(d.description).trim());
+  if (d.personality) parts.push('【性格】\n' + String(d.personality).trim());
+  if (d.scenario) parts.push('【场景背景】\n' + String(d.scenario).trim());
+  if (d.mes_example) parts.push('【对话示例】\n' + String(d.mes_example).trim());
+  const firstMes = String(d.first_mes || '').trim();
+  const book = d.character_book || rawObj.character_book || null;
+  let wbName = '', wbContent = '', wbKeys = [];
+  if (book && book.entries) {
+    wbName = String(book.name || (name + ' · 专属世界书')).trim();
+    const entries = Array.isArray(book.entries) ? book.entries : Object.values(book.entries);
+    const lines = [];
+    entries.forEach(en => {
+      if (!en || en.enabled === false) return;
+      const c = String(en.content || '').trim();
+      if (!c) return;
+      const ks = Array.isArray(en.keys) ? en.keys : (Array.isArray(en.key) ? en.key : []);
+      ks.forEach(k => { if (k && wbKeys.indexOf(k) < 0) wbKeys.push(String(k)); });
+      const title = en.comment || (ks.length ? ks.join('/') : '');
+      lines.push((title ? ('[' + title + '] ') : '') + c);
+    });
+    wbContent = lines.join('\n\n');
+  }
+  return { name, setting: parts.join('\n\n') || name, firstMes, wbName, wbContent, wbKeywords: wbKeys.slice(0, 30).join(',') };
+}
+
+function triggerImportTavernCard(onDone) {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = '.png,.json,image/png,application/json';
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0]; if (!f) return;
+    try {
+      let rawObj = null;
+      if (f.name.toLowerCase().endsWith('.png') || f.type === 'image/png') {
+        const buf = await f.arrayBuffer();
+        rawObj = parsePngCharaJson(buf);
+      } else {
+        const txt = await f.text();
+        rawObj = JSON.parse(txt);
+      }
+      const card = extractTavernCard(rawObj);
+      if (!card) { showToast('未识别到有效的酒馆角色卡数据'); return; }
+      const r = await fetch(API + '/agents', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: card.name, setting: card.setting })
+      });
+      const res = await r.json();
+      const newAg = res.agent || res;
+      if (!r.ok || !newAg || !newAg.id) { showToast(res.error || '导入角色卡失败'); return; }
+      if (card.wbContent) {
+        const wbr = await fetch(API + '/worldbooks', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: card.wbName, keywords: card.wbKeywords, content: card.wbContent, alwaysOn: true, boundAgentId: newAg.id })
+        });
+        const wbd = await wbr.json();
+        if (wbr.ok && wbd.worldbook) {
+          await fetch(API + '/agents/' + newAg.id + '/config', {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ boundWorldbookId: wbd.worldbook.id })
+          });
+        }
+      }
+      await loadAgents();
+      await loadRoleResources();
+      selectAgent(newAg.id);
+      showToast('已导入酒馆角色卡「' + card.name + '」' + (card.wbContent ? '（含专属世界书）' : ''));
+      if (onDone) onDone(newAg);
+    } catch (e) { showToast('酒馆卡解析失败：' + (e && e.message ? e.message : e)); }
+  };
+  inp.click();
+}
+if ($('fImportTavern')) $('fImportTavern').addEventListener('click', () => triggerImportTavernCard(() => { $('modal').style.display = 'none'; }));
+if ($('rcImportTavernBtn')) $('rcImportTavernBtn').addEventListener('click', () => triggerImportTavernCard());
+if ($('rcNewCardBtn')) $('rcNewCardBtn').addEventListener('click', () => { openModal(null); });
+
+// 6) 角色卡中心 3 页渲染（角色卡 / 世界书 / 提示词插入）
+function renderRoleCardManager() {
+  const box = $('rcCardList'); if (!box) return;
+  box.innerHTML = '';
+  if (!agents.length) { box.innerHTML = '<div class="tip">暂无角色卡，点击右上角新建或导入酒馆卡。</div>'; return; }
+  agents.forEach(a => {
+    const boundWbs = worldbooks.filter(w => w.boundAgentId === a.id);
+    const row = document.createElement('div');
+    row.className = 'sk-item';
+    const wbTag = boundWbs.length ? ('世界书：' + boundWbs.map(w => w.name).join('、')) : '世界书：无';
+    row.innerHTML = '<div class="sk-main"><div class="sk-name">' + escHtml(a.name) +
+      '</div><div class="sk-meta">' + escHtml(brief(a.setting || '无设定', 48)) +
+      '</div><div class="sk-meta" style="color:var(--accent)">' + escHtml(wbTag) + '</div></div>';
+    const ops = document.createElement('div');
+    ops.style.cssText = 'display:flex;gap:6px;flex-shrink:0';
+    const bEd = document.createElement('button'); bEd.className = 'pill-act'; bEd.textContent = '编辑';
+    bEd.addEventListener('click', () => openModal(a));
+    const bDel = document.createElement('button'); bDel.className = 'pill-act danger'; bDel.textContent = '删除';
+    bDel.addEventListener('click', async () => {
+      if (!(await askConfirm('确定删除角色卡「' + a.name + '」及其全部对话吗？', '删除', '取消'))) return;
+      await fetch(API + '/agents/' + a.id, { method: 'DELETE' });
+      if (currentId === a.id) currentId = null;
+      await loadAgents(); renderRoleCardManager();
+    });
+    ops.appendChild(bEd); ops.appendChild(bDel);
+    row.appendChild(ops);
+    box.appendChild(row);
+  });
+}
+
+function renderWorldbookList() {
+  const box = $('wbList'); if (!box) return;
+  box.innerHTML = '';
+  if (!worldbooks.length) { box.innerHTML = '<div class="tip" style="margin-top:8px">暂无世界书。可点击「＋ 新建」或导入酒馆角色卡自动生成。</div>'; return; }
+  worldbooks.forEach(w => {
+    const row = document.createElement('div');
+    row.className = 'sk-item';
+    const boundAg = w.boundAgentId ? agents.find(a => a.id === w.boundAgentId) : null;
+    const badge = boundAg ? ('<span class="tool-cat">绑定:' + escHtml(boundAg.name) + '</span>') : (w.alwaysOn ? '<span class="tool-cat">常驻</span>' : '<span class="tool-cat">关键词</span>');
+    row.innerHTML = '<div class="sk-main"><div class="sk-name">' + escHtml(w.name) + badge +
+      '</div><div class="sk-meta">' + escHtml(brief(w.content || '', 55)) + '</div></div>';
+    const ops = document.createElement('div'); ops.style.cssText = 'display:flex;gap:6px;flex-shrink:0';
+    const bEd = document.createElement('button'); bEd.className = 'pill-act'; bEd.textContent = '编辑';
+    bEd.addEventListener('click', () => {
+      editingWbId = w.id;
+      $('wbName').value = w.name || '';
+      $('wbKeywords').value = w.keywords || '';
+      $('wbContent').value = w.content || '';
+      wbAlwaysOn = w.alwaysOn !== false;
+      $('wbAlwaysSwitch').className = 'switch' + (wbAlwaysOn ? ' on' : '');
+      $('wbForm').style.display = 'block';
+    });
+    const bDel = document.createElement('button'); bDel.className = 'pill-act danger'; bDel.textContent = '删除';
+    bDel.addEventListener('click', async () => {
+      if (!(await askConfirm('确定删除世界书「' + w.name + '」吗？', '删除', '取消'))) return;
+      await fetch(API + '/worldbooks/' + encodeURIComponent(w.id), { method: 'DELETE' });
+      loadRoleResources();
+    });
+    ops.appendChild(bEd); ops.appendChild(bDel);
+    row.appendChild(ops);
+    box.appendChild(row);
+  });
+}
+
+function renderPromptInsertList() {
+  const box = $('piList'); if (!box) return;
+  box.innerHTML = '';
+  if (!promptInserts.length) { box.innerHTML = '<div class="tip" style="margin-top:8px">暂无提示词插入。新建后可在侧边栏为每个角色卡自由多选开启。</div>'; return; }
+  promptInserts.forEach(p => {
+    const row = document.createElement('div');
+    row.className = 'sk-item';
+    row.innerHTML = '<div class="sk-main"><div class="sk-name">' + escHtml(p.name) +
+      '</div><div class="sk-meta">' + escHtml(brief(p.content || '', 60)) + '</div></div>';
+    const ops = document.createElement('div'); ops.style.cssText = 'display:flex;gap:6px;flex-shrink:0';
+    const bEd = document.createElement('button'); bEd.className = 'pill-act'; bEd.textContent = '编辑';
+    bEd.addEventListener('click', () => {
+      editingPiId = p.id;
+      $('piName').value = p.name || '';
+      $('piContent').value = p.content || '';
+      $('piForm').style.display = 'block';
+    });
+    const bDel = document.createElement('button'); bDel.className = 'pill-act danger'; bDel.textContent = '删除';
+    bDel.addEventListener('click', async () => {
+      if (!(await askConfirm('确定删除提示词插入「' + p.name + '」吗？', '删除', '取消'))) return;
+      await fetch(API + '/prompt_inserts/' + encodeURIComponent(p.id), { method: 'DELETE' });
+      loadRoleResources();
+    });
+    ops.appendChild(bEd); ops.appendChild(bDel);
+    row.appendChild(ops);
+    box.appendChild(row);
+  });
+}
+
+if ($('wbAddToggleBtn')) $('wbAddToggleBtn').addEventListener('click', () => {
+  editingWbId = ''; $('wbName').value = ''; $('wbKeywords').value = ''; $('wbContent').value = '';
+  wbAlwaysOn = true; $('wbAlwaysSwitch').className = 'switch on';
+  $('wbForm').style.display = $('wbForm').style.display === 'block' ? 'none' : 'block';
+});
+if ($('wbAlwaysSwitch')) $('wbAlwaysSwitch').addEventListener('click', () => {
+  wbAlwaysOn = !wbAlwaysOn; $('wbAlwaysSwitch').className = 'switch' + (wbAlwaysOn ? ' on' : '');
+});
+if ($('wbCancelBtn')) $('wbCancelBtn').addEventListener('click', () => { $('wbForm').style.display = 'none'; });
+if ($('wbSaveBtn')) $('wbSaveBtn').addEventListener('click', async () => {
+  const payload = { name: $('wbName').value.trim(), keywords: $('wbKeywords').value.trim(), content: $('wbContent').value.trim(), alwaysOn: wbAlwaysOn };
+  if (!payload.name && !payload.content) return;
+  const url = editingWbId ? (API + '/worldbooks/' + encodeURIComponent(editingWbId)) : (API + '/worldbooks');
+  const r = await fetch(url, { method: editingWbId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  if (r.ok) { $('wbForm').style.display = 'none'; loadRoleResources(); }
+});
+if ($('wbImportJsonBtn')) $('wbImportJsonBtn').addEventListener('click', () => {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0]; if (!f) return;
+    try {
+      const obj = JSON.parse(await f.text());
+      const entries = obj.entries ? (Array.isArray(obj.entries) ? obj.entries : Object.values(obj.entries)) : [];
+      const lines = [], kws = [];
+      entries.forEach(en => {
+        if (!en || en.enabled === false) return;
+        const c = String(en.content || '').trim(); if (!c) return;
+        const ks = Array.isArray(en.key) ? en.key : (Array.isArray(en.keys) ? en.keys : []);
+        ks.forEach(k => { if (k && kws.indexOf(k) < 0) kws.push(String(k)); });
+        lines.push((en.comment ? ('[' + en.comment + '] ') : '') + c);
+      });
+      if (!lines.length) { showToast('未找到有效世界书条目'); return; }
+      await fetch(API + '/worldbooks', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: obj.name || f.name.replace(/\.json$/i, ''), keywords: kws.slice(0, 30).join(','), content: lines.join('\n\n'), alwaysOn: true }) });
+      loadRoleResources(); showToast('世界书已导入');
+    } catch (e) { showToast('解析 JSON 失败'); }
+  };
+  inp.click();
+});
+
+if ($('piAddToggleBtn')) $('piAddToggleBtn').addEventListener('click', () => {
+  editingPiId = ''; $('piName').value = ''; $('piContent').value = '';
+  $('piForm').style.display = $('piForm').style.display === 'block' ? 'none' : 'block';
+});
+if ($('piCancelBtn')) $('piCancelBtn').addEventListener('click', () => { $('piForm').style.display = 'none'; });
+if ($('piSaveBtn')) $('piSaveBtn').addEventListener('click', async () => {
+  const payload = { name: $('piName').value.trim(), content: $('piContent').value.trim() };
+  if (!payload.name && !payload.content) return;
+  const url = editingPiId ? (API + '/prompt_inserts/' + encodeURIComponent(editingPiId)) : (API + '/prompt_inserts');
+  const r = await fetch(url, { method: editingPiId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  if (r.ok) { $('piForm').style.display = 'none'; loadRoleResources(); }
+});
+
+// 7) 通用三页跟手左右滑动引擎（与设置页完全同手感：角色卡 3 页 + 工具/技能/插件 3 页！）
+function bindThreeTabPager(opts) {
+  let idx = 0;
+  const setTab = (nextIdx, animate) => {
+    idx = Math.max(0, Math.min(2, nextIdx));
+    const tr = $(opts.trackId);
+    if (tr) {
+      tr.style.transition = animate ? 'transform .22s ease' : 'none';
+      tr.style.transform = 'translateX(' + (-idx * 100) + '%)';
+    }
+    opts.btnIds.forEach((bid, bi) => { if ($(bid)) $(bid).className = bi === idx ? 'on' : ''; });
+    if (opts.onChange) opts.onChange(idx);
+  };
+  opts.btnIds.forEach((bid, bi) => { if ($(bid)) $(bid).addEventListener('click', () => setTab(bi, false)); });
+  const body = $(opts.bodyId);
+  if (body) {
+    let sx = 0, sy = 0, locked = 0, w = 360;
+    body.addEventListener('touchstart', ev => {
+      const t = ev.touches && ev.touches[0]; if (!t) return;
+      sx = t.clientX; sy = t.clientY; locked = 0; w = body.clientWidth || window.innerWidth || 360;
+      const tr = $(opts.trackId); if (tr) tr.style.transition = 'none';
+    }, { passive: true });
+    body.addEventListener('touchmove', ev => {
+      const t = ev.touches && ev.touches[0]; if (!t) return;
+      const dx = t.clientX - sx, dy = t.clientY - sy;
+      if (!locked) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        locked = Math.abs(dx) > Math.abs(dy) * 1.15 ? 1 : -1;
+      }
+      if (locked !== 1) return;
+      if (idx === 0 && dx > 0) return;
+      if (idx === 2 && dx < 0) return;
+      const tr = $(opts.trackId);
+      if (tr) tr.style.transform = 'translateX(' + (-idx * w + dx) + 'px)';
+    }, { passive: true });
+    body.addEventListener('touchend', ev => {
+      if (locked !== 1) return;
+      const t = ev.changedTouches && ev.changedTouches[0]; if (!t) { setTab(idx, true); return; }
+      const dx = t.clientX - sx;
+      if (idx === 0 && dx > 54 && opts.onBack) { opts.onBack(); return; }
+      if (dx < -46 && idx < 2) setTab(idx + 1, true);
+      else if (dx > 46 && idx > 0) setTab(idx - 1, true);
+      else setTab(idx, true);
+    }, { passive: true });
+  }
+  return { setTab, getIdx: () => idx };
+}
+
+const rolePager = bindThreeTabPager({
+  trackId: 'roleTrack', bodyId: 'roleCenterBody',
+  btnIds: ['rBtnCards', 'rBtnWorldbooks', 'rBtnInserts'],
+  onBack: () => slideClose($('roleCenterPage'))
+});
+const toolsPager = bindThreeTabPager({
+  trackId: 'toolsTrack', bodyId: 'toolsBody',
+  btnIds: ['tBtnTools', 'tBtnSkills', 'tBtnPlugins'],
+  onBack: () => closeTools(),
+  onChange: (i) => { if (i === 1) syncToolsSkillsTab(); if (i === 2) syncToolsPluginsTab(); }
+});
+
+function syncToolsSkillsTab() {
+  const dst = $('tSkillList'), src = $('skillList');
+  if (!dst) return;
+  loadSkills().then(() => {
+    dst.innerHTML = '';
+    if (!skills.length) { dst.innerHTML = '<div class="tip">暂无技能，点击右上角「＋ 新建技能」。</div>'; return; }
+    skills.forEach(s => {
+      const row = document.createElement('div'); row.className = 'sk-item';
+      row.innerHTML = '<div class="sk-main"><div class="sk-name">@' + escHtml(s.name) + '</div><div class="sk-meta">' + escHtml(s.note || brief(s.prompt || '', 50)) + '</div></div>';
+      const ops = document.createElement('div'); ops.style.cssText = 'display:flex;gap:6px;flex-shrink:0';
+      const bE = document.createElement('button'); bE.className = 'pill-act'; bE.textContent = '编辑';
+      bE.addEventListener('click', () => { openSkills(); openSkillForm(s); });
+      const bD = document.createElement('button'); bD.className = 'pill-act danger'; bD.textContent = '删除';
+      bD.addEventListener('click', async () => {
+        if (!(await askConfirm('确定删除技能「' + s.name + '」吗？', '删除', '取消'))) return;
+        await fetch(API + '/skills/' + encodeURIComponent(s.id), { method: 'DELETE' });
+        syncToolsSkillsTab();
+      });
+      ops.appendChild(bE); ops.appendChild(bD); row.appendChild(ops); dst.appendChild(row);
+    });
+  });
+}
+
+function syncToolsPluginsTab() {
+  const dst = $('tPluginList'), emp = $('tPluginsEmpty');
+  if (!dst) return;
+  loadPlugins().then(() => {
+    dst.innerHTML = '';
+    if (emp) emp.style.display = pluginItems.length ? 'none' : '';
+    pluginItems.forEach(p => {
+      const row = document.createElement('div'); row.className = 'sk-item';
+      row.innerHTML = '<div class="sk-main"><div class="sk-name">' + escHtml(p.name) + '<span class="plg-type">' +
+        (p.type === 'http_tool' ? 'HTTP工具' : '提示词钩子') + '</span></div><div class="sk-meta">' +
+        escHtml(p.description || '') + '</div></div>';
+      const ops = document.createElement('div'); ops.style.cssText = 'display:flex;align-items:center;gap:8px;flex-shrink:0';
+      const sw = document.createElement('div'); sw.className = 'switch' + (p.enabled ? ' on' : '');
+      sw.addEventListener('click', async () => {
+        await fetch(API + '/plugins/' + encodeURIComponent(p.id), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: !p.enabled }) });
+        syncToolsPluginsTab(); loadTools();
+      });
+      const bD = document.createElement('button'); bD.className = 'pill-act danger'; bD.textContent = '删除';
+      bD.addEventListener('click', async () => {
+        if (!(await askConfirm('确定删除插件「' + p.name + '」吗？', '删除', '取消'))) return;
+        await fetch(API + '/plugins/' + encodeURIComponent(p.id), { method: 'DELETE' });
+        syncToolsPluginsTab(); loadTools();
+      });
+      ops.appendChild(sw); ops.appendChild(bD); row.appendChild(ops); dst.appendChild(row);
+    });
+  });
+}
+
+if ($('tAddSkillBtn')) $('tAddSkillBtn').addEventListener('click', () => { openSkills(); openSkillForm(null); });
+if ($('tAddPluginBtn')) $('tAddPluginBtn').addEventListener('click', () => { openPlugins(); if ($('pluginForm')) $('pluginForm').style.display = 'block'; });
+if ($('roleCenterBtn')) $('roleCenterBtn').addEventListener('click', () => {
+  slideOpen($('roleCenterPage'));
+  loadRoleResources();
+  rolePager.setTab(0, false);
+});
+if ($('roleCenterBackBtn')) $('roleCenterBackBtn').addEventListener('click', () => slideClose($('roleCenterPage')));
+
+// 8) 侧边栏角色卡展开后附加精致「快捷配置」面板（用户设定/记忆库/多选提示词插入/多选非绑定世界书）(#19)
+const _origRenderList = renderList;
+renderList = function() {
+  _origRenderList();
+  if (!expandedAgentId) return;
+  const a = agents.find(x => x.id === expandedAgentId);
+  const sessBox = agentListEl && agentListEl.querySelector('.agent-sessions.open');
+  if (!a || !sessBox) return;
+  const cfg = Object.assign({ useUserProfile: false, useMemory: false, promptInsertIds: [], worldbookIds: [] }, a.cardConfig || {});
+  const panel = document.createElement('div');
+  panel.className = 'rc-quick-cfg';
+
+  const saveCfg = async (patch) => {
+    const next = Object.assign({}, cfg, patch);
+    a.cardConfig = next;
+    try {
+      await fetch(API + '/agents/' + a.id + '/config', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(next)
+      });
+    } catch (e) {}
+    renderList();
+  };
+
+  // Row 1: 用户设定 & 长期记忆 快捷开关
+  const rTop = document.createElement('div');
+  rTop.className = 'rc-cfg-row';
+  const mkTog = (label, on, onClick) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'rc-chip' + (on ? ' on' : '');
+    b.textContent = (on ? '● ' : '○ ') + label;
+    b.addEventListener('click', ev => { ev.stopPropagation(); onClick(); });
+    return b;
+  };
+  rTop.appendChild(mkTog('用户设定', !!cfg.useUserProfile, () => saveCfg({ useUserProfile: !cfg.useUserProfile })));
+  rTop.appendChild(mkTog('记忆库', !!cfg.useMemory, () => saveCfg({ useMemory: !cfg.useMemory })));
+  panel.appendChild(rTop);
+
+  // Row 2: 提示词插入多选
+  if (promptInserts.length) {
+    const lbl = document.createElement('div'); lbl.className = 'rc-cfg-lbl'; lbl.textContent = '提示词插入';
+    panel.appendChild(lbl);
+    const wrap = document.createElement('div'); wrap.className = 'rc-cfg-row';
+    const sel = Array.isArray(cfg.promptInsertIds) ? cfg.promptInsertIds : [];
+    promptInserts.forEach(pi => {
+      const on = sel.indexOf(pi.id) >= 0;
+      wrap.appendChild(mkTog(pi.name, on, () => {
+        const next = on ? sel.filter(x => x !== pi.id) : sel.concat([pi.id]);
+        saveCfg({ promptInsertIds: next });
+      }));
+    });
+    panel.appendChild(wrap);
+  }
+
+  // Row 3: 世界书多选（自动隐藏已绑定到本角色卡的酒馆世界书！）
+  const availWbs = worldbooks.filter(w => w.boundAgentId !== a.id);
+  if (availWbs.length) {
+    const lbl = document.createElement('div'); lbl.className = 'rc-cfg-lbl'; lbl.textContent = '世界书';
+    panel.appendChild(lbl);
+    const wrap = document.createElement('div'); wrap.className = 'rc-cfg-row';
+    const sel = Array.isArray(cfg.worldbookIds) ? cfg.worldbookIds : [];
+    availWbs.forEach(w => {
+      const on = sel.indexOf(w.id) >= 0;
+      wrap.appendChild(mkTog(w.name, on, () => {
+        const next = on ? sel.filter(x => x !== w.id) : sel.concat([w.id]);
+        saveCfg({ worldbookIds: next });
+      }));
+    });
+    panel.appendChild(wrap);
+  }
+  sessBox.appendChild(panel);
+};
+
+loadRoleResources();
 
 </script>
 </body>

@@ -224,6 +224,10 @@ public final class Store {
     /** v1.1.18 #3：可选把本轮耗时 elapsedMs 一并持久化进消息对象，
      *  切换会话后历史仍能重建「回复耗时」标注（0 表示不记录）。 */
     public boolean appendMessage(String agentId, String sessionId, String role, String content, long elapsedMs) {
+        return appendMessage(agentId, sessionId, role, content, elapsedMs, null);
+    }
+
+    public boolean appendMessage(String agentId, String sessionId, String role, String content, long elapsedMs, JSONArray toolCalls) {
         JSONObject s1 = findSession(agentId, sessionId);
         if (s1 == null) return false;
         JSONArray ms = s1.optJSONArray("messages");
@@ -231,6 +235,7 @@ public final class Store {
         try {
             JSONObject m = new JSONObject().put("role", role).put("content", content);
             if (elapsedMs > 0) m.put("elapsedMs", elapsedMs);
+            if (toolCalls != null && toolCalls.length() > 0) m.put("toolCalls", toolCalls);
             ms.put(m);
             s1.put("messages", ms);
             JSONObject a = find(agentId);
@@ -238,6 +243,26 @@ public final class Store {
             save();
             return true;
         } catch (JSONException e) { return false; }
+    }
+
+    /** v1.3.2：保存每张角色卡独立的快捷开关配置（用户设定/记忆库默认关闭，世界书/提示词插入多选）。 */
+    public JSONObject updateCardConfig(String agentId, JSONObject cfg) {
+        JSONObject a = find(agentId);
+        if (a == null || cfg == null) return null;
+        try {
+            JSONObject cur = a.optJSONObject("cardConfig");
+            if (cur == null) cur = new JSONObject();
+            if (cfg.has("useUserProfile")) cur.put("useUserProfile", cfg.optBoolean("useUserProfile", false));
+            if (cfg.has("useMemory")) cur.put("useMemory", cfg.optBoolean("useMemory", false));
+            if (cfg.has("promptInsertIds") && cfg.optJSONArray("promptInsertIds") != null)
+                cur.put("promptInsertIds", cfg.optJSONArray("promptInsertIds"));
+            if (cfg.has("worldbookIds") && cfg.optJSONArray("worldbookIds") != null)
+                cur.put("worldbookIds", cfg.optJSONArray("worldbookIds"));
+            if (cfg.has("boundWorldbookId")) cur.put("boundWorldbookId", cfg.optString("boundWorldbookId", ""));
+            a.put("cardConfig", cur);
+            save();
+            return cur;
+        } catch (JSONException e) { return null; }
     }
 
     /** 长按编辑：直接改持久化上下文里的这条消息。 */

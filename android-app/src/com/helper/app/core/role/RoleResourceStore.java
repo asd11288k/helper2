@@ -1,0 +1,267 @@
+package com.helper.app.core.role;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.nio.charset.Charset;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * 角色卡生态资源存储（v1.3.2，对齐 Operit / SillyTavern）：
+ * - 世界书（worldbooks.json）：支持独立创建、酒馆角色卡绑定世界书（boundAgentId）与关键词/常驻触发。
+ * - 提示词插入（prompt_inserts.json）：支持自定义片段，注入位置严格位于系统提示词下方。
+ */
+public final class RoleResourceStore {
+    private static final Charset UTF8 = Charset.forName("UTF-8");
+
+    private final File wbFile;
+    private final File piFile;
+    private final List<JSONObject> worldbooks = new ArrayList<JSONObject>();
+    private final List<JSONObject> promptInserts = new ArrayList<JSONObject>();
+
+    public RoleResourceStore(File dataDir) {
+        this.wbFile = new File(dataDir, "worldbooks.json");
+        this.piFile = new File(dataDir, "prompt_inserts.json");
+        loadList(wbFile, worldbooks);
+        loadList(piFile, promptInserts);
+    }
+
+    // ==================== Worldbooks ====================
+
+    public synchronized JSONArray listWorldbooks() {
+        JSONArray arr = new JSONArray();
+        for (int i = 0; i < worldbooks.size(); i++) arr.put(worldbooks.get(i));
+        return arr;
+    }
+
+    public synchronized JSONObject createWorldbook(JSONObject d) {
+        if (d == null) return null;
+        String name = d.optString("name", "").trim();
+        String content = d.optString("content", "").trim();
+        if (name.length() == 0 && content.length() == 0) return null;
+        if (name.length() == 0) name = "未命名世界书";
+        JSONObject wb = new JSONObject();
+        try {
+            wb.put("id", "wb_" + System.currentTimeMillis() + "_" + (worldbooks.size() + 1));
+            wb.put("name", name);
+            wb.put("keywords", d.optString("keywords", "").trim());
+            wb.put("content", content);
+            wb.put("alwaysOn", d.optBoolean("alwaysOn", true));
+            wb.put("boundAgentId", d.optString("boundAgentId", "").trim());
+            wb.put("updatedAt", System.currentTimeMillis());
+        } catch (JSONException ignored) {}
+        worldbooks.add(0, wb);
+        saveList(wbFile, worldbooks);
+        return wb;
+    }
+
+    public synchronized JSONObject updateWorldbook(String id, JSONObject d) {
+        if (id == null || d == null) return null;
+        for (int i = 0; i < worldbooks.size(); i++) {
+            JSONObject wb = worldbooks.get(i);
+            if (!id.equals(wb.optString("id", ""))) continue;
+            try {
+                if (d.has("name")) wb.put("name", d.optString("name", wb.optString("name", "")).trim());
+                if (d.has("keywords")) wb.put("keywords", d.optString("keywords", "").trim());
+                if (d.has("content")) wb.put("content", d.optString("content", "").trim());
+                if (d.has("alwaysOn")) wb.put("alwaysOn", d.optBoolean("alwaysOn", true));
+                if (d.has("boundAgentId")) wb.put("boundAgentId", d.optString("boundAgentId", "").trim());
+                wb.put("updatedAt", System.currentTimeMillis());
+            } catch (JSONException ignored) {}
+            saveList(wbFile, worldbooks);
+            return wb;
+        }
+        return null;
+    }
+
+    public synchronized boolean deleteWorldbook(String id) {
+        if (id == null) return false;
+        for (int i = 0; i < worldbooks.size(); i++) {
+            if (id.equals(worldbooks.get(i).optString("id", ""))) {
+                worldbooks.remove(i);
+                saveList(wbFile, worldbooks);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public synchronized String buildWorldbooksText(String agentId, JSONArray extraIds, String userPrompt) {
+        Set<String> extra = new HashSet<String>();
+        if (extraIds != null) {
+            for (int i = 0; i < extraIds.length(); i++) {
+                String s = extraIds.optString(i, "").trim();
+                if (s.length() > 0) extra.add(s);
+            }
+        }
+        String lowerPrompt = userPrompt == null ? "" : userPrompt.toLowerCase(Locale.US);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < worldbooks.size(); i++) {
+            JSONObject wb = worldbooks.get(i);
+            String id = wb.optString("id", "");
+            String bound = wb.optString("boundAgentId", "");
+            boolean isBound = agentId != null && agentId.length() > 0 && agentId.equals(bound);
+            boolean isExtra = extra.contains(id);
+            if (!isBound && !isExtra) continue;
+
+            boolean alwaysOn = wb.optBoolean("alwaysOn", true);
+            String kwStr = wb.optString("keywords", "").trim();
+            boolean hit = alwaysOn || kwStr.length() == 0;
+            if (!hit) {
+                String[] kws = kwStr.split("[,，;；\\n]+");
+                for (int k = 0; k < kws.length; k++) {
+                    String kw = kws[k].trim().toLowerCase(Locale.US);
+                    if (kw.length() > 0 && lowerPrompt.indexOf(kw) >= 0) {
+                        hit = true;
+                        break;
+                    }
+                }
+            }
+            if (!hit) continue;
+            String content = wb.optString("content", "").trim();
+            if (content.length() == 0) continue;
+            if (sb.length() > 0) sb.append("\n\n");
+            sb.append("【世界书：").append(wb.optString("name", "设定")).append("】\n").append(content);
+        }
+        return sb.toString();
+    }
+
+    // ==================== Prompt Inserts ====================
+
+    public synchronized JSONArray listPromptInserts() {
+        JSONArray arr = new JSONArray();
+        for (int i = 0; i < promptInserts.size(); i++) arr.put(promptInserts.get(i));
+        return arr;
+    }
+
+    public synchronized JSONObject createPromptInsert(JSONObject d) {
+        if (d == null) return null;
+        String name = d.optString("name", "").trim();
+        String content = d.optString("content", "").trim();
+        if (name.length() == 0 && content.length() == 0) return null;
+        if (name.length() == 0) name = "未命名提示词";
+        JSONObject pi = new JSONObject();
+        try {
+            pi.put("id", "pi_" + System.currentTimeMillis() + "_" + (promptInserts.size() + 1));
+            pi.put("name", name);
+            pi.put("content", content);
+            pi.put("updatedAt", System.currentTimeMillis());
+        } catch (JSONException ignored) {}
+        promptInserts.add(0, pi);
+        saveList(piFile, promptInserts);
+        return pi;
+    }
+
+    public synchronized JSONObject updatePromptInsert(String id, JSONObject d) {
+        if (id == null || d == null) return null;
+        for (int i = 0; i < promptInserts.size(); i++) {
+            JSONObject pi = promptInserts.get(i);
+            if (!id.equals(pi.optString("id", ""))) continue;
+            try {
+                if (d.has("name")) pi.put("name", d.optString("name", pi.optString("name", "")).trim());
+                if (d.has("content")) pi.put("content", d.optString("content", "").trim());
+                pi.put("updatedAt", System.currentTimeMillis());
+            } catch (JSONException ignored) {}
+            saveList(piFile, promptInserts);
+            return pi;
+        }
+        return null;
+    }
+
+    public synchronized boolean deletePromptInsert(String id) {
+        if (id == null) return false;
+        for (int i = 0; i < promptInserts.size(); i++) {
+            if (id.equals(promptInserts.get(i).optString("id", ""))) {
+                promptInserts.remove(i);
+                saveList(piFile, promptInserts);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public synchronized String buildPromptInsertsText(JSONArray enabledIds) {
+        if (enabledIds == null || enabledIds.length() == 0) return "";
+        Set<String> set = new HashSet<String>();
+        for (int i = 0; i < enabledIds.length(); i++) {
+            String s = enabledIds.optString(i, "").trim();
+            if (s.length() > 0) set.add(s);
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < promptInserts.size(); i++) {
+            JSONObject pi = promptInserts.get(i);
+            if (!set.contains(pi.optString("id", ""))) continue;
+            String content = pi.optString("content", "").trim();
+            if (content.length() == 0) continue;
+            if (sb.length() > 0) sb.append("\n\n");
+            sb.append("【提示词插入：").append(pi.optString("name", "")).append("】\n").append(content);
+        }
+        return sb.toString();
+    }
+
+    public synchronized void replaceAll(JSONArray wbs, JSONArray pis) {
+        if (wbs != null) {
+            worldbooks.clear();
+            for (int i = 0; i < wbs.length(); i++) {
+                JSONObject o = wbs.optJSONObject(i);
+                if (o != null) worldbooks.add(o);
+            }
+            saveList(wbFile, worldbooks);
+        }
+        if (pis != null) {
+            promptInserts.clear();
+            for (int i = 0; i < pis.length(); i++) {
+                JSONObject o = pis.optJSONObject(i);
+                if (o != null) promptInserts.add(o);
+            }
+            saveList(piFile, promptInserts);
+        }
+    }
+
+    private void loadList(File f, List<JSONObject> target) {
+        target.clear();
+        if (!f.exists()) return;
+        try {
+            FileInputStream fis = new FileInputStream(f);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = fis.read(buf)) != -1) out.write(buf, 0, n);
+            fis.close();
+            JSONArray arr = new JSONArray(new String(out.toByteArray(), UTF8));
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o != null) target.add(o);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void saveList(File f, List<JSONObject> src) {
+        try {
+            File parent = f.getParentFile();
+            if (parent != null && !parent.exists()) parent.mkdirs();
+            JSONArray arr = new JSONArray();
+            for (int i = 0; i < src.size(); i++) arr.put(src.get(i));
+            File tmp = new File(f.getAbsolutePath() + ".tmp");
+            Writer w = new OutputStreamWriter(new FileOutputStream(tmp), UTF8);
+            try { w.write(arr.toString()); } finally { w.close(); }
+            if (f.exists() && !f.delete()) { /* ignore */ }
+            if (!tmp.renameTo(f)) {
+                Writer w2 = new OutputStreamWriter(new FileOutputStream(f), UTF8);
+                try { w2.write(arr.toString()); } finally { w2.close(); }
+                tmp.delete();
+            }
+        } catch (Exception ignored) {}
+    }
+}

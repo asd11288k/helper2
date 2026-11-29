@@ -140,10 +140,29 @@ public final class Skills {
             }
             i++;
         }
+        if (prompts.isEmpty()) {
+            for (int si = 0; si < skills.length(); si++) {
+                JSONObject s = skills.optJSONObject(si);
+                if (s == null) continue;
+                String nm = s.optString("name", "").trim();
+                if (nm.length() == 0 || seen.indexOf(nm) >= 0) continue;
+                if (text.indexOf("@" + nm) >= 0) {
+                    String p = s.optString("prompt", "");
+                    if (p != null && p.trim().length() > 0) {
+                        seen.add(nm);
+                        prompts.add("【用户已激活技能「" + nm + "」，请严格按照以下技能规则执行】\n" + p);
+                    }
+                }
+            }
+        }
         StringBuilder sb = new StringBuilder();
         for (int k = 0; k < prompts.size(); k++) {
             if (sb.length() > 0) sb.append("\n\n");
-            sb.append(prompts.get(k));
+            String item = prompts.get(k);
+            if (!item.startsWith("【用户已激活技能")) {
+                item = "【用户已激活技能「" + seen.get(k) + "」，请严格按照以下技能规则执行】\n" + item;
+            }
+            sb.append(item);
         }
         return sb.toString();
     }
@@ -161,7 +180,7 @@ public final class Skills {
             if (p == null) continue;
             seen.add(name);
             if (sb.length() > 0) sb.append("\n\n");
-            sb.append(p);
+            sb.append("【用户已激活技能「").append(name).append("」，请严格按照以下技能规则执行】\n").append(p);
         }
         return sb.toString();
     }

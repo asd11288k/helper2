@@ -171,6 +171,24 @@ public class MainActivity extends Activity {
 
         /** v1.2.3：原生剪贴板写入，彻底解决 WebView 在 127.0.0.1 下剪贴板静默失败问题。 */
         @JavascriptInterface
+        public String saveBackupFile(final String jsonText) {
+            try {
+                java.io.File dir = getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS);
+                if (dir == null) dir = new java.io.File(getFilesDir(), "backups");
+                if (!dir.exists()) dir.mkdirs();
+                java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US);
+                String fname = "helper_backup_" + sdf.format(new java.util.Date()) + ".json";
+                java.io.File out = new java.io.File(dir, fname);
+                java.io.OutputStreamWriter w = new java.io.OutputStreamWriter(
+                        new java.io.FileOutputStream(out), java.nio.charset.Charset.forName("UTF-8"));
+                try { w.write(jsonText == null ? "{}" : jsonText); } finally { w.close(); }
+                return out.getAbsolutePath();
+            } catch (Exception e) {
+                return "ERR:" + e.getMessage();
+            }
+        }
+
+        @JavascriptInterface
         public void copyText(final String text) {
             runOnUiThread(new Runnable() {
                 public void run() {

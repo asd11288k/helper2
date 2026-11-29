@@ -251,14 +251,18 @@ public final class PluginManager {
             while ((n = fis.read(buf)) != -1) out.write(buf, 0, n);
             fis.close();
             JSONArray arr = new JSONArray(new String(out.toByteArray(), UTF8));
-            boolean removedLegacy = false;
+            boolean changed = false;
+            java.util.HashSet<String> seenKeys = new java.util.HashSet<String>();
             for (int i = 0; i < arr.length(); i++) {
                 PluginDefinition p = PluginDefinition.fromJson(arr.optJSONObject(i));
                 if (p == null || p.id.length() == 0) continue;
-                if ("plg_sample_concise".equals(p.id)) { removedLegacy = true; continue; }
+                if ("plg_sample_concise".equals(p.id)) { changed = true; continue; }
+                String key = (p.toolId != null && p.toolId.length() > 0) ? ("t:" + p.toolId) : ("n:" + p.name);
+                if (seenKeys.contains(key)) { changed = true; continue; }
+                seenKeys.add(key);
                 items.add(p);
             }
-            if (removedLegacy) save();
+            if (changed) save();
         } catch (Exception ignored) {
             seedDefaults();
         }
