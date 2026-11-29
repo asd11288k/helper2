@@ -257,6 +257,30 @@ public final class Store {
         } catch (JSONException e) { return false; }
     }
 
+    /** v1.3.1：更新指定下标消息并删除其后的所有历史消息（用于重新生成并回退分支）。 */
+    public boolean replaceAndTruncateAfter(String agentId, String sessionId, int index, String content) {
+        JSONObject s1 = findSession(agentId, sessionId);
+        if (s1 == null) return false;
+        JSONArray ms = s1.optJSONArray("messages");
+        if (ms == null || index < 0 || index >= ms.length()) return false;
+        try {
+            JSONArray next = new JSONArray();
+            for (int i = 0; i <= index; i++) {
+                JSONObject item = ms.optJSONObject(i);
+                if (item == null) continue;
+                if (i == index) {
+                    item.put("content", content == null ? "" : content);
+                }
+                next.put(item);
+            }
+            s1.put("messages", next);
+            JSONObject a = find(agentId);
+            if (a != null) a.put("messages", next);
+            save();
+            return true;
+        } catch (JSONException e) { return false; }
+    }
+
     public boolean deleteMessage(String agentId, String sessionId, int index) {
         JSONObject s1 = findSession(agentId, sessionId);
         if (s1 == null) return false;

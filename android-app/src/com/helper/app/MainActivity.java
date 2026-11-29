@@ -414,6 +414,16 @@ public class MainActivity extends Activity {
                 if (!isEditableHit()) return null;
                 return super.startActionMode(callback, type);
             }
+            @Override
+            public boolean performLongClick() {
+                if (!isEditableHit()) return true;
+                return super.performLongClick();
+            }
+            @Override
+            public boolean performLongClick(float x, float y) {
+                if (!isEditableHit()) return true;
+                return super.performLongClick(x, y);
+            }
         };
         // 让 WebView 自己避开状态栏与底部手势区（旧 C 方案漏了这步，才出现顶栏重叠/底栏贴边）
         web.setFitsSystemWindows(true);

@@ -48,7 +48,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.3.0";
+    public static final String KERNEL_VERSION = "1.3.1";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 全面适配 Operit v2.0 内核的架构能力手册。 */
@@ -81,6 +81,7 @@ public final class LocalGateway {
     private final ConfigStore configStore;
     private final AppLogger logger;
     private final PromptAuditStore promptAudit;
+    private volatile JSONObject lastRealRequest = null;
     private final SystemPromptEngine promptEngine;
     private final WorkspaceFileSystem workspaceFs;
     private final AttachmentManager attachmentManager;
@@ -401,6 +402,14 @@ public final class LocalGateway {
         if (path.startsWith("/skills/")) return skillsRoute(method, path.substring("/skills/".length()), body);
         if ("/prefs".equals(path)) return prefsRoute(method, body);
         if ("/prompt_preview".equals(path)) return promptPreview(method, body);
+        if ("/prompt_last".equals(path)) {
+            if (!"GET".equals(method)) return err(405, "method not allowed");
+            JSONObject snap = this.lastRealRequest;
+            try {
+                if (snap == null) return json(200, new JSONObject().put("hasData", false));
+                return json(200, new JSONObject().put("hasData", true).put("payload", snap));
+            } catch (JSONException e) { return err(500, e.getMessage()); }
+        }
         if ("/prompt_log".equals(path)) return promptLog(method);
         if ("/profile".equals(path)) return profileRoute(method, body);
         if ("/prompt_override".equals(path)) return promptOverrideRoute(method, body);
@@ -650,10 +659,24 @@ public final class LocalGateway {
         final SystemPromptEngine.AssemblyResult assembled = promptEngine.assemble(pctx);
         String protocol = pctx.protocol;
 
+        JSONArray reqViewAll = ProtocolViewBuilder.buildMessagesView(protocol, assembled.systemText, hist, upPrompt);
+        try {
+            JSONObject realSnap = new JSONObject();
+            realSnap.put("ts", System.currentTimeMillis());
+            realSnap.put("protocol", protocol);
+            realSnap.put("channel", effectiveChannel);
+            realSnap.put("model", effectiveModel);
+            realSnap.put("reasoningEffort", paramOn ? effort : "");
+            realSnap.put("system", assembled.systemText);
+            realSnap.put("messages", reqViewAll);
+            realSnap.put("tools", com.helper.app.core.llm.OperitLlmClient.buildOpenAiTools(toolRegistry.listJson()));
+            realSnap.put("segments", assembled.segmentsJson);
+            realSnap.put("prompt", upPrompt);
+            this.lastRealRequest = realSnap;
+        } catch (Exception ignored) {}
         if (configStore.prefBoolean("promptHistoryOn", false)) {
-            JSONArray reqView = ProtocolViewBuilder.buildMessagesView(protocol, assembled.systemText, hist, upPrompt);
             promptAudit.record(sessionId, protocol, assembled.systemText, assembled.segmentsJson,
-                    reqView, setting, upPrompt, hist, effectiveChannel, effectiveModel);
+                    reqViewAll, setting, upPrompt, hist, effectiveChannel, effectiveModel);
         }
 
         final JSONArray toolTrace = new JSONArray();
@@ -1079,7 +1102,7 @@ public final class LocalGateway {
             return err(502, answer);
         }
         synchronized (store) {
-            store.updateMessage(aid, sessionId, idx, answer);
+            store.replaceAndTruncateAfter(aid, sessionId, idx, answer);
         }
         try {
             return json(200, new JSONObject()

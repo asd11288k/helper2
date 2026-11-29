@@ -121,18 +121,54 @@ public final class OperitLlmClient {
         return chatWithTools(baseUrl, apiKey, model, messages, openAiTools, reasoningEffort, null);
     }
 
+    private static boolean isTransientFailure(LlmResponse res) {
+        if (res == null || res.ok) return false;
+        if (res.httpCode == 429 || res.httpCode == 408 || res.httpCode >= 500) return true;
+        if (res.httpCode == 0 && res.error != null) {
+            String e = res.error.toLowerCase();
+            return e.indexOf("unable to resolve host") >= 0
+                    || e.indexOf("no address associated") >= 0
+                    || e.indexOf("timeout") >= 0
+                    || e.indexOf("timed out") >= 0
+                    || e.indexOf("connection reset") >= 0
+                    || e.indexOf("failed to connect") >= 0
+                    || e.indexOf("eof") >= 0
+                    || e.indexOf("ssl") >= 0
+                    || e.indexOf("socket") >= 0
+                    || e.indexOf("broken pipe") >= 0;
+        }
+        return false;
+    }
+
     public static LlmResponse chatWithTools(
             String baseUrl, String apiKey, String model,
             JSONArray messages, JSONArray openAiTools, String reasoningEffort, StreamCallback cb) {
-        LlmResponse res = cb != null
-                ? sendStream(baseUrl, apiKey, model, messages, openAiTools, reasoningEffort, cb)
-                : sendOnce(baseUrl, apiKey, model, messages, openAiTools, reasoningEffort);
-        if (!res.ok && openAiTools != null && openAiTools.length() > 0
-                && (res.httpCode == 400 || res.httpCode == 422)) {
-            LlmResponse fallback = cb != null
-                    ? sendStream(baseUrl, apiKey, model, messages, null, reasoningEffort, cb)
-                    : sendOnce(baseUrl, apiKey, model, messages, null, reasoningEffort);
-            if (fallback.ok) return fallback;
+        int maxAttempts = 3;
+        long[] waits = new long[] { 1000L, 2200L };
+        LlmResponse res = null;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            final boolean[] emitted = new boolean[] { false };
+            StreamCallback guardedCb = cb == null ? null : new StreamCallback() {
+                public void onThink(String chunk) { emitted[0] = true; cb.onThink(chunk); }
+                public void onDelta(String chunk) { emitted[0] = true; cb.onDelta(chunk); }
+            };
+            res = guardedCb != null
+                    ? sendStream(baseUrl, apiKey, model, messages, openAiTools, reasoningEffort, guardedCb)
+                    : sendOnce(baseUrl, apiKey, model, messages, openAiTools, reasoningEffort);
+            if (res.ok) return res;
+            if (!res.ok && openAiTools != null && openAiTools.length() > 0
+                    && (res.httpCode == 400 || res.httpCode == 422)) {
+                LlmResponse fallback = guardedCb != null
+                        ? sendStream(baseUrl, apiKey, model, messages, null, reasoningEffort, guardedCb)
+                        : sendOnce(baseUrl, apiKey, model, messages, null, reasoningEffort);
+                if (fallback.ok) return fallback;
+                return res;
+            }
+            if (attempt < maxAttempts && !emitted[0] && isTransientFailure(res)) {
+                try { Thread.sleep(waits[attempt - 1]); } catch (InterruptedException ignored) { break; }
+                continue;
+            }
+            break;
         }
         return res;
     }
@@ -157,8 +193,8 @@ public final class OperitLlmClient {
             URL url = new URL(Upstream.chatUrl(baseUrl));
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("POST");
-            conn.setConnectTimeout(20000);
-            conn.setReadTimeout(120000);
+            conn.setConnectTimeout(25000);
+            conn.setReadTimeout(150000);
             conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             conn.setRequestProperty("Accept", "text/event-stream");
@@ -294,8 +330,8 @@ public final class OperitLlmClient {
             URL url = new URL(Upstream.chatUrl(baseUrl));
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("POST");
-            conn.setConnectTimeout(20000);
-            conn.setReadTimeout(120000);
+            conn.setConnectTimeout(25000);
+            conn.setReadTimeout(150000);
             conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             if (apiKey != null && apiKey.length() > 0) {
