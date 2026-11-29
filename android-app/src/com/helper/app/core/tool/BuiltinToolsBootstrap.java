@@ -2,6 +2,7 @@ package com.helper.app.core.tool;
 
 import com.helper.app.Tools;
 import com.helper.app.core.attachment.WorkspaceFileSystem;
+import com.helper.app.core.log.AppLogger;
 import com.helper.app.core.memory.MemoryStore;
 import org.json.JSONObject;
 
@@ -16,6 +17,15 @@ public final class BuiltinToolsBootstrap {
             final Tools legacyTools,
             final WorkspaceFileSystem fs,
             final MemoryStore memoryStore) {
+        registerAll(registry, legacyTools, fs, memoryStore, null);
+    }
+
+    public static void registerAll(
+            ToolRegistry registry,
+            final Tools legacyTools,
+            final WorkspaceFileSystem fs,
+            final MemoryStore memoryStore,
+            final AppLogger logger) {
         if (registry == null) return;
 
         registry.register(
@@ -165,6 +175,47 @@ public final class BuiltinToolsBootstrap {
                     public JSONObject execute(JSONObject args) throws Exception {
                         if (legacyTools == null) throw new Exception("时间模块未初始化");
                         return legacyTools.exec("now", args);
+                    }
+                });
+
+        registry.register(
+                new ToolDefinition(
+                        "list_file_backups", "查看文件备份", "file",
+                        "列出沙箱文件在删除、覆盖或编辑前自动保留的快照备份，可用于误删找回",
+                        "{}",
+                        ToolDefinition.PERM_AUTO),
+                new ToolExecutor() {
+                    public JSONObject execute(JSONObject args) throws Exception {
+                        return fs.listBackups();
+                    }
+                });
+
+        registry.register(
+                new ToolDefinition(
+                        "restore_file_backup", "恢复备份文件", "file",
+                        "按 backup_id 将误删或覆盖前的沙箱文件恢复回原路径",
+                        "{"backup_id":"从 list_file_backups 获取的备份ID"}",
+                        ToolDefinition.PERM_AUTO),
+                new ToolExecutor() {
+                    public JSONObject execute(JSONObject args) throws Exception {
+                        return fs.restoreBackup(args.optString("backup_id", ""));
+                    }
+                });
+
+        registry.register(
+                new ToolDefinition(
+                        "read_logs", "查看运行日志", "system",
+                        "读取应用最近脱敏后的内核运行日志（排查报错、中断原因与工具执行记录，对齐 Operit）",
+                        "{"limit":40,"level":"","keyword":""}",
+                        ToolDefinition.PERM_AUTO),
+                new ToolExecutor() {
+                    public JSONObject execute(JSONObject args) throws Exception {
+                        if (logger == null) return new JSONObject().put("ok", false).put("error", "日志模块未初始化");
+                        int lim = Math.max(5, Math.min(args.optInt("limit", 40), 120));
+                        String lv = args.optString("level", "");
+                        String kw = args.optString("keyword", "");
+                        org.json.JSONArray logs = logger.query(lv, kw, lim);
+                        return new JSONObject().put("ok", true).put("count", logs.length()).put("logs", logs);
                     }
                 });
     }

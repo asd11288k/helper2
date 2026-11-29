@@ -69,6 +69,7 @@ public final class WorkspaceFileSystem {
 
     public JSONObject writeFile(String path, String content) throws Exception {
         File target = resolveSafe(path, true);
+        if (target.exists() && target.isFile()) snapshotBackup(target, "overwrite");
         File parent = target.getParentFile();
         if (parent != null && !parent.exists()) parent.mkdirs();
         String text = content == null ? "" : content;
@@ -104,6 +105,7 @@ public final class WorkspaceFileSystem {
         if (second >= 0) {
             return err("old_text 在文件中出现多处，请提供更长的上下文片段以唯一匹配");
         }
+        snapshotBackup(target, "edit");
         String replacement = newText == null ? "" : newText;
         String updated = src.substring(0, first) + replacement + src.substring(first + oldText.length());
         Writer w = new OutputStreamWriter(new FileOutputStream(target), UTF8);
@@ -125,10 +127,12 @@ public final class WorkspaceFileSystem {
         File target = resolveSafe(path, false);
         if (!target.exists()) return err("文件不存在: " + path);
         if (target.isDirectory()) return err("不支持直接删除目录，请指定具体文件路径");
+        String backupId = snapshotBackup(target, "delete");
         boolean ok = target.delete();
         JSONObject o = new JSONObject();
         o.put("ok", ok);
         o.put("path", relativePath(target));
+        if (backupId != null && backupId.length() > 0) o.put("backupId", backupId);
         if (!ok) o.put("error", "删除失败");
         return o;
     }
@@ -272,5 +276,96 @@ public final class WorkspaceFileSystem {
 
     private static JSONObject err(String msg) throws JSONException {
         return new JSONObject().put("ok", false).put("error", msg);
+    }
+
+    private File backupDir() {
+        File d = new File(root, ".trash_backups");
+        if (!d.exists()) d.mkdirs();
+        return d;
+    }
+
+    private String snapshotBackup(File target, String reason) {
+        if (target == null || !target.exists() || !target.isFile() || target.length() > 2 * 1024 * 1024) return "";
+        try {
+            File bdir = backupDir();
+            String rel = relativePath(target);
+            String safeRel = rel.replace('/', '_').replace('\\', '_').replace(':', '_');
+            String id = System.currentTimeMillis() + "_" + reason + "_" + safeRel;
+            File dest = new File(bdir, id);
+            String raw = readUtf8(target);
+            JSONObject meta = new JSONObject();
+            meta.put("id", id);
+            meta.put("originalPath", rel);
+            meta.put("reason", reason);
+            meta.put("savedAt", System.currentTimeMillis());
+            meta.put("size", target.length());
+            meta.put("content", raw);
+            Writer w = new OutputStreamWriter(new FileOutputStream(dest), UTF8);
+            try { w.write(meta.toString()); } finally { w.close(); }
+            pruneOldBackups(bdir, 30);
+            return id;
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    private void pruneOldBackups(File bdir, int keep) {
+        File[] list = bdir.listFiles();
+        if (list == null || list.length <= keep) return;
+        java.util.Arrays.sort(list, new java.util.Comparator<File>() {
+            public int compare(File a, File b) {
+                long diff = b.lastModified() - a.lastModified();
+                return diff == 0 ? 0 : (diff > 0 ? 1 : -1);
+            }
+        });
+        for (int i = keep; i < list.length; i++) {
+            try { list[i].delete(); } catch (Exception ignored) {}
+        }
+    }
+
+    public JSONObject listBackups() throws Exception {
+        File bdir = backupDir();
+        File[] list = bdir.listFiles();
+        JSONArray arr = new JSONArray();
+        if (list != null) {
+            java.util.Arrays.sort(list, new java.util.Comparator<File>() {
+                public int compare(File a, File b) {
+                    long diff = b.lastModified() - a.lastModified();
+                    return diff == 0 ? 0 : (diff > 0 ? 1 : -1);
+                }
+            });
+            for (int i = 0; i < list.length && arr.length() < 30; i++) {
+                File f = list[i];
+                if (!f.isFile()) continue;
+                try {
+                    JSONObject meta = new JSONObject(readUtf8(f));
+                    JSONObject item = new JSONObject();
+                    item.put("backupId", meta.optString("id", f.getName()));
+                    item.put("originalPath", meta.optString("originalPath", ""));
+                    item.put("reason", meta.optString("reason", ""));
+                    item.put("size", meta.optLong("size", 0));
+                    item.put("savedAt", meta.optLong("savedAt", f.lastModified()));
+                    arr.put(item);
+                } catch (Exception ignored) {}
+            }
+        }
+        return new JSONObject().put("ok", true).put("count", arr.length()).put("backups", arr);
+    }
+
+    public JSONObject restoreBackup(String backupId) throws Exception {
+        if (backupId == null || backupId.trim().length() == 0) return err("缺少 backup_id 参数");
+        String cleanId = backupId.trim().replace('/', '_').replace("..", "");
+        File src = new File(backupDir(), cleanId);
+        if (!src.exists() || !src.isFile()) return err("未找到对应备份: " + backupId);
+        JSONObject meta = new JSONObject(readUtf8(src));
+        String origPath = meta.optString("originalPath", "");
+        String content = meta.optString("content", "");
+        if (origPath.length() == 0) return err("备份元数据缺少原路径");
+        File target = resolveSafe(origPath, true);
+        File parent = target.getParentFile();
+        if (parent != null && !parent.exists()) parent.mkdirs();
+        Writer w = new OutputStreamWriter(new FileOutputStream(target), UTF8);
+        try { w.write(content); } finally { w.close(); }
+        return new JSONObject().put("ok", true).put("restoredPath", relativePath(target)).put("bytes", target.length());
     }
 }

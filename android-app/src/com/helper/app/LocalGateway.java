@@ -48,7 +48,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.2.9";
+    public static final String KERNEL_VERSION = "1.3.0";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 全面适配 Operit v2.0 内核的架构能力手册。 */
@@ -128,7 +128,7 @@ public final class LocalGateway {
         this.attachmentManager = new AttachmentManager();
         this.toolRegistry = new ToolRegistry(dataDir, this.logger);
         this.memoryStore = new MemoryStore(dataDir, this.logger);
-        BuiltinToolsBootstrap.registerAll(this.toolRegistry, this.tools, this.workspaceFs, this.memoryStore);
+        BuiltinToolsBootstrap.registerAll(this.toolRegistry, this.tools, this.workspaceFs, this.memoryStore, this.logger);
         this.toolOutputGuard = new ToolOutputGuard(sandboxDir);
         this.agentRuntime = new AgentRuntime(this.toolRegistry, this.toolOutputGuard, this.logger);
         this.operitExecutor = new OperitAgentExecutor(this.toolRegistry, this.toolOutputGuard, this.logger);
@@ -988,11 +988,122 @@ public final class LocalGateway {
         return configStore.promptOverrideOr("manual", manual());
     }
 
+    /** v1.3.0：原地重新生成指定下标的一条 AI 消息，绝不删除其后消息、也绝不重发上一条消息。 */
+    private Response handleRegenerateMessage(String aid, int idx, byte[] body) {
+        JSONObject data = parse(body);
+        if (data == null) data = new JSONObject();
+        String sessionId = data.optString("sessionId", "");
+        String channelId = data.optString("channelId", "");
+        String model = data.optString("model", "");
+        String effort = data.optString("reasoningEffort", "");
+        boolean paramOn = configStore.prefBoolean("reasoningParamOn", false);
+
+        JSONObject agent;
+        JSONArray histBefore = new JSONArray();
+        String prevUser = "";
+        synchronized (store) {
+            agent = store.find(aid);
+            if (agent == null) return err(404, "agent not found");
+            JSONObject s = store.findSession(aid, sessionId);
+            JSONArray msgs = s == null ? agent.optJSONArray("messages") : s.optJSONArray("messages");
+            if (msgs == null || idx <= 0 || idx >= msgs.length()) return err(400, "invalid message index");
+            JSONObject target = msgs.optJSONObject(idx);
+            if (target == null || !"assistant".equals(target.optString("role", ""))) {
+                return err(400, "only assistant message can be regenerated");
+            }
+            int userIdx = -1;
+            for (int i = idx - 1; i >= 0; i--) {
+                JSONObject m = msgs.optJSONObject(i);
+                if (m != null && "user".equals(m.optString("role", ""))) {
+                    prevUser = ContextManager.stripZeroWidth(m.optString("content", "")).trim();
+                    userIdx = i;
+                    break;
+                }
+            }
+            if (userIdx < 0 || prevUser.length() == 0) return err(400, "no preceding user prompt found");
+            for (int i = 0; i < userIdx; i++) {
+                JSONObject m = msgs.optJSONObject(i);
+                if (m != null) histBefore.put(m);
+            }
+        }
+
+        final JSONArray hist = ContextManager.prepareHistory(histBefore, ContextManager.DEFAULT_MAX_HISTORY_CHARS);
+        String effectiveChannel = (channelId == null || channelId.length() == 0) ? (channels == null ? "builtin" : channels.defaultId()) : channelId;
+        String effectiveModel = model;
+        if ((effectiveModel == null || effectiveModel.length() == 0) && channels != null) {
+            JSONObject ch = channels.find(effectiveChannel);
+            if (ch != null) effectiveModel = ch.optString("model", "");
+        }
+        String recalledMem = memoryStore.recallForPrompt(prevUser, 3);
+        PromptContext pctx = buildPromptContext(
+                aid, agent.optString("name", "小助手"), agent.optString("setting", ""),
+                sessionId, effectiveChannel, effectiveModel,
+                "", "", recalledMem, effort, paramOn);
+        final SystemPromptEngine.AssemblyResult assembled = promptEngine.assemble(pctx);
+        String protocol = pctx.protocol;
+
+        JSONArray toolTrace = new JSONArray();
+        boolean loopOn = configStore.prefBoolean("agentLoop", true);
+        long t0 = System.currentTimeMillis();
+        String answer;
+        if ("openai".equals(protocol)) {
+            String baseUrl = "", apiKey = "", chosenModel = effectiveModel, chErr = null;
+            if (channels == null) {
+                baseUrl = settings.baseUrl(); apiKey = settings.apiKey(); chosenModel = settings.model();
+            } else {
+                JSONObject ch = channels.find(effectiveChannel);
+                if (ch == null) chErr = "未配置上游：所选渠道不存在";
+                else if (!ch.optBoolean("enabled", true)) chErr = "未配置上游：该渠道已停用";
+                else {
+                    baseUrl = ch.optString("baseUrl", "");
+                    apiKey = ch.optString("apiKey", "");
+                    chosenModel = pickChannelModel(ch, model);
+                }
+            }
+            if (chErr != null) answer = chErr;
+            else answer = operitExecutor.runOpenAiNative(
+                    baseUrl, apiKey, chosenModel,
+                    assembled.systemText, hist, prevUser, null,
+                    paramOn ? effort : "", loopOn, toolTrace, null);
+        } else {
+            answer = loopOn
+                    ? agentRuntime.run(prevUser, new AgentRuntime.UpstreamInvoker() {
+                        public String invoke(String p, JSONArray extra) {
+                            return callUpstreamWithSystem(channelId, p, hist, assembled.systemText, model, null, extra);
+                        }
+                    }, toolTrace)
+                    : routeChatWithSystem(channelId, prevUser, hist, assembled.systemText, model, null);
+        }
+
+        if (isFailureAnswer(answer)) {
+            return err(502, answer);
+        }
+        synchronized (store) {
+            store.updateMessage(aid, sessionId, idx, answer);
+        }
+        try {
+            return json(200, new JSONObject()
+                    .put("ok", true)
+                    .put("index", idx)
+                    .put("answer", answer)
+                    .put("toolCalls", toolTrace)
+                    .put("elapsedMs", System.currentTimeMillis() - t0));
+        } catch (JSONException e) {
+            return err(500, e.getMessage());
+        }
+    }
+
     private Response agentsItemRoute(String method, String rest, byte[] body) {
         int mi = rest.indexOf("/messages/");
         if (mi > 0) {
             String aid = rest.substring(0, mi);
             String idxStr = rest.substring(mi + "/messages/".length());
+            if ("POST".equals(method) && idxStr.endsWith("/regenerate")) {
+                String numStr = idxStr.substring(0, idxStr.length() - "/regenerate".length());
+                int rIdx;
+                try { rIdx = Integer.parseInt(numStr); } catch (Exception e) { return err(400, "bad index"); }
+                return handleRegenerateMessage(aid, rIdx, body);
+            }
             JSONObject md = parse(body);
             String sid = md == null ? "" : md.optString("sessionId", "");
             int idx;

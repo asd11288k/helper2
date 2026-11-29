@@ -8,10 +8,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Operit 风格上下文治理与自动摘要引擎：
- * 1. 自动过滤历史脏消息（报错占位、取消记录、空消息、零宽字符），防止毒化后续对话。
- * 2. 严格对齐 user / assistant 角色交替。
- * 3. 超出 Token 预算窗口时，自动将滑出窗口的早期对话提炼为结构化【早期对话记忆摘要】保留在头部，避免长对话“失忆”。
+ * Operit 风格上下文治理与自动摘要引擎（v1.3.0）：
+ * 1. 过滤报错脏占位，但完整保留“切后台/网络中断前”用户的上一条真实请求，并自动补全状态桥接，
+ *    避免用户回来发“继续”时 AI 丢失上一轮上下文而误操作。
+ * 2. 保留历史消息中已执行的工具摘要（如列举/创建/修改的文件路径），防止 AI 遗忘沙箱状态。
+ * 3. 超出 Token 预算窗口时，自动将滑出窗口的早期对话提炼为结构化【早期对话记忆摘要】。
  */
 public final class ContextManager {
     public static final int DEFAULT_MAX_HISTORY_CHARS = 24000;
@@ -24,6 +25,7 @@ public final class ContextManager {
         int budget = maxChars <= 0 ? DEFAULT_MAX_HISTORY_CHARS : maxChars;
 
         List<JSONObject> valid = new ArrayList<JSONObject>();
+        boolean lastWasInterrupted = false;
         for (int i = 0; i < rawHistory.length(); i++) {
             JSONObject m = rawHistory.optJSONObject(i);
             if (m == null) continue;
@@ -31,7 +33,18 @@ public final class ContextManager {
             if (!"user".equals(role) && !"assistant".equals(role)) continue;
             String content = stripZeroWidth(m.optString("content", "")).trim();
             if (content.length() == 0) continue;
-            if (isDirtySystemPlaceholder(role, content)) continue;
+            if (isDirtySystemPlaceholder(role, content)) {
+                lastWasInterrupted = true;
+                continue;
+            }
+            lastWasInterrupted = false;
+
+            if ("assistant".equals(role)) {
+                String toolNote = summarizeToolCalls(m.optJSONArray("toolCalls"));
+                if (toolNote.length() > 0) {
+                    content = content + "\n" + toolNote;
+                }
+            }
 
             if (!valid.isEmpty()) {
                 JSONObject prev = valid.get(valid.size() - 1);
@@ -47,8 +60,15 @@ public final class ContextManager {
             } catch (JSONException ignored) {}
         }
 
-        while (!valid.isEmpty() && "user".equals(valid.get(valid.size() - 1).optString("role", ""))) {
-            valid.remove(valid.size() - 1);
+        // Operit 断点续接保护：若最后一条是未完成回复的用户消息，绝不删除该用户消息！
+        // 而是补一条干净的助手断点说明，让下一轮用户说“继续”时 AI 清楚知道上一步要做什么。
+        if (!valid.isEmpty() && "user".equals(valid.get(valid.size() - 1).optString("role", ""))) {
+            String bridge = lastWasInterrupted
+                    ? "（上一轮生成因网络波动或切换后台被中断，尚未执行完成；用户刚才的请求仍在等待继续处理，请勿误删已有文件。）"
+                    : "（上一轮对话尚未生成回复，请结合用户上一条消息继续处理。）";
+            try {
+                valid.add(new JSONObject().put("role", "assistant").put("content", bridge));
+            } catch (JSONException ignored) {}
         }
 
         List<JSONObject> kept = new ArrayList<JSONObject>();
@@ -70,7 +90,6 @@ public final class ContextManager {
             cutIndex++;
         }
 
-        // 若有早期对话被滑出窗口，提炼为 Operit 风格结构化摘要，防止长对话失忆
         if (cutIndex > 0) {
             String summary = buildEarlySummary(valid, cutIndex);
             if (summary.length() > 0) {
@@ -85,6 +104,22 @@ public final class ContextManager {
             cleaned.put(kept.get(i));
         }
         return cleaned;
+    }
+
+    private static String summarizeToolCalls(JSONArray toolCalls) {
+        if (toolCalls == null || toolCalls.length() == 0) return "";
+        StringBuilder sb = new StringBuilder("[本轮工具记录: ");
+        int max = Math.min(toolCalls.length(), 4);
+        for (int i = 0; i < max; i++) {
+            JSONObject tc = toolCalls.optJSONObject(i);
+            if (tc == null) continue;
+            if (i > 0) sb.append("; ");
+            String name = tc.optString("tool", tc.optString("name", "tool"));
+            boolean ok = tc.optBoolean("ok", true);
+            sb.append(name).append(ok ? "(成功)" : "(失败)");
+        }
+        sb.append("]");
+        return sb.toString();
     }
 
     private static String buildEarlySummary(List<JSONObject> valid, int cutIndex) {

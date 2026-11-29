@@ -1194,6 +1194,198 @@
   #settingsTabs { background: var(--panel) !important; }
   body.dark #settingsTabs { background: #101828 !important; }
 
+
+  /* ===== v1.3.0 整体视觉统一精修 ===== */
+  /* #4 & #5：智能体副顶栏与正文画布柔和统一；搜索与更多按钮彻底去边框去背景 */
+  #chatHeader {
+    background: var(--bg-top) !important;
+    border-bottom: 1px solid var(--accent-soft2) !important;
+    padding: 9px 14px !important;
+  }
+  #chatHeader .icon-btn, #chatSearchBar .icon-btn {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--sub) !important;
+    width: 34px; height: 34px;
+    border-radius: 50% !important;
+  }
+  #chatHeader .icon-btn:active, #chatSearchBar .icon-btn:active {
+    background: var(--accent-soft) !important;
+    color: var(--accent) !important;
+  }
+
+  /* #1：可折叠 Operit 工具执行时间轴 */
+  .op-tools-fold {
+    background: var(--accent-soft) !important;
+    border: 1px solid var(--accent-border) !important;
+    border-radius: 12px !important;
+    padding: 7px 12px !important;
+    margin: 0 0 10px 0 !important;
+  }
+  .op-tools-hd {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; font-weight: 600; color: var(--sub); cursor: pointer; user-select: none;
+  }
+  .op-tools-bd { display: none; margin-top: 7px; padding-top: 7px; border-top: 1px dashed var(--accent-border); flex-direction: column; gap: 5px; }
+  .op-tools-fold.open .op-tools-bd { display: flex !important; }
+
+  /* #6：四大弹窗全面融入主题色（智能体菜单、长按消息菜单、加号菜单、渠道模型选择） */
+  #chatMoreMenu, #msgMenu, #plusMenu, #channelPicker, #atList {
+    background: var(--surface, var(--panel)) !important;
+    border: 1px solid var(--accent-border) !important;
+    border-top: 2.5px solid var(--accent) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 12px 32px var(--accent-glow), 0 4px 12px rgba(15,23,42,.10) !important;
+    padding: 6px !important;
+  }
+  #chatMoreMenu button, #msgMenu button, #plusMenu button {
+    border-radius: 10px !important;
+    padding: 10px 12px !important;
+    font-size: 13.5px !important;
+    font-weight: 500;
+    color: var(--text) !important;
+    transition: background .14s, color .14s;
+  }
+  #chatMoreMenu button:active, #msgMenu button:active, #plusMenu button:active {
+    background: var(--accent-soft) !important;
+    color: var(--accent) !important;
+  }
+  #chatMoreMenu .cm-sep { background: var(--accent-soft2) !important; }
+  #channelPicker .pk-title { color: var(--accent) !important; font-weight: 600; }
+  #channelPicker .pk-ch {
+    background: var(--accent-soft) !important;
+    border: 1px solid transparent;
+    border-radius: 10px !important;
+  }
+  #channelPicker .pk-ch.on {
+    background: var(--accent-fill) !important;
+    color: var(--on-fill) !important;
+  }
+  #channelPicker .pk-model.on {
+    background: var(--accent-soft) !important;
+    color: var(--accent) !important;
+  }
+
+  /* #10：彻底去掉格格不入的纯白背景（返回底部按钮改用主题色柔和悬浮球） */
+  #scrollBottomBtn {
+    width: 38px !important; height: 38px !important;
+    background: var(--accent-fill) !important;
+    color: var(--on-fill) !important;
+    border: none !important;
+    box-shadow: 0 6px 18px var(--accent-glow) !important;
+    font-weight: 700;
+  }
+  .card, #row, .modal-box, #notifyModal .notify-box, #msgEdit .me-box, #modelPicker .mp-box, .m-box {
+    background: var(--surface, var(--panel)) !important;
+  }
+
+  /* #11：输入框与周围按钮彻底解耦，按钮固定精巧高度永不被撑爆 */
+  #row {
+    align-items: flex-end !important;
+    gap: 6px !important;
+    padding: 6px 8px !important;
+    border-radius: 24px !important;
+    border: 1px solid var(--accent-border) !important;
+  }
+  #plusBtn, #channelTrigger {
+    width: 36px !important;
+    height: 36px !important;
+    flex-shrink: 0 !important;
+    display: inline-flex !important;
+    align-items: center; justify-content: center;
+  }
+  #send {
+    height: 36px !important;
+    padding: 0 16px !important;
+    font-size: 14px !important;
+    flex-shrink: 0 !important;
+  }
+  #inputWrap {
+    height: 38px;
+    min-height: 38px;
+    max-height: 108px !important;
+    position: relative;
+  }
+  #input, #inputMirror {
+    padding: 7px 30px 7px 8px !important;
+    line-height: 22px !important;
+    font-size: 15px !important;
+    max-height: 108px !important;
+  }
+  #expandInputBtn {
+    position: absolute;
+    right: 2px; top: 50%; transform: translateY(-50%);
+    z-index: 3;
+    width: 26px; height: 26px;
+    border: none; background: transparent;
+    color: var(--sub); opacity: .72;
+    border-radius: 8px;
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; padding: 0;
+  }
+  #expandInputBtn:active { color: var(--accent); opacity: 1; background: var(--accent-soft); }
+
+  /* #15：全屏编辑弹窗样式 */
+  #fullInputModal {
+    position: fixed; inset: 0; z-index: 105;
+    background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bot) 100%);
+    display: none; flex-direction: column;
+  }
+  #fullInputBar {
+    display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+    background: var(--header-bg, var(--accent-fill));
+    color: var(--header-fg, #fff);
+    flex-shrink: 0;
+  }
+  #fullInputBar .st { font-size: 16px; font-weight: 700; flex: 1; }
+  #fiCloseBtn {
+    border: 1px solid var(--header-btn-bd, rgba(255,255,255,.24));
+    background: var(--header-btn-bg, rgba(255,255,255,.16));
+    color: var(--header-fg, #fff);
+    border-radius: 999px; padding: 6px 13px; font-size: 13px; cursor: pointer;
+  }
+  #fullInputBody { flex: 1; padding: 14px; display: flex; }
+  #fiText {
+    flex: 1; width: 100%; height: 100%; resize: none;
+    border: 1px solid var(--accent-border);
+    background: var(--surface, var(--panel));
+    color: var(--text);
+    border-radius: 18px; padding: 14px;
+    font-size: 15.5px; line-height: 1.65; font-family: inherit;
+  }
+  #fullInputFoot {
+    display: flex; gap: 8px; justify-content: flex-end;
+    padding: 10px 14px calc(14px + env(safe-area-inset-bottom));
+    background: var(--surface, var(--panel));
+    border-top: 1px solid var(--accent-soft2);
+  }
+
+  /* #16：侧边栏精致化升级 */
+  #sidebar {
+    background: var(--surface, var(--panel)) !important;
+    border-right: 1px solid var(--accent-border) !important;
+  }
+  #sideHead {
+    display: flex; align-items: center; gap: 10px;
+    padding: 14px 12px 12px;
+    background: var(--accent-soft);
+    border-bottom: 1px solid var(--accent-soft2);
+    flex-shrink: 0;
+  }
+  #sideHead .sh-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 4px var(--accent-soft2);
+    flex-shrink: 0;
+  }
+  #sideHead .sh-title { font-size: 13.5px; font-weight: 700; color: var(--text); }
+  #sideHead .sh-sub { font-size: 11px; color: var(--sub); margin-top: 1px; }
+  #sideFoot {
+    border-top: 1px solid var(--accent-soft2) !important;
+    background: var(--accent-soft);
+  }
+
 </style>
 </head>
 <body>
@@ -1211,6 +1403,13 @@
   </header>
   <div id="main">
     <aside id="sidebar" class="collapsed">
+      <div id="sideHead">
+        <div class="sh-dot"></div>
+        <div class="sh-info">
+          <div class="sh-title">对话与智能体</div>
+          <div class="sh-sub">长按智能体可拖拽删除</div>
+        </div>
+      </div>
       <div id="agentList"></div>
       <div id="sideFoot">
         <button id="userBtn">◉ 用户</button>
@@ -1261,6 +1460,7 @@
             <div id="inputWrap">
               <div id="inputMirror" aria-hidden="true"></div>
               <textarea id="input" rows="1" placeholder="输入问题，Enter 发送"></textarea>
+              <button id="expandInputBtn" type="button" title="全屏编辑" aria-label="全屏编辑"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>
             </div>
             <button id="channelTrigger" title="选择渠道模型"></button>
            <button id="send">发送</button>
@@ -1354,9 +1554,9 @@
           <div class="tip">改变顶栏、按钮、选中态、边框与用户气泡等所有主题色；深色模式下自动使用更深的同色系，避免刺眼。</div>
           <div id="accentChoices"></div>
           <div class="opt-row">
-            <div><div style="font-size:14px;font-weight:600">假流式输出</div>
-              <div class="tip">开启后模型回复会逐段显示。</div></div>
-            <div id="streamSwitch" class="switch" role="switch" aria-label="假流式输出"></div>
+            <div><div style="font-size:14px;font-weight:600">流式输出</div>
+              <div class="tip">开启后模型回复会实时逐字流式显示。</div></div>
+            <div id="streamSwitch" class="switch" role="switch" aria-label="流式输出"></div>
           </div>
           <div class="opt-row">
             <div><div style="font-size:14px;font-weight:600">显示工具调用</div>
@@ -1377,8 +1577,8 @@
           <div class="tip">简单对话助手</div>
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
-          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.2.9</span></div>
-          <div class="about-row"><span class="k">内核架构</span><span class="v" id="aboutKernel">Operit Core 1.2.9</span></div>
+          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.3.0</span></div>
+          <div class="about-row"><span class="k">内核架构</span><span class="v" id="aboutKernel">Operit Core 1.3.0</span></div>
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
               <div class="tip">一键完整导出/恢复智能体、渠道与密钥、技能、插件、记忆与设定。</div></div>
@@ -1403,7 +1603,7 @@
             </div>
             <div id="devRowPromptOverride" class="opt-row">
               <div><div style="font-size:14px;font-weight:600">修改系统提示词</div>
-                <div class="tip">编辑全局指南与操作手册（仅测试模式生效，下次对话起注入）。</div></div>
+                <div class="tip">编辑全局指南（仅测试模式生效，下次对话起注入）。</div></div>
               <button id="devPromptOverrideBtn" class="btn ghost small">编辑</button>
             </div>
             <div id="devRowRuntimeLogs" class="opt-row">
@@ -1482,11 +1682,7 @@
         <div class="tip">发给 AI 的第一段常驻提示词（运行规则）。改完点保存，下次对话起生效。</div>
         <textarea id="poGuide" rows="10"></textarea>
       </div>
-      <div class="card" style="margin-top:12px">
-        <h4>操作手册</h4>
-        <div class="tip">紧接全局指南的第二段（软件说明与能力边界）。改完点保存，下次对话起生效。</div>
-        <textarea id="poManual" rows="10"></textarea>
-      </div>
+      <textarea id="poManual" style="display:none"></textarea>
       <div class="frow" style="margin-top:12px">
         <button id="poResetBtn" class="btn ghost small">恢复默认</button>
         <button id="poSaveBtn" class="btn primary small">保存</button>
@@ -1651,6 +1847,24 @@
     <button id="mmRegen">重新生成</button>
     <button id="mmDel" class="mm-del">删除</button>
   </div>
+  
+  <!-- v1.3.0：输入框全屏编辑器 -->
+  <div id="fullInputModal">
+    <div id="fullInputBar">
+      <button id="fiCloseBtn" type="button">← 收起</button>
+      <div class="st">全屏编辑</div>
+      <span id="fiCount" style="font-size:12px;opacity:.85">0 字</span>
+    </div>
+    <div id="fullInputBody">
+      <textarea id="fiText" placeholder="在这里畅快编辑长文本、提示词或代码…"></textarea>
+    </div>
+    <div id="fullInputFoot">
+      <button id="fiClearBtn" class="btn ghost small" type="button">清空</button>
+      <button id="fiDoneBtn" class="btn ghost small" type="button">填回输入框</button>
+      <button id="fiSendBtn" class="btn primary small" type="button">直接发送</button>
+    </div>
+  </div>
+
   <div id="appToast"></div>
   <div id="imgLightbox"><img id="imgLightboxSrc" alt="" /></div>
   <div id="wsPreviewModal">
@@ -1823,7 +2037,10 @@ function applyAccent(id) {
   const bgBot     = dark ? mixHex('#0e1628', color, 0.09) : mixHex('#f3f5fb', color, 0.06);
   st.setProperty('--accent-deep', accentDeep);
   st.setProperty('--header-bg', 'linear-gradient(135deg, ' + headerTop + ' 0%, ' + headerBot + ' 100%)');
-  st.setProperty('--subbar-bg', subbarBg);
+  const surface   = dark ? mixHex('#121c30', color, 0.08) : mixHex('#ffffff', color, 0.03);
+  st.setProperty('--surface', surface);
+  st.setProperty('--panel', surface);
+  st.setProperty('--subbar-bg', bgTop);
   st.setProperty('--bg', bgTop);
   st.setProperty('--bg-top', bgTop);
   st.setProperty('--bg-bot', bgBot);
@@ -2005,26 +2222,59 @@ function renderAnswerInto(bubble, parsed, progress, toolCalls, thinkOpts) {
     thinkBox.appendChild(thHead);
     thinkBox.appendChild(thBody);
   } else { thinkBox.style.display = 'none'; thinkBox.innerHTML = ''; }
-  if (showToolMode && toolCalls && toolCalls.length) {
+  if (toolCalls && toolCalls.length) {
     toolsBox.style.display = 'block';
-    toolsBox.textContent = '';
-    const tt = document.createElement('span'); tt.className = 't-title';
-    tt.textContent = '工具调用详情（' + toolCalls.length + ' 次）';
-    toolsBox.appendChild(tt);
+    const wasOpen = toolsBox.classList && toolsBox.classList.contains('open');
+    toolsBox.className = 'tools op-tools-fold' + (wasOpen ? ' open' : '');
+    toolsBox.innerHTML = '';
+    const labelMap = {
+      search_web: '搜索网页', fetch_web: '阅读网页', read_file: '读取文件',
+      write_file: '写入文件', edit_file: '编辑文件', delete_file: '删除文件',
+      list_files: '查看文件目录', search_files: '搜索文件内容',
+      save_memory: '存入长期记忆', search_memory: '检索长期记忆',
+      list_file_backups: '查看文件备份', restore_file_backup: '恢复备份文件',
+      read_logs: '查看运行日志', now: '获取当前时间'
+    };
+    const hd = document.createElement('div');
+    hd.className = 'op-tools-hd';
+    const hdTitle = showToolMode
+      ? ('⚒ 已调用 ' + toolCalls.length + ' 次工具')
+      : ('✦ 已完成 ' + toolCalls.length + ' 项操作');
+    hd.innerHTML = '<span>' + escHtml(hdTitle) + '</span><span class="op-think-tog">' + (wasOpen ? '收起 ▴' : '展开 ▾') + '</span>';
+    const bd = document.createElement('div');
+    bd.className = 'op-tools-bd';
     toolCalls.forEach(c => {
-      const row = document.createElement('span'); row.className = 't-row';
-      let args = '';
-      try { args = JSON.stringify(c.args || {}); } catch (e) { args = String(c.args || ''); }
-      let res = String(c.result || c.error || '');
-      if (res.length > 600) res = res.slice(0, 600) + '…';
-      row.textContent = '第' + (c.round || 1) + '轮 · ' + (c.tool || c.rawId || '?')
-        + ' · ' + (c.elapsedMs || 0) + 'ms · ' + (c.ok === false ? '失败' : '成功')
-        + '\n参数：' + args
-        + '\n返回：' + (c.resultCount !== undefined ? c.resultCount + ' 条 · ' : '')
-        + (c.source ? '来源 ' + c.source + ' · ' : '') + res;
-      toolsBox.appendChild(row);
+      const row = document.createElement('div');
+      row.className = 'op-step ' + (c.ok === false ? 'error' : 'done');
+      const tName = c.tool || c.rawId || 'tool';
+      const action = labelMap[tName] || '执行工具';
+      const sec = c.elapsedMs ? ((c.elapsedMs / 1000).toFixed(1) + 's') : '';
+      const icon = c.ok === false ? '✕' : '✓';
+      if (showToolMode) {
+        let argHint = '';
+        try {
+          const aObj = c.args || {};
+          const vals = Object.keys(aObj).map(k => String(aObj[k] || '').trim()).filter(Boolean);
+          if (vals.length) argHint = '「' + brief(vals[0], 24) + '」';
+        } catch (e) {}
+        const sum = c.ok === false ? (c.error || '失败') : (c.resultCount !== undefined ? (c.resultCount + ' 条结果') : '完成');
+        row.innerHTML = '<span>' + icon + ' ' + escHtml(action + ' · ' + tName + argHint) +
+          '<span class="op-step-meta">' + escHtml((sec ? sec + ' · ' : '') + sum) + '</span></span>';
+      } else {
+        row.innerHTML = '<span>' + icon + ' ' + escHtml(action) +
+          '<span class="op-step-meta">' + escHtml(sec || (c.ok === false ? '未完成' : '完成')) + '</span></span>';
+      }
+      bd.appendChild(row);
     });
-  } else { toolsBox.style.display = 'none'; toolsBox.textContent = ''; }
+    hd.addEventListener('click', ev => {
+      ev.stopPropagation();
+      const openNow = toolsBox.classList.toggle('open');
+      const tg = hd.querySelector('.op-think-tog');
+      if (tg) tg.textContent = openNow ? '收起 ▴' : '展开 ▾';
+    });
+    toolsBox.appendChild(hd);
+    toolsBox.appendChild(bd);
+  } else { toolsBox.style.display = 'none'; toolsBox.innerHTML = ''; }
   const bodyTxt = progress === undefined ? parsed.body : progress;
   if (ansBox.dataset) ansBox.dataset.rawText = bodyTxt;
   setBubbleText(ansBox, bodyTxt);
@@ -2727,10 +2977,13 @@ async function send() {
                 const st = evObj.state || 'running';
                 row.className = 'op-step ' + st;
                 const icon = st === 'running' ? '🔄' : (st === 'done' ? '✓' : '✕');
-                const detail = evObj.detail ? ('「' + evObj.detail + '」') : '';
+                const actionLabel = evObj.label || '执行操作';
+                const toolTag = showToolMode && evObj.tool ? (' · ' + evObj.tool) : '';
+                const detail = (showToolMode && evObj.detail) ? ('「' + evObj.detail + '」') : '';
                 const tail = st === 'running' ? '进行中…'
-                  : ((evObj.summary || '完成') + (evObj.elapsedMs ? (' · ' + (evObj.elapsedMs / 1000).toFixed(1) + 's') : ''));
-                row.innerHTML = '<span>' + icon + ' ' + escHtml(evObj.label || evObj.tool || '工具') +
+                  : ((evObj.elapsedMs ? ((evObj.elapsedMs / 1000).toFixed(1) + 's') : '完成')
+                    + (showToolMode && evObj.summary ? (' · ' + evObj.summary) : ''));
+                row.innerHTML = '<span>' + icon + ' ' + escHtml(actionLabel + toolTag) +
                   escHtml(detail) + '<span class="op-step-meta">' + escHtml(tail) + '</span></span>';
                 statusLine.style.display = 'none';
                 smartScroll();
@@ -4393,18 +4646,17 @@ inputEl.addEventListener('keydown', (e) => {
 /** v1.1.26 #2：输入栏唯一高度收口。四个控件（+/渠道/输入框框子/发送）共用 #row 的
  *  --ctlH，只有这一个写入点；任何改动整排一起变，杜绝「改了没效果」。 */
 function setControlRowHeight(contentHeight) {
-  const row = $('row'); if (!row) return;
-  const h = Math.max(44, Math.min(Math.max(contentHeight || 0, 44), 68));   // v1.1.36 #2：封顶 2 行=68px
-  row.style.setProperty('--ctlH', h + 'px');
+  const wrap = $('inputWrap'); if (!wrap) return;
+  const h = Math.max(38, Math.min(Math.max(contentHeight || 0, 38), 108));
+  wrap.style.height = h + 'px';
 }
-/** v1.1.30 #2：量真实内容高前先把 --ctlH 复位到基准 44，解除「被上次撑高后的自身盒高」
- *  自我锁死（textarea 高=100% 跟随 --ctlH）。删空时 scrollHeight 即回 44，修复不恢复 bug。 */
 function measureInputContentHeight() {
-  const row = $('row');
-  const prev = row ? row.style.getPropertyValue('--ctlH') : '';
-  if (row) row.style.setProperty('--ctlH', '44px');   // 复位 → 触发同步布局，textarea 回自然高
-  const h = inputEl.scrollHeight;                      // 此时读到内容真实所需高（空=44，多行>44）
-  if (row) row.style.setProperty('--ctlH', prev);      // 还原，最终值仍由 setControlRowHeight 统一夹取
+  const wrap = $('inputWrap');
+  if (!wrap) return 38;
+  const prev = wrap.style.height;
+  wrap.style.height = '38px';
+  const h = inputEl.scrollHeight;
+  wrap.style.height = prev;
   return h;
 }
 inputEl.addEventListener('input', () => {
@@ -4443,26 +4695,40 @@ $('mmEdit').addEventListener('click', () => {
 if ($('mmRegen')) $('mmRegen').addEventListener('click', async () => {
   const idx = msgMenuIdx;
   closeMsgMenu();
-  if (!currentId || idx < 1) return;
+  if (!currentId || idx < 1 || busy) return;
+  const bubbles = chatEl ? Array.from(chatEl.querySelectorAll('.msg')).filter(el => !el.classList.contains('err')) : [];
+  const targetBubble = bubbles[idx] || null;
+  if (!targetBubble || !targetBubble.classList.contains('ai')) {
+    showToast('仅支持重新生成 AI 回复');
+    return;
+  }
+  const prevHtml = targetBubble.innerHTML;
+  targetBubble.innerHTML = '<div class="op-status-line"><span class="sse-dot"></span><span>正在原地重新生成这一条回复…</span></div>';
+  busy = true;
   try {
-    const r = await fetch(API + '/agents/' + currentId);
-    const d = await r.json();
-    const ag = d.agent || {};
-    const ss = ag.sessions || [];
-    const curS = ss.find(s => s.id === currentSessionId) || ss[0] || {};
-    const msgs = curS.messages || ag.messages || [];
-    let prevUser = '';
-    for (let i = idx - 1; i >= 0; i--) {
-      if (msgs[i] && msgs[i].role === 'user') { prevUser = String(msgs[i].content || '').replace(/\u200b/g, ''); break; }
-    }
-    if (!prevUser) return;
-    await fetch(API + '/agents/' + currentId + '/messages/' + idx, {
-      method: 'DELETE', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId: currentSessionId })
+    const r = await fetch(API + '/agents/' + currentId + '/messages/' + idx + '/regenerate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sessionId: currentSessionId,
+        channelId: selectedChannelId,
+        model: selectedModel,
+        reasoningEffort: reasoningParamMode ? reasoningEffort : ''
+      })
     });
-    await selectAgent(currentId, currentSessionId);
-    if (inputEl) { inputEl.value = prevUser; send(); }
-  } catch (e) {}
+    const d = await r.json();
+    if (!r.ok || !d.ok) {
+      targetBubble.innerHTML = prevHtml;
+      showToast(d.error || '重新生成失败');
+    } else {
+      targetBubble.innerHTML = '';
+      renderAnswerInto(targetBubble, parseAnswer(d.answer || ''), undefined, d.toolCalls || []);
+      showToast('已原地更新该条回复');
+    }
+  } catch (e) {
+    targetBubble.innerHTML = prevHtml;
+    showToast('重新生成出错：' + (e && e.message ? e.message : e));
+  }
+  busy = false;
 });
 $('mmDel').addEventListener('click', () => {
   const idx = msgMenuIdx; closeMsgMenu(); deleteHistoryMessage(idx);
@@ -5110,6 +5376,35 @@ function refreshEmptyHero() {
 if (typeof MutationObserver !== 'undefined' && chatEl) {
   new MutationObserver(() => refreshEmptyHero()).observe(chatEl, { childList: true });
 }
+
+// ---------- v1.3.0：输入框全屏编辑 ----------
+function openFullInput() {
+  const m = $('fullInputModal'), t = $('fiText');
+  if (!m || !t) return;
+  t.value = inputEl ? inputEl.value : '';
+  if ($('fiCount')) $('fiCount').textContent = t.value.length + ' 字';
+  m.style.display = 'flex';
+  setTimeout(() => { t.focus(); }, 60);
+}
+function closeFullInput(syncBack) {
+  const m = $('fullInputModal'), t = $('fiText');
+  if (syncBack && inputEl && t) {
+    inputEl.value = t.value;
+    setControlRowHeight(measureInputContentHeight());
+    renderInputMirror();
+  }
+  if (m) m.style.display = 'none';
+}
+if ($('expandInputBtn')) $('expandInputBtn').addEventListener('click', ev => { ev.stopPropagation(); openFullInput(); });
+if ($('fiCloseBtn')) $('fiCloseBtn').addEventListener('click', () => closeFullInput(true));
+if ($('fiDoneBtn')) $('fiDoneBtn').addEventListener('click', () => { closeFullInput(true); if (inputEl) inputEl.focus(); });
+if ($('fiClearBtn')) $('fiClearBtn').addEventListener('click', () => { if ($('fiText')) { $('fiText').value = ''; if ($('fiCount')) $('fiCount').textContent = '0 字'; $('fiText').focus(); } });
+if ($('fiText')) $('fiText').addEventListener('input', () => { if ($('fiCount')) $('fiCount').textContent = $('fiText').value.length + ' 字'; });
+if ($('fiSendBtn')) $('fiSendBtn').addEventListener('click', () => {
+  closeFullInput(true);
+  if (inputEl && inputEl.value.trim()) send();
+});
+
 </script>
 </body>
 </html>

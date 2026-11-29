@@ -13,6 +13,7 @@ import android.provider.OpenableColumns;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.KeyEvent;
+import android.view.ActionMode;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -397,7 +398,23 @@ public class MainActivity extends Activity {
         }
 
         applyTheme(savedTheme(dir));
-        web = new WebView(this);
+        // v1.3.0：自定义 WebView 子类，在非输入框区域拦截 startActionMode，彻底屏蔽小米等系统的长按识字/一键直达复制弹窗
+        web = new WebView(this) {
+            private boolean isEditableHit() {
+                WebView.HitTestResult hit = getHitTestResult();
+                return hit != null && hit.getType() == WebView.HitTestResult.EDIT_TEXT_TYPE;
+            }
+            @Override
+            public ActionMode startActionMode(ActionMode.Callback callback) {
+                if (!isEditableHit()) return null;
+                return super.startActionMode(callback);
+            }
+            @Override
+            public ActionMode startActionMode(ActionMode.Callback callback, int type) {
+                if (!isEditableHit()) return null;
+                return super.startActionMode(callback, type);
+            }
+        };
         // 让 WebView 自己避开状态栏与底部手势区（旧 C 方案漏了这步，才出现顶栏重叠/底栏贴边）
         web.setFitsSystemWindows(true);
         setContentView(web, new ViewGroup.LayoutParams(
