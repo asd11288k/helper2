@@ -124,6 +124,26 @@ public final class Store {
         return a;
     }
 
+    public boolean setAvatar(String id, String avatarDataUrl) {
+        JSONObject a = find(id);
+        if (a == null) return false;
+        try {
+            if (avatarDataUrl != null && avatarDataUrl.length() > 0) a.put("avatar", avatarDataUrl);
+            save();
+            return true;
+        } catch (JSONException e) { return false; }
+    }
+
+    public boolean renameSession(String agentId, String sessionId, String newName) {
+        JSONObject s = findSession(agentId, sessionId);
+        if (s == null || newName == null || newName.trim().length() == 0) return false;
+        try {
+            s.put("name", newName.trim());
+            save();
+            return true;
+        } catch (JSONException e) { return false; }
+    }
+
     public JSONObject update(String id, String name, String setting) throws JSONException {
         JSONObject a = find(id);
         if (a == null) return null;

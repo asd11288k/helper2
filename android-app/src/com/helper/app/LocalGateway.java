@@ -49,7 +49,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.3.4";
+    public static final String KERNEL_VERSION = "1.3.5";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 全面适配 Operit v2.0 内核的架构能力手册。 */
@@ -321,6 +321,7 @@ public final class LocalGateway {
             o.put("name", a.optString("name", ""));
             o.put("setting", a.optString("setting", ""));
             if (a.optJSONObject("cardConfig") != null) o.put("cardConfig", a.optJSONObject("cardConfig"));
+            if (a.optString("avatar", "").length() > 0) o.put("avatar", a.optString("avatar", ""));
             JSONArray m = a.optJSONArray("messages");
             o.put("count", m == null ? 0 : m.length());
             JSONArray ss = a.optJSONArray("sessions");
@@ -451,10 +452,10 @@ public final class LocalGateway {
         if ("/about".equals(path)) {
             JSONObject o = new JSONObject();
             try {
-                o.put("version", "1.1.45")
+                o.put("version", KERNEL_VERSION)
                  .put("kernelVersion", KERNEL_VERSION)
                  .put("author", "子兮")
-                 .put("projectUrl", "https://github.com/asd11288k/helper");
+                 .put("projectUrl", "https://github.com/asd11288k/helper2");
             } catch (JSONException ignored) {}
             return json(200, o);
         }
@@ -495,6 +496,8 @@ public final class LocalGateway {
                     if (store.nameExists(name, null)) return err(409, "name exists");
                     try {
                         JSONObject a = store.create(name, setting);
+                String avatar = data.optString("avatar", "").trim();
+                if (a != null && avatar.length() > 0) store.setAvatar(a.optString("id", ""), avatar);
                 String firstMes = data.optString("firstMes", "").trim();
                 if (a != null && firstMes.length() > 0) {
                     store.appendMessage(a.optString("id", ""), "", "assistant", firstMes);
@@ -1779,6 +1782,9 @@ public final class LocalGateway {
             o.put("segments", assembled.segmentsJson);
             o.put("messages", ProtocolViewBuilder.buildMessagesView(pctx.protocol, assembled.systemText, vhist, vprompt));
             o.put("protocol", pctx.protocol);
+            o.put("model", modelName);
+            o.put("ts", System.currentTimeMillis());
+            o.put("tools", com.helper.app.core.llm.OperitLlmClient.buildOpenAiTools(toolRegistry.listJson()));
             o.put("model", modelName);
             o.put("setting", setting);
             o.put("kernelVersion", KERNEL_VERSION);

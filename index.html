@@ -1618,6 +1618,35 @@
   #userBtn .nav-ico { font-size: 13px !important; }
   #sideFoot { padding: 6px 8px calc(4px + env(safe-area-inset-bottom)) !important; }
 
+
+  /* ===== v1.3.5 视觉与动效精修 ===== */
+  /* #2：角色卡图标略放大一点点 */
+  #roleCenterBtn .nav-ico { font-size: 16.5px !important; }
+  /* #5：修改系统提示词里的全局指南输入框加高至大半屏 */
+  #poGuide { min-height: 58vh !important; }
+  /* 弹窗轻盈阻尼进场动效（纯 transform+opacity，零卡顿） */
+  @keyframes modalPop { from { transform: scale(.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .modal-box, .m-box, #msgEdit .me-box, #notifyModal .notify-box {
+    animation: modalPop .15s cubic-bezier(.22,1,.36,1);
+  }
+  /* 侧边栏半透明暗幕遮罩 */
+  #sideScrim {
+    display: none; position: fixed; inset: 0; left: 216px; z-index: 25;
+    background: rgba(15,23,42,.24);
+  }
+  #sideScrim.show { display: block; }
+  /* AI 回复底部极简微操作条 */
+  .ai-act-bar {
+    display: flex; align-items: center; gap: 10px;
+    margin-top: 6px; padding-top: 2px;
+  }
+  .ai-act-btn {
+    border: none; background: transparent; color: var(--sub);
+    font-size: 11.5px; padding: 2px 6px; border-radius: 6px;
+    cursor: pointer; font-family: inherit; opacity: .72;
+  }
+  .ai-act-btn:active { background: var(--accent-soft); color: var(--accent); opacity: 1; }
+
 </style>
 </head>
 <body>
@@ -1634,6 +1663,7 @@
     <button id="settingsBtn" title="设置">设置</button>
   </header>
   <div id="main">
+    <div id="sideScrim"></div>
     <aside id="sidebar" class="collapsed">
       <div id="sideHead">
         <div class="sh-dot"></div>
@@ -1731,11 +1761,11 @@
         <span style="font-weight:600;color:var(--accent)">绑定世界书：</span><span id="fBoundWbName"></span>
       </div>
       <div id="agFormTip"></div>   <!-- v1.1.22 #3：智能体重名提示，复用技能同款样式 -->
-      <div class="frow" style="justify-content:space-between;align-items:center">
+      <div class="frow" style="display:flex;align-items:center;gap:8px;width:100%">
         <button id="fImportTavern" type="button" class="btn ghost small">🍺 导入酒馆卡</button>
-        <div style="display:flex;gap:8px">
-          <button id="fCancel">取消</button>
-          <button id="fOk">创建</button>
+        <div style="display:flex;gap:8px;margin-left:auto">
+          <button id="fCancel" class="btn ghost small">取消</button>
+          <button id="fOk" class="btn primary small">创建</button>
         </div>
       </div>
     </div>
@@ -1815,9 +1845,9 @@
         <div class="card">
           <h4>小助手</h4>
           <div class="tip">简单对话助手</div>
-          <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper</span></div>
+          <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper2</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
-          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.3.4</span></div>
+          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.3.5</span></div>
           
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
@@ -2208,10 +2238,7 @@
         <div style="font-size:13px">常驻生效（不依赖关键词）</div>
         <div id="wbAlwaysSwitch" class="switch on" role="switch"></div>
       </div>
-      <div class="opt-row" style="margin-top:0;padding:4px 0;border-top:none">
-        <div style="font-size:13px">启用本世界书</div>
-        <div id="wbEnabledSwitch" class="switch on" role="switch"></div>
-      </div>
+
       <div class="field"><label>内容</label><textarea id="wbContent" rows="5" placeholder="填写世界观背景、名词解释或剧情规则…"></textarea></div>
       <div class="frow">
         <button id="wbCancelBtn" class="btn ghost small">取消</button>
@@ -2261,6 +2288,16 @@
     </div>
   </div>
 
+    <div id="detailModal" class="uni-modal">
+    <div class="modal-box">
+      <h3 id="dtTitle">详情</h3>
+      <div id="dtBadge" style="font-size:11.5px;color:var(--accent);text-align:center;margin-top:-6px"></div>
+      <div id="dtBody" style="max-height:52vh;overflow-y:auto;font-size:13px;line-height:1.65;white-space:pre-wrap;word-break:break-word;background:var(--accent-soft);border:1px solid var(--accent-border);border-radius:12px;padding:12px"></div>
+      <div class="frow">
+        <button id="dtCloseBtn" class="btn primary small">关闭</button>
+      </div>
+    </div>
+  </div>
   <div id="appToast"></div>
   <div id="imgLightbox"><img id="imgLightboxSrc" alt="" /></div>
   <div id="wsPreviewModal">
@@ -2378,7 +2415,7 @@ function updateForceSendVisibility() {
   const b = $('forceSendBtn');
   if (!b) return;
   const hasTxt = inputEl && inputEl.value.trim().length > 0;
-  b.style.display = (busy && isModelOutputting && hasTxt) ? 'inline-flex' : 'none';
+  b.style.display = (busy && hasTxt) ? 'inline-flex' : 'none';
 }
 let editingId = null;
 let channels = [];
@@ -2446,7 +2483,7 @@ function applyAccent(id) {
   const bgTop     = dark ? mixHex('#0a0f1c', color, 0.06) : mixHex('#fbfcff', color, 0.04);
   const bgBot     = dark ? mixHex('#0e1628', color, 0.09) : mixHex('#f3f5fb', color, 0.06);
   st.setProperty('--accent-deep', accentDeep);
-  st.setProperty('--header-bg', 'linear-gradient(135deg, ' + headerTop + ' 0%, ' + headerBot + ' 100%)');
+  st.setProperty('--header-bg', headerTop);
   const surface   = dark ? mixHex('#121c30', color, 0.08) : mixHex('#ffffff', color, 0.03);
   st.setProperty('--surface', surface);
   st.setProperty('--panel', surface);
@@ -3218,7 +3255,7 @@ function bindAgentDrag(d, a) {   // 为单个智能体条目绑定长按进入�
       lpTimer = setTimeout(() => {
         lpTimer = null; dragActiveId = a.id; enterDragMode(); vibrate();
         showGhost(a, downX, downY);
-      }, 360);
+      }, 500);
     }
   });
   d.addEventListener('touchmove', (ev) => {
@@ -4435,7 +4472,7 @@ function openPlusMenu() {
   // #19 与渠道列表一致：点空白 / 输入框收起，监听由 closePlusMenu 统一清理
   const outside = (ev) => {
     if ($('plusMenu').contains && $('plusMenu').contains(ev.target)) return;
-    if (ev.target === $('plusBtn')) return;
+    if (ev.target === $('plusBtn') || ($('plusBtn') && $('plusBtn').contains && $('plusBtn').contains(ev.target))) return;
     closePlusMenu();
   };
   plusOutsideListener = outside;
@@ -4801,7 +4838,7 @@ async function loadAbout() {
     const r = await fetch(API + '/about', { method: 'GET' });
     if (!r.ok) return;
     const d = await r.json();
-    $('aboutUrl').textContent = d.projectUrl || 'https://github.com/asd11288k/helper';
+    $('aboutUrl').textContent = d.projectUrl || 'https://github.com/asd11288k/helper2';
     $('aboutAuthor').textContent = d.author || '子兮';
     $('aboutVersion').textContent = d.version || '1.1.45';
     fetch(API + '/runtime/info').then(r2 => r2.ok ? r2.json() : null).then(rt => {
@@ -5062,6 +5099,7 @@ function onHardwareBack() {
   if ($('notifyModal') && $('notifyModal').style.display === 'flex') { closeNotify(); return; }
   if ($('imgLightbox') && $('imgLightbox').style.display === 'flex') { $('imgLightbox').style.display = 'none'; return; }
   if ($('fullInputModal') && $('fullInputModal').style.display === 'flex') { closeFullInput(true); return; }
+  if ($('detailModal') && $('detailModal').style.display === 'flex') { $('detailModal').style.display = 'none'; return; }
   if ($('memModal') && $('memModal').style.display === 'flex') { $('memModal').style.display = 'none'; return; }
   if ($('wbModal') && $('wbModal').style.display === 'flex') { $('wbModal').style.display = 'none'; return; }
   if ($('piModal') && $('piModal').style.display === 'flex') { $('piModal').style.display = 'none'; return; }
@@ -5564,10 +5602,24 @@ function openPromptPage(mode) {
   $('promptClearBtn').style.display = mode === 'history' ? '' : 'none';
   const body = $('promptBody');
   if (mode === 'preview') {
-    body.innerHTML = '<div class="tip">正在读取本次真实发送给模型的完整内容…</div>';
+    body.innerHTML = '<div class="tip">正在读取提示词内容…</div>';
+    const runVirtualPreview = () => {
+      const vtext = inputEl ? inputEl.value : '';
+      fetch(API + '/prompt_preview', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agentId: currentId || '', sessionId: currentSessionId || '',
+          channelId: selectedChannelId || '', model: selectedModel || '',
+          prompt: vtext, skills: collectActiveSkills(vtext) })
+      }).then(r => r.json())
+        .then(pv => renderRealPayloadCards(body, pv))
+        .catch(() => renderRealPayloadCards(body, null));
+    };
     fetch(API + '/prompt_last').then(r => r.json())
-      .then(d => renderRealPayloadCards(body, d && d.hasData ? d.payload : null))
-      .catch(() => renderRealPayloadCards(body, null));
+      .then(d => {
+        if (d && d.hasData && d.payload) renderRealPayloadCards(body, d.payload);
+        else runVirtualPreview();
+      })
+      .catch(() => runVirtualPreview());
     return;
   }
   body.innerHTML = '<div class="tip">加载中…</div>';
@@ -5656,7 +5708,7 @@ function isPageVisible(el) { return el && el.style && (el.style.display === 'fle
 function topmostFloat() {
   return (modalEl && modalEl.style.display === 'flex') || isPageVisible($('msgEdit')) ||
     isPageVisible($('msgMenu')) || isPageVisible($('modelPicker')) || isPageVisible($('chForm')) ||
-    isPageVisible($('skForm')) || isPageVisible($('memModal')) || isPageVisible($('wbModal')) || isPageVisible($('piModal')) ||
+    isPageVisible($('skForm')) || isPageVisible($('detailModal')) || isPageVisible($('memModal')) || isPageVisible($('wbModal')) || isPageVisible($('piModal')) ||
     isPageVisible($('skModal')) || isPageVisible($('plgModal')) || isPageVisible($('fullInputModal')) ||
     isPageVisible($('roleCenterPage')) || isPageVisible($('toolsPage')) ||
     (channelPicker && channelPicker.style.display === 'block') ||
@@ -6191,7 +6243,10 @@ function renderWorldbookList() {
     const row = document.createElement('div');
     row.className = 'sk-item';
     const boundAg = w.boundAgentId ? agents.find(a => a.id === w.boundAgentId) : null;
-    const badge = boundAg ? ('<span class="tool-cat">绑定:' + escHtml(boundAg.name) + '</span>') : (w.alwaysOn ? '<span class="tool-cat">常驻</span>' : '<span class="tool-cat">关键词</span>');
+    const srcLabel = (w.source === 'tavern' || w.boundAgentId)
+      ? ('角色卡附带：' + (boundAg ? boundAg.name : (w.boundAgentName || '原卡已删')))
+      : (w.source === 'json' ? '导入 JSON' : '自己新建');
+    const badge = '<span class="tool-cat">' + escHtml(srcLabel) + '</span><span class="tool-cat">' + (w.alwaysOn ? '常驻' : '关键词') + '</span>';
     row.innerHTML = '<div class="sk-main"><div class="sk-name">' + escHtml(w.name) + badge +
       '</div><div class="sk-meta">' + escHtml(brief(w.content || '', 55)) + '</div></div>';
     const ops = document.createElement('div'); ops.style.cssText = 'display:flex;gap:6px;flex-shrink:0';
@@ -6373,7 +6428,10 @@ function syncToolsSkillsTab() {
     if (!skills.length) { dst.innerHTML = '<div class="tip">暂无技能，点击右上角「＋ 新建技能」。</div>'; return; }
     skills.forEach(s => {
       const row = document.createElement('div'); row.className = 'sk-item';
-      row.innerHTML = '<div class="sk-main"><div class="sk-name">@' + escHtml(s.name) + '</div><div class="sk-meta">' + escHtml(s.note || brief(s.prompt || '', 50)) + '</div></div>';
+      row.innerHTML = '<div class="sk-main" style="cursor:pointer"><div class="sk-name">@' + escHtml(s.name) + '</div><div class="sk-meta">' + escHtml(s.note || brief(s.prompt || '', 50)) + '</div></div>';
+      row.querySelector('.sk-main').addEventListener('click', () => {
+        showDetailModal('技能：@' + s.name, '技能详情', (s.note ? ('备注：' + s.note + '\n\n') : '') + '执行指令：\n' + (s.prompt || '（未填写）'));
+      });
       const ops = document.createElement('div'); ops.style.cssText = 'display:flex;gap:6px;flex-shrink:0';
       const bE = document.createElement('button'); bE.className = 'pill-act'; bE.textContent = '编辑';
       bE.addEventListener('click', () => { editingModalSkillId = s.id; $('skModalTitle').textContent = '编辑技能'; $('skmName').value = s.name || ''; $('skmNote').value = s.note || ''; $('skmPrompt').value = s.prompt || ''; $('skModal').style.display = 'flex'; });
@@ -6396,9 +6454,15 @@ function syncToolsPluginsTab() {
     if (emp) emp.style.display = pluginItems.length ? 'none' : '';
     pluginItems.forEach(p => {
       const row = document.createElement('div'); row.className = 'sk-item';
-      row.innerHTML = '<div class="sk-main"><div class="sk-name">' + escHtml(p.name) + '<span class="plg-type">' +
+      row.innerHTML = '<div class="sk-main" style="cursor:pointer"><div class="sk-name">' + escHtml(p.name) + '<span class="plg-type">' +
         (p.type === 'http_tool' ? 'HTTP工具' : '提示词钩子') + '</span></div><div class="sk-meta">' +
         escHtml(p.description || '') + '</div></div>';
+      row.querySelector('.sk-main').addEventListener('click', () => {
+        const info = p.type === 'http_tool'
+          ? ('类型：HTTP 工具\n工具 ID：' + (p.toolId || '-') + '\n请求：' + (p.httpMethod || 'GET') + ' ' + (p.httpUrl || '-') + '\n\n描述：' + (p.description || '无'))
+          : ('类型：提示词钩子\n描述：' + (p.description || '无') + '\n\n注入内容：\n' + (p.content || '（空）'));
+        showDetailModal('插件：' + p.name, p.enabled ? '已启用' : '未启用', info);
+      });
       const ops = document.createElement('div'); ops.style.cssText = 'display:flex;align-items:center;gap:8px;flex-shrink:0';
       const sw = document.createElement('div'); sw.className = 'switch' + (p.enabled ? ' on' : '');
       sw.addEventListener('click', async () => {
@@ -6574,6 +6638,259 @@ if ($('wbEnabledSwitch')) $('wbEnabledSwitch').addEventListener('click', () => {
   $('wbEnabledSwitch').className = 'switch' + (wbEnabledOn ? ' on' : '');
 });
 if ($('memModal')) $('memModal').addEventListener('click', ev => { if (ev.target === $('memModal')) $('memModal').style.display = 'none'; });
+
+
+// ========== v1.3.5 全面体验精修模块 ==========
+function showDetailModal(title, badge, body) {
+  if ($('dtTitle')) $('dtTitle').textContent = title || '详情';
+  if ($('dtBadge')) $('dtBadge').textContent = badge || '';
+  if ($('dtBody')) $('dtBody').textContent = body || '';
+  if ($('detailModal')) $('detailModal').style.display = 'flex';
+}
+if ($('dtCloseBtn')) $('dtCloseBtn').addEventListener('click', () => { $('detailModal').style.display = 'none'; });
+if ($('detailModal')) $('detailModal').addEventListener('click', ev => { if (ev.target === $('detailModal')) $('detailModal').style.display = 'none'; });
+
+// 1) 原生优先文件选择（彻底解决 WebView 下导入酒馆卡/世界书/备份点不动）(#4)
+let _binPickSeq = 0;
+function pickBinaryFileCross(accept, onPicked) {
+  if (window.AppBridge && window.AppBridge.pickBinaryFile) {
+    const cbName = '__helperBinPick_' + (++_binPickSeq);
+    window[cbName] = (res) => {
+      try { delete window[cbName]; } catch (e) {}
+      if (!res || res.error) { showToast((res && res.error) || '文件读取失败'); return; }
+      try {
+        const bin = atob(String(res.base64 || '').replace(/\s+/g, ''));
+        const u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        onPicked({ name: res.name || 'file', bytes: u8 });
+      } catch (e) { showToast('文件解码失败'); }
+    };
+    window.AppBridge.pickBinaryFile(cbName);
+    return;
+  }
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = accept || '*/*';
+  inp.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0';
+  document.body.appendChild(inp);
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0];
+    try { inp.remove(); } catch (e) {}
+    if (!f) return;
+    const buf = await f.arrayBuffer();
+    onPicked({ name: f.name || 'file', bytes: new Uint8Array(buf) });
+  };
+  inp.click();
+}
+
+function makeAvatarThumbFromPng(u8) {
+  return new Promise(resolve => {
+    try {
+      const blob = new Blob([u8], { type: 'image/png' });
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const cv = document.createElement('canvas');
+          cv.width = 96; cv.height = 96;
+          const ctx = cv.getContext('2d');
+          const s = Math.min(img.width, img.height);
+          const sx = (img.width - s) / 2, sy = (img.height - s) / 2;
+          ctx.drawImage(img, sx, sy, s, s, 0, 0, 96, 96);
+          URL.revokeObjectURL(url);
+          resolve(cv.toDataURL('image/jpeg', 0.78));
+        } catch (e) { URL.revokeObjectURL(url); resolve(''); }
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(''); };
+      img.src = url;
+    } catch (e) { resolve(''); }
+  });
+}
+
+// 覆盖酒馆卡导入：走原生 pickBinaryFileCross + 提取 96x96 头像 + 记录世界书来源 source='tavern'
+triggerImportTavernCard = function(onDone) {
+  pickBinaryFileCross('.png,.json,image/png,application/json', async (file) => {
+    try {
+      let rawObj = null, avatarData = '';
+      const isPngFile = file.name.toLowerCase().endsWith('.png') ||
+        (file.bytes.length > 4 && file.bytes[0] === 137 && file.bytes[1] === 80 && file.bytes[2] === 78 && file.bytes[3] === 71);
+      if (isPngFile) {
+        rawObj = parsePngCharaJson(file.bytes.buffer);
+        avatarData = await makeAvatarThumbFromPng(file.bytes);
+      } else {
+        rawObj = JSON.parse(new TextDecoder('utf-8').decode(file.bytes));
+      }
+      const card = extractTavernCard(rawObj);
+      if (!card) { showToast('未识别到有效的酒馆角色卡数据'); return; }
+      const r = await fetch(API + '/agents', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: card.name, setting: card.setting, firstMes: card.firstMes || '', avatar: avatarData })
+      });
+      const res = await r.json();
+      const newAg = res.agent || res;
+      if (!r.ok || !newAg || !newAg.id) { showToast(res.error || '导入角色卡失败'); return; }
+      if (card.wbContent) {
+        const wbr = await fetch(API + '/worldbooks', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: card.wbName, keywords: card.wbKeywords, content: card.wbContent,
+            alwaysOn: true, boundAgentId: newAg.id, boundAgentName: card.name, source: 'tavern'
+          })
+        });
+        const wbd = await wbr.json();
+        if (wbr.ok && wbd.worldbook) {
+          await fetch(API + '/agents/' + newAg.id + '/config', {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ boundWorldbookId: wbd.worldbook.id })
+          });
+        }
+      }
+      await loadAgents();
+      await loadRoleResources();
+      selectAgent(newAg.id);
+      showToast('已导入酒馆角色卡「' + card.name + '」' + (card.wbContent ? '（含专属世界书）' : ''));
+      if (onDone) onDone(newAg);
+    } catch (e) { showToast('酒馆卡解析失败：' + (e && e.message ? e.message : e)); }
+  });
+};
+
+// 覆盖世界书 JSON 导入按钮 + 备份文件选择按钮走原生选择器 (#4)
+if ($('wbImportJsonBtn')) {
+  const nb = $('wbImportJsonBtn').cloneNode(true);
+  $('wbImportJsonBtn').parentNode.replaceChild(nb, $('wbImportJsonBtn'));
+  nb.addEventListener('click', () => {
+    pickBinaryFileCross('.json,application/json', async (file) => {
+      try {
+        const obj = JSON.parse(new TextDecoder('utf-8').decode(file.bytes));
+        const entries = obj.entries ? (Array.isArray(obj.entries) ? obj.entries : Object.values(obj.entries)) : [];
+        const lines = [], kws = [];
+        entries.forEach(en => {
+          if (!en || en.enabled === false) return;
+          const c = String(en.content || '').trim(); if (!c) return;
+          const ks = Array.isArray(en.key) ? en.key : (Array.isArray(en.keys) ? en.keys : []);
+          ks.forEach(k => { if (k && kws.indexOf(k) < 0) kws.push(String(k)); });
+          lines.push((en.comment ? ('[' + en.comment + '] ') : '') + c);
+        });
+        if (!lines.length) { showToast('未找到有效世界书条目'); return; }
+        await fetch(API + '/worldbooks', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: obj.name || file.name.replace(/\.json$/i, ''),
+            keywords: kws.slice(0, 30).join(','), content: lines.join('\n\n'),
+            alwaysOn: true, source: 'json'
+          })
+        });
+        loadRoleResources();
+        showToast('世界书已导入');
+      } catch (e) { showToast('解析世界书 JSON 失败'); }
+    });
+  });
+}
+if ($('bkPickFileBtn')) {
+  const nb2 = $('bkPickFileBtn').cloneNode(true);
+  $('bkPickFileBtn').parentNode.replaceChild(nb2, $('bkPickFileBtn'));
+  nb2.addEventListener('click', () => {
+    pickBinaryFileCross('.json,application/json', (file) => {
+      try {
+        $('backupText').value = new TextDecoder('utf-8').decode(file.bytes);
+        if ($('backupTip')) $('backupTip').textContent = '已载入文件：' + file.name + '，点击「确认恢复」即可导入。';
+      } catch (e) { showToast('读取备份文件失败'); }
+    });
+  });
+}
+
+// 2) 恢复备份成功后自动全量刷新所有页面状态 (Critique)
+if ($('bkImportBtn')) $('bkImportBtn').addEventListener('click', () => {
+  setTimeout(() => {
+    loadAgents(); loadChannels(); loadPrefs(); loadSkills(); loadTools(); loadPlugins(); loadMemories(); loadRoleResources();
+  }, 600);
+});
+
+// 3) 侧边栏暗幕遮罩 + 软键盘弹起自动跟底 (Critique)
+function syncSideScrim() {
+  const sc = $('sideScrim');
+  if (!sc || !sidebarEl) return;
+  sc.classList.toggle('show', !sidebarEl.classList.contains('collapsed'));
+}
+if ($('sideScrim')) $('sideScrim').addEventListener('click', () => {
+  if (sidebarEl) sidebarEl.classList.add('collapsed');
+  syncSideScrim();
+});
+if (typeof MutationObserver !== 'undefined' && sidebarEl) {
+  new MutationObserver(syncSideScrim).observe(sidebarEl, { attributes: true, attributeFilter: ['class'] });
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', () => {
+    if (chatEl && (chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight) < 180) scrollBottom();
+  });
+}
+
+// 4) AI 回复底部极简微操作条（一键复制 / 重新生成）(Critique)
+const _origRenderAnsV135 = renderAnswerInto;
+renderAnswerInto = function(bubble, parsed, progress, toolCalls, thinkOpts) {
+  _origRenderAnsV135(bubble, parsed, progress, toolCalls, thinkOpts);
+  if (!bubble || progress !== undefined || !bubble.classList || !bubble.classList.contains('ai')) return;
+  if (bubble.querySelector('.ai-act-bar')) return;
+  const bar = document.createElement('div');
+  bar.className = 'ai-act-bar';
+  const bCopy = document.createElement('button');
+  bCopy.type = 'button'; bCopy.className = 'ai-act-btn'; bCopy.textContent = '复制';
+  bCopy.addEventListener('click', ev => {
+    ev.stopPropagation();
+    const ansEl = bubble.querySelector('.ans');
+    const txt = (ansEl && ansEl.dataset && ansEl.dataset.rawText) || (parsed && parsed.body) || bubble.textContent || '';
+    copyTextSafe(txt, bCopy);
+  });
+  const bRegen = document.createElement('button');
+  bRegen.type = 'button'; bRegen.className = 'ai-act-btn'; bRegen.textContent = '重生成';
+  bRegen.addEventListener('click', ev => {
+    ev.stopPropagation();
+    const idx = messageIndexOf(bubble);
+    if (idx >= 0) { msgMenuIdx = idx; msgMenuBubble = bubble; if ($('mmRegen')) $('mmRegen').click(); }
+  });
+  bar.appendChild(bCopy);
+  bar.appendChild(bRegen);
+  bubble.appendChild(bar);
+};
+
+// 5) 全面未保存内容防误丢二次确认（覆盖全部 8 个编辑弹窗）(#1)
+const _modalSnapshots = {};
+function snapModalValues(mid) {
+  const m = $(mid); if (!m) return;
+  const vals = [];
+  m.querySelectorAll('input, textarea, select').forEach(el => vals.push(el.value || ''));
+  _modalSnapshots[mid] = vals.join('\u0001');
+}
+function isModalDirty(mid) {
+  const m = $(mid); if (!m || m.style.display !== 'flex') return false;
+  if (_modalSnapshots[mid] === undefined) return false;
+  const vals = [];
+  m.querySelectorAll('input, textarea, select').forEach(el => vals.push(el.value || ''));
+  return vals.join('\u0001') !== _modalSnapshots[mid];
+}
+async function tryCloseModalGuarded(mid, closeFn) {
+  if (isModalDirty(mid)) {
+    const ok = await askConfirm('有未保存的内容，确定放弃修改吗？', '放弃', '继续编辑');
+    if (!ok) return false;
+  }
+  delete _modalSnapshots[mid];
+  closeFn();
+  return true;
+}
+['modal', 'wbModal', 'piModal', 'skModal', 'plgModal', 'memModal', 'msgEdit', 'fullInputModal'].forEach(mid => {
+  const el = $(mid);
+  if (!el) return;
+  if (typeof MutationObserver !== 'undefined') {
+    new MutationObserver(() => {
+      if (el.style.display === 'flex') setTimeout(() => snapModalValues(mid), 30);
+    }).observe(el, { attributes: true, attributeFilter: ['style'] });
+  }
+  el.addEventListener('click', ev => {
+    if (ev.target === el) {
+      ev.stopImmediatePropagation();
+      tryCloseModalGuarded(mid, () => { el.style.display = 'none'; });
+    }
+  }, true);
+});
 
 </script>
 </body>

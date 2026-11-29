@@ -66,6 +66,8 @@ public final class RoleResourceStore {
             wb.put("scanDepth", Math.max(1, Math.min(d.optInt("scanDepth", 4), 20)));
             wb.put("order", d.optInt("order", 100));
             wb.put("boundAgentId", d.optString("boundAgentId", "").trim());
+            wb.put("boundAgentName", d.optString("boundAgentName", "").trim());
+            wb.put("source", d.optString("source", "manual").trim());
             wb.put("updatedAt", System.currentTimeMillis());
         } catch (JSONException ignored) {}
         worldbooks.add(0, wb);
@@ -89,6 +91,8 @@ public final class RoleResourceStore {
                 if (d.has("scanDepth")) wb.put("scanDepth", Math.max(1, Math.min(d.optInt("scanDepth", 4), 20)));
                 if (d.has("order")) wb.put("order", d.optInt("order", 100));
                 if (d.has("boundAgentId")) wb.put("boundAgentId", d.optString("boundAgentId", "").trim());
+                if (d.has("boundAgentName")) wb.put("boundAgentName", d.optString("boundAgentName", "").trim());
+                if (d.has("source")) wb.put("source", d.optString("source", "manual").trim());
                 wb.put("updatedAt", System.currentTimeMillis());
             } catch (JSONException ignored) {}
             saveList(wbFile, worldbooks);
@@ -130,7 +134,7 @@ public final class RoleResourceStore {
         List<JSONObject> matched = new ArrayList<JSONObject>();
         for (int i = 0; i < worldbooks.size(); i++) {
             JSONObject wb = worldbooks.get(i);
-            if (!wb.optBoolean("enabled", true)) continue;
+            // enabled is controlled per-role-card in sidebar
             String id = wb.optString("id", "");
             String bound = wb.optString("boundAgentId", "");
             boolean isBound = agentId != null && agentId.length() > 0 && agentId.equals(bound);

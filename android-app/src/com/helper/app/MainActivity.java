@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     private static final int REQ_IMAGE = 1001;
     private static final int REQ_FILE = 1002;
     private static final int REQ_CHOOSER = 1003;
+    private static final int REQ_RAW_FILE = 1004;
     private android.webkit.ValueCallback<Uri[]> fileChooserCallback;
     private String pendingFileCallback = "";   // JS 回调函数名
     private volatile int lastBarColor = 0xFFFFFFFF;   // v1.1.42 #1：缓存当前系统栏色，供对话框压暗/还原
@@ -171,6 +172,21 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** v1.3.5：原生二进制/JSON 文件选择器（彻底解决 WebView input[type=file] 点不动问题，支持酒馆 PNG/JSON、世界书、备份）。 */
+        @JavascriptInterface
+        public void pickBinaryFile(final String callback) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    pendingFileCallback = callback;
+                    Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");
+                    try { startActivityForResult(Intent.createChooser(i, "选择文件"), REQ_RAW_FILE); }
+                    catch (Exception e) { Toast.makeText(MainActivity.this, "无法打开文件选择器", Toast.LENGTH_SHORT).show(); }
+                }
+            });
+        }
+
         /** v1.2.3：原生剪贴板写入，彻底解决 WebView 在 127.0.0.1 下剪贴板静默失败问题。 */
         @JavascriptInterface
         public String saveBackupFile(final String jsonText) {
@@ -279,6 +295,37 @@ public class MainActivity extends Activity {
                 }
                 cb.onReceiveValue(uris);
             }
+            return;
+        }
+        if (requestCode == REQ_RAW_FILE && web != null) {
+            final String cb = pendingFileCallback;
+            pendingFileCallback = "";
+            if (resultCode != RESULT_OK || data == null || data.getData() == null || cb.length() == 0) return;
+            final Uri uri = data.getData();
+            new Thread(new Runnable() {
+                public void run() {
+                    String jsArgs = "null";
+                    try {
+                        String name = displayName(uri);
+                        byte[] raw = readAllBytes(getContentResolver().openInputStream(uri));
+                        if (raw.length > 8 * 1024 * 1024) {
+                            jsArgs = new org.json.JSONObject().put("error", "文件超过 8MB 限制").toString();
+                        } else {
+                            String b64 = android.util.Base64.encodeToString(raw, android.util.Base64.NO_WRAP);
+                            jsArgs = new org.json.JSONObject().put("name", name).put("base64", b64).toString();
+                        }
+                    } catch (Exception e) {
+                        try { jsArgs = new org.json.JSONObject().put("error", "读取失败：" + e.getMessage()).toString(); }
+                        catch (Exception ignored) {}
+                    }
+                    final String call = "window." + cb + "&&window." + cb + "(" + jsArgs + ");";
+                    runOnUiThread(new Runnable() {
+                        public void run() {
+                            if (web != null) web.evaluateJavascript(call, null);
+                        }
+                    });
+                }
+            }).start();
             return;
         }
         if ((requestCode != REQ_IMAGE && requestCode != REQ_FILE) || web == null) return;
