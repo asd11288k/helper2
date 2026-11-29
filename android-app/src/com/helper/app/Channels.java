@@ -82,6 +82,12 @@ public final class Channels {
 
     public JSONArray channels() { return channels; }
 
+    public synchronized void importRaw(JSONArray raw) {
+        if (raw == null) return;
+        this.channels = withBuiltinFirst(raw);
+        save();
+    }
+
     /** 给前端：不含 apiKey，只给 hasKey。 */
     public JSONArray publicJson() {
         JSONArray out = new JSONArray();

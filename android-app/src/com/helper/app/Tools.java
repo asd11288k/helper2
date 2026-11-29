@@ -117,15 +117,21 @@ public final class Tools {
         // #2 早停：有足够结果（>=6 条）就立即返回，不再死等国内不可达的慢源（实测 DDG 每次卡满 8s）。
         // 分两段等待：先给快源 2500ms 汇总，达标即走；否则再等到 4500ms 上限收尾。
         long startMs = System.currentTimeMillis();
-        long deadline = startMs + 2600;
-        while (System.currentTimeMillis() < deadline) {
+        long softDeadline = startMs + 5500;
+        while (System.currentTimeMillis() < softDeadline) {
             int got = 0;
+            int doneCnt = 0;
             for (int i = 0; i < n; i++) {
-                JSONArray b = buckets[i];
-                if (b != null) got += b.length();
+                if (done[i]) {
+                    doneCnt++;
+                    JSONArray b = buckets[i];
+                    if (b != null) got += b.length();
+                }
             }
-            if (got >= 5) break;
-            if (got >= 3 && (System.currentTimeMillis() - startMs) >= 650) break;
+            if (doneCnt == n) break;
+            long elapsed = System.currentTimeMillis() - startMs;
+            if (got >= 4 && elapsed >= 450) break;
+            if (got >= 1 && elapsed >= 1800) break;
             try { Thread.sleep(50); } catch (InterruptedException ignored) { break; }
         }
         // 收尾：只 join 已完成的线程，超时线程设为 daemon 由 JVM 自行回收，主线程绝不阻塞

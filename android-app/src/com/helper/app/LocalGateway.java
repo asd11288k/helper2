@@ -48,7 +48,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.2.5";
+    public static final String KERNEL_VERSION = "1.2.6";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 全面适配 Operit v2.0 内核的架构能力手册。 */
@@ -830,12 +830,14 @@ public final class LocalGateway {
                 out.put("profile", configStore.readProfile());
                 out.put("prefs", configStore.readPrefsJson());
                 out.put("plugins", pluginManager.listJson());
+                out.put("memories", memoryStore.listJson());
+                if (channels != null) out.put("channels", channels.channels());
                 if (skills != null) out.put("skills", skills.publicJson());
                 synchronized (store) {
                     out.put("agents", store.agents());
                 }
             } catch (JSONException ignored) {}
-            logger.info("CONFIG", "Backup snapshot exported (keys excluded)");
+            logger.info("CONFIG", "Full backup snapshot exported (including channels & keys)");
             return json(200, out);
         }
         if ("POST".equals(method)) {
@@ -863,6 +865,21 @@ public final class LocalGateway {
                         }
                     }
                     pluginManager.syncToKernel(promptEngine, toolRegistry);
+                }
+                JSONArray chs = d.optJSONArray("channels");
+                if (chs != null && channels != null) {
+                    channels.importRaw(chs);
+                    restored += chs.length();
+                }
+                JSONArray mems = d.optJSONArray("memories");
+                if (mems != null) {
+                    for (int i = 0; i < mems.length(); i++) {
+                        JSONObject mo = mems.optJSONObject(i);
+                        if (mo != null) {
+                            memoryStore.saveMemory(mo.optString("title", ""), mo.optString("content", ""), mo.optString("tags", ""));
+                            restored++;
+                        }
+                    }
                 }
                 JSONArray sks = d.optJSONArray("skills");
                 if (sks != null && skills != null) {

@@ -415,6 +415,51 @@
   .empty-avatar { width: 52px; height: 52px; border-radius: 16px; background: var(--accent); color: #fff; font-size: 22px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
   .empty-title { font-size: 17px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
   .empty-sub { font-size: 13px; color: var(--sub); max-width: 280px; line-height: 1.5; margin-bottom: 18px; }
+  /* ===== v1.2.6 旗舰级大改版 Design System ===== */
+  body { background: #f6f7fb; }
+  body.dark { background: #0b1120; }
+  /* 1) 通透毛玻璃顶栏，告别大色块土气感 */
+  #top { background: rgba(255,255,255,.88) !important; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); color: var(--text) !important; border-bottom: 1px solid rgba(15,23,42,.07); box-shadow: none !important; }
+  body.dark #top { background: rgba(15,23,42,.88) !important; border-bottom-color: rgba(255,255,255,.07); }
+  #top .title { color: var(--text) !important; font-weight: 700; letter-spacing: -.2px; }
+  #top .sub, #top #status { color: var(--sub) !important; }
+  #top button { background: var(--panel2) !important; color: var(--text) !important; border: 1px solid var(--line) !important; border-radius: 10px !important; font-weight: 500; }
+  #top #newBtn { background: var(--accent) !important; color: #fff !important; border-color: transparent !important; }
+  /* 2) 侧边栏加宽 + 底部 2x2 现代功能磁贴网格 */
+  #sidebar { width: 248px; background: var(--panel); border-right: 1px solid var(--line); box-shadow: 4px 0 24px rgba(15,23,42,.08); }
+  #sidebar.collapsed { width: 0 !important; box-shadow: none; border-right: none; }
+  #sideFoot { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px !important; border-top: 1px solid var(--line); }
+  #userBtn, #skillBtn, #toolBtn, #pluginBtn { margin: 0 !important; width: 100% !important; height: 46px !important; border-radius: 12px !important; display: flex !important; align-items: center; justify-content: center; gap: 6px; font-size: 13px !important; font-weight: 600; background: var(--panel2) !important; border: 1px solid var(--line) !important; color: var(--text) !important; }
+  /* 3) 聊天区：AI 回复开放式无框旗舰阅读流 + 用户气泡主题色胶囊 */
+  #chat { padding: 14px 16px 24px !important; gap: 14px !important; }
+  .msg.ai { background: transparent !important; border: none !important; box-shadow: none !important; padding: 2px 2px 4px !important; max-width: 100% !important; width: 100%; border-radius: 0 !important; }
+  .msg.user { background: var(--accent) !important; color: #fff !important; border-radius: 18px 18px 5px 18px !important; padding: 10px 15px !important; max-width: 82%; box-shadow: 0 3px 12px rgba(0,0,0,.1); }
+  .msg-meta { padding-left: 2px; font-size: 11px; opacity: .75; margin-top: -8px; }
+  /* 4) 可点击折叠思考卡（回答中、回答后、历史记录永久可展开！） */
+  .think.op-think-card { background: var(--panel) !important; border: 1px solid var(--line) !important; border-left: 3px solid var(--accent) !important; border-radius: 12px !important; padding: 8px 12px !important; margin: 0 0 10px 0 !important; }
+  .op-think-hd { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 600; color: var(--sub); cursor: pointer; user-select: none; }
+  .op-think-tog { font-size: 11px; color: var(--accent); font-weight: 500; }
+  .op-think-bd { display: none; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 12.5px; color: var(--sub); line-height: 1.6; white-space: pre-wrap; word-break: break-word; max-height: 280px; overflow-y: auto; }
+  .think.op-think-card.open .op-think-bd { display: block; }
+  /* 5) 底部悬浮岛输入栏（Floating Composer） */
+  #bar { background: transparent !important; border-top: none !important; padding: 6px 12px calc(10px + env(safe-area-inset-bottom)) !important; }
+  #row { background: var(--panel); border: 1px solid var(--line); border-radius: 24px; padding: 5px 6px; box-shadow: 0 6px 24px rgba(15,23,42,.08); align-items: flex-end; }
+  body.dark #row { box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  #inputWrap { border: none !important; background: transparent !important; box-shadow: none !important; }
+  #plusBtn, #channelTrigger { border-radius: 50% !important; border: none !important; background: var(--panel2) !important; }
+  #send { border-radius: 999px !important; padding: 0 16px !important; font-weight: 600; }
+  /* 6) 傻瓜式可视化工具测试卡 + Operit 终端风格日志 */
+  .vt-field { margin: 8px 0; }
+  .vt-field label { display: block; font-size: 12px; font-weight: 600; color: var(--sub); margin-bottom: 4px; }
+  .vt-field input { width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); color: var(--text); font-size: 14px; }
+  .vt-card { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 8px; font-size: 13px; line-height: 1.55; max-height: 36vh; overflow-y: auto; }
+  .vt-res-item { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .vt-res-item:last-child { border-bottom: none; }
+  .vt-res-t { font-weight: 600; color: var(--text); font-size: 13px; }
+  .vt-res-s { font-size: 12px; color: var(--sub); margin-top: 2px; }
+  .op-log-line { font-family: monospace; font-size: 11.5px; line-height: 1.5; padding: 6px 8px; border-left: 3px solid var(--accent); background: var(--panel); border-radius: 0 8px 8px 0; margin-bottom: 6px; word-break: break-all; }
+  .op-log-line.lv-WARN { border-left-color: #f59e0b; }
+  .op-log-line.lv-ERROR { border-left-color: #ef4444; background: rgba(239,68,68,.06); }
   #toolTestModal, #backupModal { position: fixed; inset: 0; z-index: 90; background: rgba(15,23,42,.45); display: none; align-items: center; justify-content: center; padding: 16px; }
   .m-box { width: 100%; max-width: 440px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: 0 12px 32px rgba(0,0,0,.22); }
   .m-box textarea { width: 100%; box-sizing: border-box; margin: 8px 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); font-size: 12px; font-family: monospace; }
@@ -807,10 +852,10 @@
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
           <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.1.45</span></div>
-          <div class="about-row"><span class="k">内核架构</span><span class="v" id="aboutKernel">Operit Core 1.2.5</span></div>
+          <div class="about-row"><span class="k">内核架构</span><span class="v" id="aboutKernel">Operit Core 1.2.6</span></div>
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
-              <div class="tip">一键导出/导入智能体、技能、插件与设定（不含 API 密钥）。</div></div>
+              <div class="tip">一键完整导出/恢复智能体、渠道与密钥、技能、插件、记忆与设定。</div></div>
             <button id="openBackupBtn" class="btn ghost small">备份/恢复</button>
           </div>
           <!-- v1.1.24 #1：连点版本号 7 次解锁测试模式三开关（默认隐藏） -->
@@ -1094,20 +1139,20 @@
   </div>
   <div id="toolTestModal">
     <div class="m-box">
-      <div style="font-size:15px;font-weight:600" id="ttTitle">工具测试</div>
-      <div class="tip" id="ttHint">可选 JSON 参数（留空将使用默认参数）</div>
-      <textarea id="ttArgs" rows="3" placeholder="{}"></textarea>
-      <pre id="ttResult" style="max-height:32vh;overflow:auto;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:11px;white-space:pre-wrap;word-break:break-all;display:none"></pre>
-      <div class="frow" style="margin-top:8px">
+      <div style="font-size:16px;font-weight:700" id="ttTitle">工具测试</div>
+      <div class="tip" id="ttHint" style="margin-top:4px">填写下面内容后点击「开始测试」，立即查看结果</div>
+      <div id="ttFields"></div>
+      <div id="ttVisualResult" class="vt-card" style="display:none"></div>
+      <div class="frow" style="margin-top:12px">
         <button id="ttCloseBtn" class="btn ghost small">关闭</button>
-        <button id="ttRunBtn" class="btn small">立即执行</button>
+        <button id="ttRunBtn" class="btn small">开始测试</button>
       </div>
     </div>
   </div>
   <div id="backupModal">
     <div class="m-box">
       <div style="font-size:15px;font-weight:600">数据备份与恢复</div>
-      <div class="tip">导出不含 API 密钥。点击「导出备份」生成 JSON 并复制保存；粘贴备份 JSON 后点「恢复数据」即可导入。</div>
+      <div class="tip">完整备份包含你的渠道 API 密钥、智能体、技能、插件与长期记忆，请妥善私密保存。</div>
       <textarea id="backupText" rows="8" placeholder="点击下方「导出备份」获取数据，或粘贴之前保存的 JSON 备份..."></textarea>
       <div class="tip" id="backupTip"></div>
       <div class="frow" style="margin-top:8px;flex-wrap:wrap;gap:6px">
@@ -1389,13 +1434,26 @@ function renderAnswerInto(bubble, parsed, progress, toolCalls) {
   if (!thinkBox) { thinkBox = document.createElement('span'); thinkBox.className = 'think'; bubble.appendChild(thinkBox); }
   if (!toolsBox) { toolsBox = document.createElement('span'); toolsBox.className = 'tools'; bubble.appendChild(toolsBox); }
   if (!ansBox) { ansBox = document.createElement('span'); ansBox.className = 'ans'; bubble.appendChild(ansBox); }
-  if (showThinkMode && parsed.think) {
+  if (parsed.think) {
     thinkBox.style.display = 'block';
-    thinkBox.textContent = '';
-    const t = document.createElement('span'); t.className = 'think-t'; t.textContent = '思考过程';
-    thinkBox.appendChild(t);
-    thinkBox.appendChild(document.createTextNode(parsed.think));
-  } else { thinkBox.style.display = 'none'; thinkBox.textContent = ''; }
+    const wasOpen = thinkBox.classList && thinkBox.classList.contains('open');
+    thinkBox.className = 'think op-think-card' + (wasOpen ? ' open' : '');
+    thinkBox.innerHTML = '';
+    const thHead = document.createElement('div');
+    thHead.className = 'op-think-hd';
+    thHead.innerHTML = '<span>💭 思考过程</span><span class="op-think-tog">' + (wasOpen ? '收起 ▴' : '展开 ▾') + '</span>';
+    const thBody = document.createElement('div');
+    thBody.className = 'op-think-bd';
+    thBody.textContent = parsed.think;
+    thHead.addEventListener('click', ev => {
+      ev.stopPropagation();
+      const openNow = thinkBox.classList.toggle('open');
+      const tog = thHead.querySelector('.op-think-tog');
+      if (tog) tog.textContent = openNow ? '收起 ▴' : '展开 ▾';
+    });
+    thinkBox.appendChild(thHead);
+    thinkBox.appendChild(thBody);
+  } else { thinkBox.style.display = 'none'; thinkBox.innerHTML = ''; }
   if (showToolMode && toolCalls && toolCalls.length) {
     toolsBox.style.display = 'block';
     toolsBox.textContent = '';
@@ -2959,37 +3017,91 @@ if ($('plgSaveBtn')) $('plgSaveBtn').addEventListener('click', async () => {
   } catch (e) {}
 });
 
-let testingToolId = '';
+let testingToolId = '', testingParamKeys = [];
+const TOOL_FIELD_LABELS = {
+  query: '输入要搜索的关键词', url: '输入网址（https://...）', path: '文件名（如 note.txt）',
+  content: '要写入的文本内容', old_text: '要替换的原文字', new_text: '替换后的新文字',
+  title: '记忆标题', tags: '标签（可选）', tz: '时区（默认 Asia/Shanghai）', dir: '子目录（留空查全部）'
+};
 function openToolTest(toolId, toolName, defaultParams) {
   testingToolId = toolId;
-  $('ttTitle').textContent = '一键测试 · ' + (toolName || toolId);
-  $('ttArgs').value = defaultParams || '{}';
-  $('ttResult').style.display = 'none';
-  $('ttResult').textContent = '';
+  testingParamKeys = [];
+  $('ttTitle').textContent = (toolName || toolId) + ' · 体验测试';
+  const box = $('ttFields');
+  box.innerHTML = '';
+  $('ttVisualResult').style.display = 'none';
+  $('ttVisualResult').innerHTML = '';
+  let sample = {};
+  try { sample = JSON.parse(defaultParams || '{}'); } catch (e) {}
+  const keys = Object.keys(sample);
+  if (!keys.length) {
+    $('ttHint').textContent = '此工具无需填写参数，直接点击下方「开始测试」即可查看效果。';
+  } else {
+    $('ttHint').textContent = '填写下面信息后点「开始测试」，马上看到真实结果：';
+    keys.forEach(k => {
+      if (k === 'offset' || k === 'limit') return;
+      testingParamKeys.push(k);
+      const wrap = document.createElement('div');
+      wrap.className = 'vt-field';
+      wrap.innerHTML = '<label>' + escHtml(TOOL_FIELD_LABELS[k] || k) + '</label>' +
+        '<input id="tt_in_' + escHtml(k) + '" placeholder="' + escHtml(String(sample[k] || '')) + '" />';
+      box.appendChild(wrap);
+    });
+  }
   $('toolTestModal').style.display = 'flex';
+}
+function renderVisualToolResult(toolId, d) {
+  const vr = $('ttVisualResult');
+  vr.style.display = 'block';
+  if (!d || d.ok === false || d.error) {
+    vr.innerHTML = '<div style="color:#ef4444;font-weight:600">✕ 执行未成功</div><div class="vt-res-s">' + escHtml((d && d.error) || '未知错误') + '</div>';
+    return;
+  }
+  if (toolId === 'search_web') {
+    const arr = d.results || [];
+    if (!arr.length) { vr.innerHTML = '<div>未搜索到相关结果，请检查网络或换个关键词试试。</div>'; return; }
+    vr.innerHTML = '<div style="font-weight:600;color:#10b981;margin-bottom:6px">✓ 共找到 ' + arr.length + ' 条真实结果（来源：' + escHtml(d.source || '综合') + '）</div>' +
+      arr.slice(0, 5).map(it => '<div class="vt-res-item"><div class="vt-res-t">' + escHtml(it.title || '无标题') + '</div>' +
+        (it.snippet ? '<div class="vt-res-s">' + escHtml(it.snippet.slice(0, 90)) + '</div>' : '') + '</div>').join('');
+    return;
+  }
+  if (toolId === 'now') {
+    vr.innerHTML = '<div style="font-size:18px;font-weight:700;color:var(--accent)">' + escHtml(d.formatted || d.iso || JSON.stringify(d)) + '</div>' +
+      '<div class="vt-res-s">时区：' + escHtml(d.timezone || 'Asia/Shanghai') + '</div>';
+    return;
+  }
+  if (toolId === 'list_files') {
+    const fs = d.files || [];
+    vr.innerHTML = '<div style="font-weight:600;margin-bottom:6px">沙箱共有 ' + fs.length + ' 个文件</div>' +
+      (fs.length ? fs.map(f => '<div class="vt-res-s">📄 ' + escHtml(f.path) + ' (' + f.size + ' B)</div>').join('') : '<div class="vt-res-s">当前还没有文件</div>');
+    return;
+  }
+  if (d.body) {
+    vr.innerHTML = '<div style="font-weight:600;color:#10b981;margin-bottom:4px">✓ 接口返回成功 (HTTP ' + escHtml(String(d.status || 200)) + ')</div>' +
+      '<div class="vt-res-s" style="white-space:pre-wrap;word-break:break-all">' + escHtml(String(d.body).slice(0, 500)) + '</div>';
+    return;
+  }
+  vr.innerHTML = '<div style="font-weight:600;color:#10b981;margin-bottom:4px">✓ 执行成功</div>' +
+    '<div class="vt-res-s" style="white-space:pre-wrap;word-break:break-all">' + escHtml(d.content || d.note || JSON.stringify(d, null, 2)) + '</div>';
 }
 if ($('ttCloseBtn')) $('ttCloseBtn').addEventListener('click', () => { $('toolTestModal').style.display = 'none'; });
 if ($('ttRunBtn')) $('ttRunBtn').addEventListener('click', async () => {
-  let args = {};
-  try {
-    const raw = ($('ttArgs').value || '').trim();
-    if (raw) args = JSON.parse(raw);
-  } catch (e) {
-    $('ttResult').style.display = 'block';
-    $('ttResult').textContent = '参数不是合法 JSON：' + e.message;
-    return;
-  }
-  $('ttResult').style.display = 'block';
-  $('ttResult').textContent = '正在执行…';
+  const args = {};
+  testingParamKeys.forEach(k => {
+    const inp = $('tt_in_' + k);
+    if (inp && inp.value.trim()) args[k] = inp.value.trim();
+  });
+  const vr = $('ttVisualResult');
+  vr.style.display = 'block';
+  vr.innerHTML = '<div class="vt-res-s">正在测试运行中…</div>';
   try {
     const r = await fetch(API + '/tools', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: testingToolId, args })
     });
-    const d = await r.json();
-    $('ttResult').textContent = JSON.stringify(d, null, 2);
+    renderVisualToolResult(testingToolId, await r.json());
   } catch (e) {
-    $('ttResult').textContent = '执行失败：' + e.message;
+    renderVisualToolResult(testingToolId, { ok: false, error: e.message });
   }
 });
 
@@ -3004,7 +3116,7 @@ if ($('bkExportBtn')) $('bkExportBtn').addEventListener('click', async () => {
     const r = await fetch(API + '/backup');
     const d = await r.json();
     $('backupText').value = JSON.stringify(d, null, 2);
-    $('backupTip').textContent = '导出成功（已自动剔除 API 密钥），可点击复制保存。';
+    $('backupTip').textContent = '完整备份导出成功（含渠道密钥与记忆），请妥善保存。';
   } catch (e) { $('backupTip').textContent = '导出失败：网关未响应'; }
 });
 if ($('bkCopyBtn')) $('bkCopyBtn').addEventListener('click', () => copyTextSafe($('backupText').value, $('bkCopyBtn')));
@@ -3419,7 +3531,7 @@ async function loadAbout() {
     $('aboutVersion').textContent = d.version || '1.1.45';
     fetch(API + '/runtime/info').then(r2 => r2.ok ? r2.json() : null).then(rt => {
       if (rt && $('aboutKernel')) {
-        $('aboutKernel').textContent = 'Operit Core ' + (rt.kernelVersion || '1.2.5') +
+        $('aboutKernel').textContent = 'Operit Core ' + (rt.kernelVersion || '1.2.6') +
           ' · ' + (rt.toolsCount || 0) + ' 工具 · ' + (rt.enabledPluginsCount || 0) + '/' + (rt.pluginsCount || 0) + ' 插件';
       }
     }).catch(() => {});
@@ -3926,46 +4038,54 @@ function copyTextSafe(txt, btn) {
     done();
   }
 }
-function renderRuntimeLogs(host, levelFilter) {
-  host.innerHTML = '<div class="tip">正在读取内核运行日志…</div>';
+function renderRuntimeLogs(host, levelFilter, kwFilter) {
+  host.innerHTML = '<div class="tip">正在读取 Operit 内核日志…</div>';
   const q = levelFilter && levelFilter !== 'ALL' ? ('?level=' + encodeURIComponent(levelFilter)) : '';
   fetch(API + '/logs' + q).then(r => r.json()).then(d => {
-    const items = (d.items || []).slice().reverse();
+    const allItems = (d.items || []).slice().reverse();
+    const kw = (kwFilter || '').trim().toLowerCase();
+    const items = kw ? allItems.filter(it => JSON.stringify(it).toLowerCase().indexOf(kw) >= 0) : allItems;
     host.innerHTML = '';
+    const searchIn = document.createElement('input');
+    searchIn.placeholder = '按关键词或模块筛选日志（如 TOOL / LLM / CHAT）…';
+    searchIn.value = kwFilter || '';
+    searchIn.style.cssText = 'width:100%;box-sizing:border-box;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--text);font-size:12.5px;margin-bottom:8px';
+    searchIn.addEventListener('change', () => renderRuntimeLogs(host, levelFilter, searchIn.value));
+    host.appendChild(searchIn);
+
     const bar = document.createElement('div');
     bar.className = 'pv-toolbar';
     ['ALL', 'INFO', 'WARN', 'ERROR'].forEach(lv => {
       const b = document.createElement('button');
       b.className = 'pv-btn' + ((levelFilter || 'ALL') === lv ? ' active' : '');
-      b.textContent = lv === 'ALL' ? '全部(' + (d.total || items.length) + ')' : lv;
-      b.addEventListener('click', () => renderRuntimeLogs(host, lv));
+      b.textContent = lv === 'ALL' ? '全部 (' + allItems.length + ')' : lv;
+      b.addEventListener('click', () => renderRuntimeLogs(host, lv, searchIn.value));
       bar.appendChild(b);
     });
     const clr = document.createElement('button');
     clr.className = 'pv-btn';
-    clr.textContent = '清空日志';
+    clr.textContent = '清空';
     clr.addEventListener('click', () => {
-      fetch(API + '/logs', { method: 'DELETE' }).then(() => renderRuntimeLogs(host, 'ALL'));
+      fetch(API + '/logs', { method: 'DELETE' }).then(() => renderRuntimeLogs(host, 'ALL', ''));
     });
     bar.appendChild(clr);
     host.appendChild(bar);
     if (!items.length) {
       const emp = document.createElement('div');
       emp.className = 'tip';
-      emp.textContent = '暂无运行日志记录。';
+      emp.textContent = '暂无匹配的运行日志。';
       host.appendChild(emp);
       return;
     }
     items.forEach(it => {
-      const row = document.createElement('div');
-      row.className = 'pv-log-row';
       const lv = String(it.level || 'INFO');
-      row.innerHTML = '<div class="pv-log-head">' +
-        '<span class="pv-lv pv-lv-' + escHtml(lv) + '">' + escHtml(lv) + '</span>' +
-        '<span class="pv-tag">' + escHtml(it.tag || 'CORE') + '</span>' +
-        '<span style="font-size:11px;color:var(--sub)">' + escHtml(it.time || '') + '</span></div>' +
-        '<div>' + escHtml(it.message || '') + '</div>' +
-        (it.meta ? '<pre style="margin-top:6px;max-height:140px">' + escHtml(JSON.stringify(it.meta, null, 2)) + '</pre>' : '');
+      const hh = String(it.time || '').slice(11, 19) || '';
+      const row = document.createElement('div');
+      row.className = 'op-log-line lv-' + lv;
+      row.innerHTML = '<div><span style="color:var(--sub)">[' + escHtml(hh) + ']</span> ' +
+        '<b>[' + escHtml(lv) + '/' + escHtml(it.tag || 'CORE') + ']</b> ' +
+        escHtml(it.message || '') + '</div>' +
+        (it.meta ? '<div style="color:var(--sub);margin-top:3px;font-size:11px">' + escHtml(JSON.stringify(it.meta)) + '</div>' : '');
       host.appendChild(row);
     });
   }).catch(() => { host.innerHTML = '<div class="tip">读取运行日志失败</div>'; });
