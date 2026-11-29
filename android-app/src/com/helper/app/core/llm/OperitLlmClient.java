@@ -232,14 +232,14 @@ public final class OperitLlmClient {
                             if (!tcIds.containsKey(idx)) tcIds.put(idx, new StringBuilder());
                             if (!tcNames.containsKey(idx)) tcNames.put(idx, new StringBuilder());
                             if (!tcArgs.containsKey(idx)) tcArgs.put(idx, new StringBuilder());
-                            String idPart = tc.optString("id", "");
-                            if (idPart.length() > 0) tcIds.get(idx).append(idPart);
+                            String idPart = tc.isNull("id") ? "" : tc.optString("id", "");
+                            if (idPart.length() > 0 && !"null".equals(idPart)) tcIds.get(idx).append(idPart);
                             JSONObject fn = tc.optJSONObject("function");
                             if (fn != null) {
-                                String np = fn.optString("name", "");
-                                if (np.length() > 0) tcNames.get(idx).append(np);
-                                String ap = fn.optString("arguments", "");
-                                if (ap.length() > 0) tcArgs.get(idx).append(ap);
+                                String np = fn.isNull("name") ? "" : fn.optString("name", "");
+                                if (np.length() > 0 && !"null".equals(np)) tcNames.get(idx).append(np);
+                                String ap = fn.isNull("arguments") ? "" : fn.optString("arguments", "");
+                                if (ap.length() > 0 && !"null".equals(ap)) tcArgs.get(idx).append(ap);
                             }
                         }
                     }

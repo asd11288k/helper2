@@ -460,6 +460,38 @@
   .op-log-line { font-family: monospace; font-size: 11.5px; line-height: 1.5; padding: 6px 8px; border-left: 3px solid var(--accent); background: var(--panel); border-radius: 0 8px 8px 0; margin-bottom: 6px; word-break: break-all; }
   .op-log-line.lv-WARN { border-left-color: #f59e0b; }
   .op-log-line.lv-ERROR { border-left-color: #ef4444; background: rgba(239,68,68,.06); }
+  /* ===== v1.2.7 唯美通透风格 + 思考前后样式 100% 统一 + 干净无灰底输入岛 ===== */
+  body { background: linear-gradient(180deg, #f8faff 0%, #f3f5fb 100%) !important; }
+  body.dark { background: linear-gradient(180deg, #090e1a 0%, #0d1424 100%) !important; }
+  /* 通透唯美毛玻璃顶栏（命中真正的 <header>） */
+  header { background: rgba(255,255,255,.86) !important; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); color: var(--text) !important; border-bottom: 1px solid rgba(15,23,42,.06) !important; box-shadow: 0 2px 12px rgba(15,23,42,.03); }
+  body.dark header { background: rgba(11,17,32,.86) !important; border-bottom-color: rgba(255,255,255,.06) !important; }
+  header .title { color: var(--text) !important; font-weight: 700; letter-spacing: -.2px; }
+  .header-title .sub { color: var(--sub) !important; }
+  #status { color: var(--sub) !important; font-size: 11px !important; }
+  .header-left #toggleBtn, #settingsBtn { background: rgba(15,23,42,.04) !important; color: var(--text) !important; border: 1px solid rgba(15,23,42,.07) !important; border-radius: 12px !important; }
+  body.dark .header-left #toggleBtn, body.dark #settingsBtn { background: rgba(255,255,255,.06) !important; border-color: rgba(255,255,255,.08) !important; }
+  .header-left #newAgentBtn { background: var(--accent) !important; color: #fff !important; border: none !important; border-radius: 12px !important; box-shadow: 0 3px 10px rgba(0,0,0,.1); }
+  /* 次级聊天顶栏：极简柔和融合 */
+  #chatHeader { background: rgba(255,255,255,.65) !important; backdrop-filter: blur(10px); border-bottom: 1px solid rgba(15,23,42,.05) !important; }
+  body.dark #chatHeader { background: rgba(15,23,42,.55) !important; border-bottom-color: rgba(255,255,255,.05) !important; }
+  /* 去掉输入框 + 号和渠道模型按钮的灰底圆背景，纯透明通透融入悬浮岛 */
+  #plusBtn, #channelTrigger { background: transparent !important; border: none !important; box-shadow: none !important; color: var(--sub) !important; transition: color .15s, transform .12s; }
+  #plusBtn.on, #channelTrigger.on { color: var(--accent) !important; }
+  #plusBtn:active, #channelTrigger:active { transform: scale(.92); color: var(--accent) !important; }
+  #row { background: rgba(255,255,255,.94) !important; backdrop-filter: blur(14px); border: 1px solid rgba(15,23,42,.07) !important; border-radius: 26px !important; padding: 5px 8px !important; box-shadow: 0 8px 28px rgba(15,23,42,.07) !important; }
+  body.dark #row { background: rgba(22,32,50,.94) !important; border-color: rgba(255,255,255,.08) !important; box-shadow: 0 8px 28px rgba(0,0,0,.4) !important; }
+  /* 思考过程前/后 100% 统一唯美样式（流式思考中 .op-think-fold 与回答后 .think.op-think-card 完全一致，零跳变！） */
+  .op-think-fold, .think.op-think-card { background: rgba(15,23,42,.03) !important; border: none !important; border-left: 2.5px solid var(--accent) !important; border-radius: 0 12px 12px 0 !important; padding: 8px 12px !important; margin: 0 0 10px 0 !important; box-shadow: none !important; }
+  body.dark .op-think-fold, body.dark .think.op-think-card { background: rgba(255,255,255,.04) !important; }
+  .op-think-head, .op-think-hd { display: flex !important; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 600; color: var(--sub); cursor: pointer; user-select: none; }
+  .op-think-body, .op-think-bd { display: none; margin-top: 7px; padding-top: 7px; border-top: 1px dashed rgba(15,23,42,.08); font-size: 12.5px; color: var(--sub); line-height: 1.65; white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow-y: auto; }
+  body.dark .op-think-body, body.dark .op-think-bd { border-top-color: rgba(255,255,255,.08); }
+  .op-think-fold.open .op-think-body, .think.op-think-card.open .op-think-bd { display: block !important; }
+  /* 唯美用户气泡与柔和微影 */
+  .msg.user { border-radius: 20px 20px 6px 20px !important; box-shadow: 0 4px 14px rgba(0,0,0,.09) !important; }
+  .card { background: rgba(255,255,255,.88) !important; backdrop-filter: blur(12px); border: 1px solid rgba(15,23,42,.05) !important; border-radius: 18px !important; box-shadow: 0 4px 18px rgba(15,23,42,.04) !important; }
+  body.dark .card { background: rgba(19,28,46,.88) !important; border-color: rgba(255,255,255,.06) !important; }
   #toolTestModal, #backupModal { position: fixed; inset: 0; z-index: 90; background: rgba(15,23,42,.45); display: none; align-items: center; justify-content: center; padding: 16px; }
   .m-box { width: 100%; max-width: 440px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: 0 12px 32px rgba(0,0,0,.22); }
   .m-box textarea { width: 100%; box-sizing: border-box; margin: 8px 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); font-size: 12px; font-family: monospace; }
@@ -852,7 +884,7 @@
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
           <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.1.45</span></div>
-          <div class="about-row"><span class="k">内核架构</span><span class="v" id="aboutKernel">Operit Core 1.2.6</span></div>
+          <div class="about-row"><span class="k">内核架构</span><span class="v" id="aboutKernel">Operit Core 1.2.7</span></div>
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
               <div class="tip">一键完整导出/恢复智能体、渠道与密钥、技能、插件、记忆与设定。</div></div>
@@ -2107,9 +2139,12 @@ async function send() {
           const thinkFold = document.createElement('div');
           thinkFold.className = 'op-think-fold';
           thinkFold.style.display = 'none';
-          thinkFold.innerHTML = '<div class="op-think-head">💭 思考过程（点击展开）</div><div class="op-think-body"></div>';
+          thinkFold.innerHTML = '<div class="op-think-head"><span>💭 思考过程</span><span class="op-think-tog">展开 ▾</span></div><div class="op-think-body"></div>';
           thinkFold.querySelector('.op-think-head').addEventListener('click', ev => {
-            ev.stopPropagation(); thinkFold.classList.toggle('open');
+            ev.stopPropagation();
+            const isOpen = thinkFold.classList.toggle('open');
+            const tg = thinkFold.querySelector('.op-think-tog');
+            if (tg) tg.textContent = isOpen ? '收起 ▴' : '展开 ▾';
           });
           const thinkBodyEl = thinkFold.querySelector('.op-think-body');
           const liveAns = document.createElement('span');
@@ -3531,7 +3566,7 @@ async function loadAbout() {
     $('aboutVersion').textContent = d.version || '1.1.45';
     fetch(API + '/runtime/info').then(r2 => r2.ok ? r2.json() : null).then(rt => {
       if (rt && $('aboutKernel')) {
-        $('aboutKernel').textContent = 'Operit Core ' + (rt.kernelVersion || '1.2.6') +
+        $('aboutKernel').textContent = 'Operit Core ' + (rt.kernelVersion || '1.2.7') +
           ' · ' + (rt.toolsCount || 0) + ' 工具 · ' + (rt.enabledPluginsCount || 0) + '/' + (rt.pluginsCount || 0) + ' 插件';
       }
     }).catch(() => {});

@@ -173,9 +173,12 @@ public final class WorkspaceFileSystem {
         if (list == null) return;
         for (int i = 0; i < list.length; i++) {
             File f = list[i];
+            String fn = f.getName();
+            if (fn.startsWith(".") || "tool_outputs".equals(fn)) continue;
             if (f.isDirectory()) {
                 collectFiles(f, out, depth + 1);
             } else {
+                if (fn.endsWith(".tmp") || fn.endsWith(".jsonl")) continue;
                 JSONObject item = new JSONObject();
                 item.put("path", relativePath(f));
                 item.put("size", f.length());
