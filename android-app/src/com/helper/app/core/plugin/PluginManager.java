@@ -251,24 +251,20 @@ public final class PluginManager {
             while ((n = fis.read(buf)) != -1) out.write(buf, 0, n);
             fis.close();
             JSONArray arr = new JSONArray(new String(out.toByteArray(), UTF8));
+            boolean removedLegacy = false;
             for (int i = 0; i < arr.length(); i++) {
                 PluginDefinition p = PluginDefinition.fromJson(arr.optJSONObject(i));
-                if (p != null && p.id.length() > 0) items.add(p);
+                if (p == null || p.id.length() == 0) continue;
+                if ("plg_sample_concise".equals(p.id)) { removedLegacy = true; continue; }
+                items.add(p);
             }
+            if (removedLegacy) save();
         } catch (Exception ignored) {
             seedDefaults();
         }
     }
 
     private void seedDefaults() {
-        items.add(new PluginDefinition(
-                "plg_sample_concise",
-                "结构化结论助手",
-                PluginDefinition.TYPE_PROMPT_HOOK,
-                "示例提示词钩子插件：开启后要求 AI 每次回答都先给出一句话结论，再列关键步骤。",
-                false,
-                "仅在回答复杂问题、分析或方案建议时：先给出一句话核心结论，随后用不超过 4 条要点说明依据或步骤；普通打招呼和闲聊保持自然简短即可。",
-                "", "", "GET", "{}"));
         items.add(new PluginDefinition(
                 "plg_sample_ip",
                 "公网 IP 查询",

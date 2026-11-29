@@ -12,13 +12,18 @@ import org.json.JSONObject;
 import java.util.List;
 
 /**
- * Operit v3.0 原生 Function Calling 执行器：
- * 优先走标准 OpenAI `tools` + `tool_calls` + `role:"tool"` 协议（彻底根治文本猜工具和乱吐标签），
- * 同时兼容文本调用兜底、指数退避重试、死循环检测与大输出落盘保护。
+ * Operit 原生 Function Calling + 真流式进度回调执行器。
+ * 支持同步调用与 SSE 流式事件回调（onStatus / onThink / onDelta）。
  */
 public final class OperitAgentExecutor {
     public static final int MAX_ROUNDS = 8;
     public static final int MAX_RETRY = 3;
+
+    public interface EventSink {
+        void onStatus(String message);
+        void onThink(String chunk);
+        void onDelta(String chunk);
+    }
 
     private final ToolRegistry registry;
     private final ToolOutputGuard outputGuard;
@@ -36,6 +41,16 @@ public final class OperitAgentExecutor {
             String userPrompt, JSONArray images,
             String reasoningEffort, boolean enableTools,
             JSONArray traceOut) {
+        return runOpenAiNative(baseUrl, apiKey, model, systemPrompt, cleanHistory,
+                userPrompt, images, reasoningEffort, enableTools, traceOut, null);
+    }
+
+    public String runOpenAiNative(
+            String baseUrl, String apiKey, String model,
+            String systemPrompt, JSONArray cleanHistory,
+            String userPrompt, JSONArray images,
+            String reasoningEffort, boolean enableTools,
+            JSONArray traceOut, final EventSink sink) {
 
         JSONArray messages = new JSONArray();
         try {
@@ -59,13 +74,20 @@ public final class OperitAgentExecutor {
         int repeatCount = 0;
 
         for (int round = 0; round < MAX_ROUNDS; round++) {
+            if (sink != null) {
+                sink.onStatus(round == 0 ? "正在思考…" : ("第 " + (round + 1) + " 轮推理中…"));
+            }
+            OperitLlmClient.StreamCallback streamCb = sink == null ? null : new OperitLlmClient.StreamCallback() {
+                public void onDelta(String text) { sink.onDelta(text); }
+                public void onThink(String text) { sink.onThink(text); }
+            };
+
             OperitLlmClient.LlmResponse resp = callWithRetry(
-                    baseUrl, apiKey, model, messages, openAiTools, reasoningEffort, round + 1);
+                    baseUrl, apiKey, model, messages, openAiTools, reasoningEffort, round + 1, streamCb, sink);
             if (!resp.ok) {
                 return resp.error.length() > 0 ? resp.error : "请求失败: 上游无响应";
             }
 
-            // 1. 优先处理标准原生 tool_calls
             if (resp.hasToolCalls() && registry != null) {
                 try {
                     JSONObject assistantMsg = new JSONObject();
@@ -84,6 +106,8 @@ public final class OperitAgentExecutor {
                     String rawArgs = fn == null ? "{}" : fn.optString("arguments", "{}");
                     String toolId = ToolCallParser.normalizeId(rawName, registry.listJson());
 
+                    if (sink != null) sink.onStatus("⚒ 正在执行工具：" + friendlyToolName(toolId) + "…");
+
                     JSONObject argsObj;
                     try {
                         argsObj = new JSONObject(rawArgs.trim().length() == 0 ? "{}" : rawArgs);
@@ -95,15 +119,17 @@ public final class OperitAgentExecutor {
                     JSONObject result;
                     long t0 = System.currentTimeMillis();
                     if (sig.equals(lastSig) && ++repeatCount >= 2) {
-                        result = new JSONObject();
-                        try { result.put("ok", false).put("error", "重复调用相同工具，请直接根据已有结果作答"); }
-                        catch (JSONException ignored) {}
+                        result = makeErr("重复调用相同工具，请直接根据已有结果作答");
                     } else {
                         if (!sig.equals(lastSig)) { lastSig = sig; repeatCount = 0; }
                         result = registry.execute(toolId, argsObj);
                     }
                     long elapsed = System.currentTimeMillis() - t0;
 
+                    if (sink != null) {
+                        boolean ok = result.optBoolean("ok", !result.has("error"));
+                        sink.onStatus((ok ? "✅ " : "⚠️ ") + friendlyToolName(toolId) + " 完成（" + elapsed + "ms）");
+                    }
                     if (traceOut != null) {
                         recordTrace(traceOut, round + 1, toolId, rawName, "native", argsObj, result, elapsed);
                     }
@@ -119,7 +145,6 @@ public final class OperitAgentExecutor {
                 continue;
             }
 
-            // 2. 兜底：若模型不支持原生 tool_calls 而输出了文本工具调用，兼容解析执行
             if (enableTools && registry != null) {
                 List<ToolCallParser.ParsedCall> textCalls = ToolCallParser.parseAll(resp.content, registry.listJson());
                 if (!textCalls.isEmpty()) {
@@ -129,6 +154,7 @@ public final class OperitAgentExecutor {
                     StringBuilder fb = new StringBuilder();
                     for (int ci = 0; ci < textCalls.size(); ci++) {
                         ToolCallParser.ParsedCall c = textCalls.get(ci);
+                        if (sink != null) sink.onStatus("⚒ 正在执行工具：" + friendlyToolName(c.normalizedId) + "…");
                         long t0 = System.currentTimeMillis();
                         JSONObject result = c.hasError()
                                 ? makeErr(c.parseError)
@@ -148,22 +174,38 @@ public final class OperitAgentExecutor {
                 }
             }
 
-            // 3. 最终回答：清理任何残留内部标签并返回
             return sanitizeFinalAnswer(resp.formattedAnswer());
         }
 
         return "已连续执行 " + MAX_ROUNDS + " 轮工具仍未得出最终答复，请简化问题后重试。";
     }
 
+    private static String friendlyToolName(String id) {
+        if ("search_web".equals(id)) return "搜索网页";
+        if ("fetch_web".equals(id)) return "抓取网页";
+        if ("read_file".equals(id)) return "读取文件";
+        if ("write_file".equals(id)) return "写入文件";
+        if ("edit_file".equals(id)) return "编辑文件";
+        if ("delete_file".equals(id)) return "删除文件";
+        if ("list_files".equals(id)) return "列出文件";
+        if ("search_files".equals(id)) return "搜索文件";
+        if ("save_memory".equals(id)) return "保存记忆";
+        if ("search_memory".equals(id)) return "检索记忆";
+        if ("now".equals(id)) return "获取时间";
+        return id;
+    }
+
     private OperitLlmClient.LlmResponse callWithRetry(
             String baseUrl, String apiKey, String model,
-            JSONArray messages, JSONArray openAiTools, String reasoningEffort, int round) {
+            JSONArray messages, JSONArray openAiTools, String reasoningEffort, int round,
+            OperitLlmClient.StreamCallback streamCb, EventSink sink) {
         OperitLlmClient.LlmResponse last = null;
         for (int attempt = 1; attempt <= MAX_RETRY; attempt++) {
-            last = OperitLlmClient.chatWithTools(baseUrl, apiKey, model, messages, openAiTools, reasoningEffort);
+            last = OperitLlmClient.chatWithTools(baseUrl, apiKey, model, messages, openAiTools, reasoningEffort, streamCb);
             if (last.ok || !isRetryable(last)) return last;
             if (attempt < MAX_RETRY) {
                 long backoff = (1L << (attempt - 1)) * 1000L;
+                if (sink != null) sink.onStatus("网络波动，正在自动重试（第 " + (attempt + 1) + " 次）…");
                 if (logger != null) {
                     logger.warn("LLM", "Retryable error (round=" + round + ", attempt=" + attempt
                             + ", code=" + last.httpCode + "), backoff " + backoff + "ms");
@@ -204,8 +246,7 @@ public final class OperitAgentExecutor {
 
     private static String sanitizeFinalAnswer(String text) {
         if (text == null) return "";
-        String out = ToolCallParser.stripToolSyntax(text);
-        return out.trim();
+        return ToolCallParser.stripToolSyntax(text).trim();
     }
 
     private static JSONObject makeErr(String msg) {

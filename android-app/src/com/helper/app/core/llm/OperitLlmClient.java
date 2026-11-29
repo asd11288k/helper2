@@ -5,29 +5,39 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.Charset;
+import java.util.HashMap;
 import java.util.Iterator;
+import java.util.Map;
 
 /**
- * Operit 原生 Function Calling 大模型通信引擎（OpenAI 兼容标准协议）。
- * 1. 自动把 ToolRegistry 工具定义转为标准 OpenAI tools JSON Schema。
- * 2. 完整解析原生 tool_calls、content 与 reasoning_content。
- * 3. 若上游不支持 tools 参数（返回 400/422），自动剥离 tools 降级重试，零感知兜底。
+ * Operit 原生 Function Calling + 真 SSE 流式大模型通信引擎（OpenAI 兼容协议）。
+ * 支持：
+ * 1. 标准 tools JSON Schema + tool_calls 多轮协议（含流式 tool_calls 分片拼接）
+ * 2. 真 SSE 逐字流式（实时回调 onDelta / onThink）
+ * 3. 上游不支持 tools 参数（400/422）时自动剥离降级重试
  */
 public final class OperitLlmClient {
     private static final Charset UTF8 = Charset.forName("UTF-8");
+
+    public interface StreamCallback {
+        void onDelta(String text);
+        void onThink(String text);
+    }
 
     public static final class LlmResponse {
         public final boolean ok;
         public final int httpCode;
         public final String content;
         public final String reasoning;
-        public final JSONArray toolCalls;   // 标准 OpenAI tool_calls 数组
+        public final JSONArray toolCalls;
         public final String error;
 
         public LlmResponse(boolean ok, int httpCode, String content, String reasoning, JSONArray toolCalls, String error) {
@@ -55,9 +65,6 @@ public final class OperitLlmClient {
 
     private OperitLlmClient() {}
 
-    /**
-     * 将 ToolRegistry.listJson() 转换为标准 OpenAI Function Calling tools 数组。
-     */
     public static JSONArray buildOpenAiTools(JSONArray toolDefs) {
         JSONArray tools = new JSONArray();
         if (toolDefs == null) return tools;
@@ -111,14 +118,160 @@ public final class OperitLlmClient {
     public static LlmResponse chatWithTools(
             String baseUrl, String apiKey, String model,
             JSONArray messages, JSONArray openAiTools, String reasoningEffort) {
-        LlmResponse res = sendOnce(baseUrl, apiKey, model, messages, openAiTools, reasoningEffort);
-        // 若上游不支持 tools 参数（常见 400/422），自动剥离 tools 降级重试一次
+        return chatWithTools(baseUrl, apiKey, model, messages, openAiTools, reasoningEffort, null);
+    }
+
+    public static LlmResponse chatWithTools(
+            String baseUrl, String apiKey, String model,
+            JSONArray messages, JSONArray openAiTools, String reasoningEffort, StreamCallback cb) {
+        LlmResponse res = cb != null
+                ? sendStream(baseUrl, apiKey, model, messages, openAiTools, reasoningEffort, cb)
+                : sendOnce(baseUrl, apiKey, model, messages, openAiTools, reasoningEffort);
         if (!res.ok && openAiTools != null && openAiTools.length() > 0
                 && (res.httpCode == 400 || res.httpCode == 422)) {
-            LlmResponse fallback = sendOnce(baseUrl, apiKey, model, messages, null, reasoningEffort);
+            LlmResponse fallback = cb != null
+                    ? sendStream(baseUrl, apiKey, model, messages, null, reasoningEffort, cb)
+                    : sendOnce(baseUrl, apiKey, model, messages, null, reasoningEffort);
             if (fallback.ok) return fallback;
         }
         return res;
+    }
+
+    private static LlmResponse sendStream(
+            String baseUrl, String apiKey, String model,
+            JSONArray messages, JSONArray openAiTools, String reasoningEffort, StreamCallback cb) {
+        HttpURLConnection conn = null;
+        try {
+            JSONObject req = new JSONObject();
+            req.put("model", model);
+            req.put("stream", true);
+            req.put("messages", messages);
+            if (openAiTools != null && openAiTools.length() > 0) {
+                req.put("tools", openAiTools);
+                req.put("tool_choice", "auto");
+            }
+            if (reasoningEffort != null && reasoningEffort.length() > 0) {
+                req.put("reasoning_effort", reasoningEffort);
+            }
+
+            URL url = new URL(Upstream.chatUrl(baseUrl));
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("POST");
+            conn.setConnectTimeout(20000);
+            conn.setReadTimeout(120000);
+            conn.setDoOutput(true);
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            conn.setRequestProperty("Accept", "text/event-stream");
+            if (apiKey != null && apiKey.length() > 0) {
+                conn.setRequestProperty("Authorization", "Bearer " + apiKey);
+            }
+            OutputStream os = conn.getOutputStream();
+            try { os.write(req.toString().getBytes(UTF8)); } finally { os.close(); }
+
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) {
+                String raw = readAll(conn.getErrorStream());
+                String detail = raw.length() > 260 ? raw.substring(0, 260) : raw;
+                return new LlmResponse(false, code, "", "", null, "请求失败: HTTP " + code + " " + detail);
+            }
+
+            String ctype = conn.getContentType();
+            if (ctype != null && ctype.toLowerCase().indexOf("application/json") >= 0) {
+                // 上游无视 stream:true 直接返回了完整 JSON
+                String raw = readAll(conn.getInputStream());
+                LlmResponse parsed = parseNonStreamJson(code, raw);
+                if (parsed.ok && cb != null) {
+                    if (parsed.reasoning.length() > 0) cb.onThink(parsed.reasoning);
+                    if (parsed.content.length() > 0) cb.onDelta(parsed.content);
+                }
+                return parsed;
+            }
+
+            StringBuilder contentBuf = new StringBuilder();
+            StringBuilder reasonBuf = new StringBuilder();
+            Map<Integer, StringBuilder> tcIds = new HashMap<Integer, StringBuilder>();
+            Map<Integer, StringBuilder> tcNames = new HashMap<Integer, StringBuilder>();
+            Map<Integer, StringBuilder> tcArgs = new HashMap<Integer, StringBuilder>();
+            int maxTcIdx = -1;
+
+            BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), UTF8));
+            String line;
+            while ((line = br.readLine()) != null) {
+                String trimmed = line.trim();
+                if (!trimmed.startsWith("data:")) continue;
+                String data = trimmed.substring(5).trim();
+                if (data.length() == 0 || "[DONE]".equals(data)) continue;
+                try {
+                    JSONObject chunk = new JSONObject(data);
+                    JSONArray choices = chunk.optJSONArray("choices");
+                    if (choices == null || choices.length() == 0) continue;
+                    JSONObject delta = choices.getJSONObject(0).optJSONObject("delta");
+                    if (delta == null) continue;
+
+                    if (!delta.isNull("reasoning_content")) {
+                        String rc = delta.optString("reasoning_content", "");
+                        if (rc.length() > 0) {
+                            reasonBuf.append(rc);
+                            if (cb != null) cb.onThink(rc);
+                        }
+                    }
+                    if (!delta.isNull("content")) {
+                        String ct = delta.optString("content", "");
+                        if (ct.length() > 0) {
+                            contentBuf.append(ct);
+                            if (cb != null) cb.onDelta(ct);
+                        }
+                    }
+                    JSONArray tcs = delta.optJSONArray("tool_calls");
+                    if (tcs != null) {
+                        for (int i = 0; i < tcs.length(); i++) {
+                            JSONObject tc = tcs.optJSONObject(i);
+                            if (tc == null) continue;
+                            int idx = tc.optInt("index", i);
+                            if (idx > maxTcIdx) maxTcIdx = idx;
+                            if (!tcIds.containsKey(idx)) tcIds.put(idx, new StringBuilder());
+                            if (!tcNames.containsKey(idx)) tcNames.put(idx, new StringBuilder());
+                            if (!tcArgs.containsKey(idx)) tcArgs.put(idx, new StringBuilder());
+                            String idPart = tc.optString("id", "");
+                            if (idPart.length() > 0) tcIds.get(idx).append(idPart);
+                            JSONObject fn = tc.optJSONObject("function");
+                            if (fn != null) {
+                                String np = fn.optString("name", "");
+                                if (np.length() > 0) tcNames.get(idx).append(np);
+                                String ap = fn.optString("arguments", "");
+                                if (ap.length() > 0) tcArgs.get(idx).append(ap);
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
+            br.close();
+
+            JSONArray mergedCalls = null;
+            if (maxTcIdx >= 0) {
+                mergedCalls = new JSONArray();
+                for (int i = 0; i <= maxTcIdx; i++) {
+                    if (!tcNames.containsKey(i)) continue;
+                    String fnName = tcNames.get(i).toString().trim();
+                    if (fnName.length() == 0) continue;
+                    String idVal = tcIds.containsKey(i) && tcIds.get(i).length() > 0
+                            ? tcIds.get(i).toString() : ("call_" + i);
+                    String argVal = tcArgs.containsKey(i) ? tcArgs.get(i).toString() : "{}";
+                    JSONObject fnObj = new JSONObject().put("name", fnName).put("arguments", argVal);
+                    mergedCalls.put(new JSONObject().put("id", idVal).put("type", "function").put("function", fnObj));
+                }
+            }
+
+            if (contentBuf.length() == 0 && reasonBuf.length() == 0
+                    && (mergedCalls == null || mergedCalls.length() == 0)) {
+                return new LlmResponse(false, code, "", "", null, "AI返回空内容");
+            }
+            return new LlmResponse(true, code, contentBuf.toString(), reasonBuf.toString(), mergedCalls, "");
+        } catch (Exception e) {
+            return new LlmResponse(false, 0, "", "", null, "请求失败: " + e.getMessage());
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
     }
 
     private static LlmResponse sendOnce(
@@ -158,29 +311,32 @@ public final class OperitLlmClient {
                 String detail = raw.length() > 260 ? raw.substring(0, 260) : raw;
                 return new LlmResponse(false, code, "", "", null, "请求失败: HTTP " + code + " " + detail);
             }
-
-            JSONObject root = new JSONObject(raw);
-            JSONArray choices = root.optJSONArray("choices");
-            if (choices == null || choices.length() == 0) {
-                return new LlmResponse(false, code, "", "", null, "AI返回空内容");
-            }
-            JSONObject msg = choices.getJSONObject(0).optJSONObject("message");
-            if (msg == null) {
-                return new LlmResponse(false, code, "", "", null, "AI返回空内容");
-            }
-            String content = msg.isNull("content") ? "" : msg.optString("content", "");
-            String reasoning = msg.isNull("reasoning_content") ? "" : msg.optString("reasoning_content", "");
-            JSONArray toolCalls = msg.optJSONArray("tool_calls");
-            if (content.trim().length() == 0 && reasoning.trim().length() == 0
-                    && (toolCalls == null || toolCalls.length() == 0)) {
-                return new LlmResponse(false, code, "", "", null, "AI返回空内容");
-            }
-            return new LlmResponse(true, code, content, reasoning, toolCalls, "");
+            return parseNonStreamJson(code, raw);
         } catch (Exception e) {
             return new LlmResponse(false, 0, "", "", null, "请求失败: " + e.getMessage());
         } finally {
             if (conn != null) conn.disconnect();
         }
+    }
+
+    private static LlmResponse parseNonStreamJson(int code, String raw) throws JSONException {
+        JSONObject root = new JSONObject(raw);
+        JSONArray choices = root.optJSONArray("choices");
+        if (choices == null || choices.length() == 0) {
+            return new LlmResponse(false, code, "", "", null, "AI返回空内容");
+        }
+        JSONObject msg = choices.getJSONObject(0).optJSONObject("message");
+        if (msg == null) {
+            return new LlmResponse(false, code, "", "", null, "AI返回空内容");
+        }
+        String content = msg.isNull("content") ? "" : msg.optString("content", "");
+        String reasoning = msg.isNull("reasoning_content") ? "" : msg.optString("reasoning_content", "");
+        JSONArray toolCalls = msg.optJSONArray("tool_calls");
+        if (content.trim().length() == 0 && reasoning.trim().length() == 0
+                && (toolCalls == null || toolCalls.length() == 0)) {
+            return new LlmResponse(false, code, "", "", null, "AI返回空内容");
+        }
+        return new LlmResponse(true, code, content, reasoning, toolCalls, "");
     }
 
     private static String readAll(InputStream in) throws Exception {

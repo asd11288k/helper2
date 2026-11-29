@@ -48,7 +48,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.2.1";
+    public static final String KERNEL_VERSION = "1.2.2";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 全面适配 Operit v2.0 内核的架构能力手册。 */
@@ -245,6 +245,11 @@ public final class LocalGateway {
                 }
             }
             byte[] body = len > 0 ? readBody(in, len) : new byte[0];
+            if ("POST".equals(method) && path.startsWith("/agents/") && path.endsWith("/chat_stream")) {
+                String aid = path.substring("/agents/".length(), path.length() - "/chat_stream".length());
+                handleChatStream(s.getOutputStream(), aid, body);
+                return;
+            }
             Response resp = route(method, path, parseQuery(rawQuery), body);
             OutputStream os = s.getOutputStream();
             os.write(("HTTP/1.1 " + resp.code + " " + reason(resp.code) + "\r\n"
@@ -366,6 +371,8 @@ public final class LocalGateway {
         }
         if ("/logs".equals(path)) return logsRoute(method, query);
         if ("/backup".equals(path)) return backupRoute(method, body);
+        if ("/workspace/files".equals(path)) return workspaceFilesRoute(method, query);
+        if ("/workspace/file".equals(path)) return workspaceFileItemRoute(method, query);
         if ("/memory".equals(path)) return memoryRoute(method, null, body);
         if (path.startsWith("/memory/")) return memoryRoute(method, path.substring("/memory/".length()), body);
         if ("/attachments".equals(path)) {
@@ -553,6 +560,236 @@ public final class LocalGateway {
             return json(200, o);
         }
         return err(405, "method not allowed");
+    }
+
+    private void writeSseEvent(OutputStream os, String event, JSONObject data) {
+        try {
+            String frame = "event: " + event + "\ndata: " + data.toString() + "\n\n";
+            os.write(frame.getBytes(UTF8));
+            os.flush();
+        } catch (Exception ignored) {}
+    }
+
+    private void handleChatStream(final OutputStream os, String id, byte[] body) {
+        try {
+            os.write(("HTTP/1.1 200 OK\r\n"
+                    + "Content-Type: text/event-stream; charset=utf-8\r\n"
+                    + "Cache-Control: no-cache\r\n"
+                    + "Connection: close\r\n\r\n").getBytes(ASCII));
+            os.flush();
+        } catch (Exception e) { return; }
+
+        long t0 = System.currentTimeMillis();
+        JSONObject data = parse(body);
+        if (data == null) {
+            try { writeSseEvent(os, "error", new JSONObject().put("error", "bad json")); } catch (JSONException ignored) {}
+            return;
+        }
+        String prompt = data.optString("prompt", "").trim();
+        final JSONArray images = attachmentManager.inspectAndNormalizeImages(data.optJSONArray("images"));
+        if (prompt.length() == 0 && images != null && images.length() > 0) {
+            prompt = "请仔细查看我附带的图片，说明图片内容并回答可能的问题。";
+        }
+        if (prompt.length() == 0) {
+            try { writeSseEvent(os, "error", new JSONObject().put("error", "prompt required")); } catch (JSONException ignored) {}
+            return;
+        }
+
+        String channelId = data.optString("channelId", "");
+        String model = data.optString("model", "");
+        String sessionId = data.optString("sessionId", "");
+        JSONArray activeSkillNames = data.optJSONArray("skills");
+        String skillPrompt = "";
+        if (skills != null) {
+            if (activeSkillNames != null && activeSkillNames.length() > 0) skillPrompt = skills.promptForNames(activeSkillNames);
+            if (skillPrompt.length() == 0) skillPrompt = skills.promptFor(prompt);
+        }
+        JSONObject prefs = configStore.readPrefsJson();
+        String effort = normalizeEffort(data.optString("reasoningEffort", prefs.optString("reasoningEffort", "high")));
+        boolean paramOn = configStore.prefBoolean("reasoningParamOn", false);
+        OpenAiClient.setReasoningEffort(paramOn ? effort : "");
+
+        JSONObject snapshot;
+        synchronized (store) {
+            JSONObject a = store.find(id);
+            if (a == null) {
+                try { writeSseEvent(os, "error", new JSONObject().put("error", "agent not found")); } catch (JSONException ignored) {}
+                return;
+            }
+            JSONObject s1 = store.findSession(id, sessionId);
+            JSONArray m = s1 == null ? new JSONArray() : s1.optJSONArray("messages");
+            JSONArray copy = new JSONArray();
+            if (m != null) for (int i = 0; i < m.length(); i++) copy.put(m.opt(i));
+            snapshot = new JSONObject();
+            try {
+                snapshot.put("messages", copy);
+                snapshot.put("setting", a.optString("setting", ""));
+                snapshot.put("name", a.optString("name", "小助手"));
+            } catch (JSONException ignored) {}
+            store.appendMessage(id, sessionId, "user", prompt);
+        }
+
+        String setting = snapshot.optString("setting", "");
+        String agentName = snapshot.optString("name", "小助手");
+        final String upPrompt = stripZeroWidth(prompt);
+        final JSONArray hist = ContextManager.prepareHistory(snapshot.optJSONArray("messages"), ContextManager.DEFAULT_MAX_HISTORY_CHARS);
+
+        String effectiveChannel = (channelId.length() == 0) ? (channels == null ? "builtin" : channels.defaultId()) : channelId;
+        String effectiveModel = model;
+        if (effectiveModel.length() == 0 && channels != null) {
+            JSONObject c = channels.find(effectiveChannel);
+            if (c != null) effectiveModel = c.optString("model", "");
+        }
+        configStore.rememberLastChannel(effectiveChannel, effectiveModel);
+
+        String attachSummary = attachmentManager.summaryForPrompt(images);
+        String recalledMem = memoryStore.recallForPrompt(upPrompt, 3);
+        PromptContext pctx = buildPromptContext(
+                id, agentName, setting, sessionId, effectiveChannel, effectiveModel,
+                skillPrompt, attachSummary, recalledMem, effort, paramOn);
+        final SystemPromptEngine.AssemblyResult assembled = promptEngine.assemble(pctx);
+        String protocol = pctx.protocol;
+
+        if (configStore.prefBoolean("promptHistoryOn", false)) {
+            JSONArray reqView = ProtocolViewBuilder.buildMessagesView(protocol, assembled.systemText, hist, upPrompt);
+            promptAudit.record(sessionId, protocol, assembled.systemText, assembled.segmentsJson,
+                    reqView, setting, upPrompt, hist, effectiveChannel, effectiveModel);
+        }
+
+        final JSONArray toolTrace = new JSONArray();
+        boolean loopOn = configStore.prefBoolean("agentLoop", true);
+        String answer;
+
+        OperitAgentExecutor.EventSink sink = new OperitAgentExecutor.EventSink() {
+            public void onStatus(String message) {
+                try { writeSseEvent(os, "status", new JSONObject().put("text", message)); } catch (JSONException ignored) {}
+            }
+            public void onThink(String chunk) {
+                try { writeSseEvent(os, "think", new JSONObject().put("text", chunk)); } catch (JSONException ignored) {}
+            }
+            public void onDelta(String chunk) {
+                try { writeSseEvent(os, "delta", new JSONObject().put("text", chunk)); } catch (JSONException ignored) {}
+            }
+        };
+
+        if ("openai".equals(protocol)) {
+            String baseUrl = "", apiKey = "", chosenModel = effectiveModel, chErr = null;
+            if (channels == null) {
+                baseUrl = settings.baseUrl(); apiKey = settings.apiKey(); chosenModel = settings.model();
+            } else {
+                JSONObject ch = channels.find(effectiveChannel);
+                if (ch == null) chErr = "未配置上游：所选渠道不存在，请到设置里重新选择";
+                else if (!ch.optBoolean("enabled", true)) chErr = "未配置上游：该渠道已停用";
+                else {
+                    baseUrl = ch.optString("baseUrl", "");
+                    apiKey = ch.optString("apiKey", "");
+                    chosenModel = pickChannelModel(ch, model);
+                }
+            }
+            if (chErr != null) answer = chErr;
+            else if (baseUrl.length() == 0 || chosenModel == null || chosenModel.length() == 0) {
+                answer = "未配置上游：请在设置里补全该渠道的 Base URL 和模型名";
+            } else {
+                answer = operitExecutor.runOpenAiNative(
+                        baseUrl, apiKey, chosenModel,
+                        assembled.systemText, hist, upPrompt, images,
+                        paramOn ? effort : "", loopOn, toolTrace, sink);
+            }
+        } else {
+            sink.onStatus("正在思考…");
+            if (loopOn) {
+                answer = agentRuntime.run(upPrompt, new AgentRuntime.UpstreamInvoker() {
+                    public String invoke(String p, JSONArray extra) {
+                        return callUpstreamWithSystem(channelId, p, hist, assembled.systemText, model, images, extra);
+                    }
+                }, toolTrace);
+            } else {
+                answer = routeChatWithSystem(channelId, upPrompt, hist, assembled.systemText, model, images);
+            }
+            if (!isFailureAnswer(answer)) sink.onDelta(answer);
+        }
+
+        boolean failed = isFailureAnswer(answer);
+        long elapsedMs = failed ? 0 : (System.currentTimeMillis() - t0);
+        String persisted = failed
+                ? "（本轮回答未完成：" + briefFail(answer) + "；用户的问题已保留在上下文，请勿假装已经回答过）"
+                : answer;
+        JSONObject done = new JSONObject();
+        try {
+            done.put("answer", answer).put("elapsedMs", elapsedMs);
+            synchronized (store) {
+                store.appendMessage(id, sessionId, "assistant", persisted, elapsedMs);
+                if (!failed) maybeAutoTitleSession(id, sessionId, upPrompt);
+                JSONObject a2 = store.find(id);
+                if (a2 != null) done.put("agent", publicAgent(a2));
+            }
+            if (toolTrace.length() > 0) done.put("toolCalls", toolTrace);
+        } catch (JSONException ignored) {}
+        writeSseEvent(os, "done", done);
+    }
+
+    /** 首轮对话自动生成简洁会话标题（仅当会话仍为默认名称时触发）。 */
+    private void maybeAutoTitleSession(String agentId, String sessionId, String userPrompt) {
+        try {
+            JSONObject s = store.findSession(agentId, sessionId);
+            if (s == null) return;
+            String curName = s.optString("name", "").trim();
+            boolean isDefault = curName.length() == 0 || "会话".equals(curName) || "新会话".equals(curName)
+                    || curName.matches("^会话\s*\d+$");
+            if (!isDefault) return;
+            String clean = userPrompt == null ? "" : userPrompt.replaceAll("\s+", " ").trim();
+            if (clean.length() < 2) return;
+            String title = clean.length() > 12 ? clean.substring(0, 12) + "…" : clean;
+            store.renameSession(agentId, s.optString("id", sessionId), title);
+        } catch (Exception ignored) {}
+    }
+
+    private Response memorizeSession(String aid, String sid) {
+        StringBuilder sb = new StringBuilder();
+        String title = "对话记忆";
+        synchronized (store) {
+            JSONObject s = store.findSession(aid, sid);
+            if (s == null) return err(404, "session not found");
+            title = s.optString("name", "对话记忆");
+            JSONArray msgs = s.optJSONArray("messages");
+            if (msgs == null || msgs.length() == 0) return err(400, "当前会话为空，无可提炼内容");
+            int start = Math.max(0, msgs.length() - 6);
+            for (int i = start; i < msgs.length(); i++) {
+                JSONObject m = msgs.optJSONObject(i);
+                if (m == null) continue;
+                String r = "user".equals(m.optString("role", "")) ? "用户" : "AI";
+                String c = stripZeroWidth(m.optString("content", "")).replace('
+', ' ').trim();
+                if (c.length() > 140) c = c.substring(0, 140) + "…";
+                if (c.length() > 0) sb.append(r).append("：").append(c).append("\n");
+            }
+        }
+        JSONObject saved = memoryStore.saveMemory(title, sb.toString().trim(), "对话沉淀");
+        if (saved == null) return err(400, "提炼失败");
+        JSONObject out = new JSONObject();
+        try { out.put("ok", true).put("memory", saved); } catch (JSONException ignored) {}
+        return json(200, out);
+    }
+
+    private Response workspaceFilesRoute(String method, Map<String, String> query) {
+        if (!"GET".equals(method)) return err(405, "method not allowed");
+        try {
+            return json(200, workspaceFs.listFiles(query.get("dir")));
+        } catch (Exception e) {
+            return err(400, e.getMessage());
+        }
+    }
+
+    private Response workspaceFileItemRoute(String method, Map<String, String> query) {
+        String p = query.get("path");
+        if (p == null || p.trim().length() == 0) return err(400, "path required");
+        try {
+            if ("GET".equals(method)) return json(200, workspaceFs.readFile(p, 1, 300));
+            if ("DELETE".equals(method)) return json(200, workspaceFs.deleteFile(p));
+            return err(405, "method not allowed");
+        } catch (Exception e) {
+            return err(400, e.getMessage());
+        }
     }
 
     private Response memoryRoute(String method, String rest, byte[] body) {
@@ -792,6 +1029,13 @@ public final class LocalGateway {
                 try { o.put("ok", true).put("agent", publicAgent(store.find(id))); } catch (JSONException ignored) {}
                 return json(200, o);
             }
+        }
+        if (rest.endsWith("/memorize")) {
+            if (!"POST".equals(method)) return err(405, "method not allowed");
+            String id = rest.substring(0, rest.length() - "/memorize".length());
+            JSONObject d = parse(body);
+            String sid = d == null ? "" : d.optString("sessionId", "");
+            return memorizeSession(id, sid);
         }
         if (rest.endsWith("/chat")) {
             if (!"POST".equals(method)) return err(405, "method not allowed");
@@ -1091,6 +1335,7 @@ public final class LocalGateway {
             o.put("answer", answer);
             synchronized (store) {
                 store.appendMessage(id, sessionId, "assistant", persisted, elapsedMs);
+                if (!failed) maybeAutoTitleSession(id, sessionId, upPrompt);
                 JSONObject a2 = store.find(id);
                 if (a2 != null) o.put("agent", publicAgent(a2));
             }
