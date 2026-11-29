@@ -346,6 +346,21 @@
   .ws-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
   .ws-row:last-child { border-bottom: none; }
   #wsPreviewModal { position: fixed; inset: 0; z-index: 92; background: rgba(15,23,42,.45); display: none; align-items: center; justify-content: center; padding: 16px; }
+  :root { --chatFontSize: 15px; }
+  .msg { font-size: var(--chatFontSize); }
+  #chatHeader button { padding: 5px 8px; font-size: 12px; }
+  #appToast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%) translateY(12px); z-index: 120; background: rgba(15,23,42,.88); color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 13px; pointer-events: none; opacity: 0; transition: opacity .18s ease, transform .18s ease; max-width: 82vw; text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,.22); }
+  #appToast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #imgLightbox { position: fixed; inset: 0; z-index: 110; background: rgba(0,0,0,.88); display: none; align-items: center; justify-content: center; padding: 16px; }
+  #imgLightbox img { max-width: 100%; max-height: 90vh; border-radius: 10px; object-fit: contain; }
+  #chatSearchBar { display: none; align-items: center; gap: 6px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); flex-shrink: 0; }
+  #chatSearchBar input { flex: 1; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); font-size: 13px; }
+  .msg.search-hit { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .quick-starter { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 28px 12px 12px; }
+  .qs-pill { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 999px; padding: 7px 14px; font-size: 13px; cursor: pointer; box-shadow: 0 2px 6px rgba(15,23,42,.05); }
+  .font-seg { display: flex; gap: 6px; }
+  .font-seg button { border: 1px solid var(--line); background: var(--panel2); color: var(--text); border-radius: 8px; padding: 5px 12px; font-size: 12px; cursor: pointer; }
+  .font-seg button.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
   #toolTestModal, #backupModal { position: fixed; inset: 0; z-index: 90; background: rgba(15,23,42,.45); display: none; align-items: center; justify-content: center; padding: 16px; }
   .m-box { width: 100%; max-width: 440px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: 0 12px 32px rgba(0,0,0,.22); }
   .m-box textarea { width: 100%; box-sizing: border-box; margin: 8px 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); font-size: 12px; font-family: monospace; }
@@ -586,10 +601,17 @@
           <div id="agentName"></div>
           <div id="agentSetting"></div>
         </div>
+        <button id="chatSearchBtn" title="搜索本会话消息">搜</button>
         <button id="memorizeBtn" title="提炼当前对话存入长期记忆">存记忆</button>
         <button id="editAgentBtn">编辑</button>
         <button id="clearChatBtn">清除消息</button>
         <button id="delAgentBtn">删除会话</button>
+      </div>
+      <div id="chatSearchBar">
+        <input id="chatSearchInput" placeholder="搜索本会话聊天记录…" />
+        <span id="chatSearchStat" style="font-size:11px;color:var(--sub);white-space:nowrap"></span>
+        <button id="chatSearchNext" class="btn ghost small">下一条</button>
+        <button id="chatSearchClose" class="btn ghost small">关</button>
       </div>
       <div id="chat"></div>
        <div id="bar">
@@ -682,6 +704,15 @@
             <button id="themeDarkBtn">☾ 深色</button>
           </div>
           <div id="themeHint"></div>
+          <div class="opt-row">
+            <div><div style="font-size:14px;font-weight:600">阅读字号</div>
+              <div class="tip">独立调节聊天气泡字体大小，不受系统大字体撑爆影响。</div></div>
+            <div class="font-seg">
+              <button id="fsSmall">小</button>
+              <button id="fsNormal" class="on">标准</button>
+              <button id="fsLarge">大</button>
+            </div>
+          </div>
           <div style="font-size:13px;font-weight:600;margin-top:14px">主题色</div>
           <div class="tip">改变顶栏、按钮、选中态、边框与用户气泡等所有主题色；深色模式下自动使用更深的同色系，避免刺眼。</div>
           <div id="accentChoices"></div>
@@ -710,7 +741,7 @@
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
           <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.1.45</span></div>
-          <div class="about-row"><span class="k">内核架构</span><span class="v" id="aboutKernel">Operit Core 1.2.2</span></div>
+          <div class="about-row"><span class="k">内核架构</span><span class="v" id="aboutKernel">Operit Core 1.2.3</span></div>
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
               <div class="tip">一键导出/导入智能体、技能、插件与设定（不含 API 密钥）。</div></div>
@@ -971,6 +1002,8 @@
     <button id="mmRegen">重新生成</button>
     <button id="mmDel" class="mm-del">删除</button>
   </div>
+  <div id="appToast"></div>
+  <div id="imgLightbox"><img id="imgLightboxSrc" alt="" /></div>
   <div id="wsPreviewModal">
     <div class="m-box">
       <div style="font-size:15px;font-weight:600" id="wsPrevTitle">文件预览</div>
@@ -1083,7 +1116,7 @@ let currentTheme = 'light';
 // ---------- v1.1.30 #1：主题色（accent）预设 ----------
 // 每色备 light/dark 两套；用户背景 --user 与光晕 --accent-glow 一并跟随，深色用更深的同色系避免刺眼。
 const ACCENT_PRESETS = [   // v1.1.42 #4：废翡翠绿→酸橙；按色相光谱排序（红橙黄柠檬酸橙绿薄荷 水蓝蔚蓝蓝紫玫红）
-  { id: 'red',     name: '红',     light: '#ef4444', dark: '#dc2626' },
+  { id: 'red',     name: '红',     light: '#c81e1e', dark: '#991b1b' },
   { id: 'orange',  name: '橙',     light: '#f97316', dark: '#ea580c' },
   { id: 'yellow',  name: '黄',     light: '#eab308', dark: '#ca8a04' },
   { id: 'lemon',   name: '柠檬黄', light: '#fde047', dark: '#facc15' },
@@ -1305,7 +1338,9 @@ function renderAnswerInto(bubble, parsed, progress, toolCalls) {
       toolsBox.appendChild(row);
     });
   } else { toolsBox.style.display = 'none'; toolsBox.textContent = ''; }
-  ansBox.textContent = progress === undefined ? parsed.body : progress;
+  const bodyTxt = progress === undefined ? parsed.body : progress;
+  if (ansBox.dataset) ansBox.dataset.rawText = bodyTxt;
+  setBubbleText(ansBox, bodyTxt);
 }
 function brief(text, limit) {
   if (!text) return '';
@@ -1389,7 +1424,7 @@ function closeMsgMenu() {
 function msgMenuText() {
   if (!msgMenuBubble) return '';
   const ans = msgMenuBubble.querySelector('.ans');
-  const raw = ans ? (ans.textContent || '') : ((msgMenuBubble.textContent || '').trim());
+  const raw = ans ? ((ans.dataset && ans.dataset.rawText) || ans.textContent || '') : ((msgMenuBubble.textContent || '').trim());
   // v1.1.20 #3：去掉零宽激活标记，复制/编辑得到的是干净文本（不含 \u200b）
   return raw.replace(/\u200b/g, '');
 }
@@ -1398,6 +1433,7 @@ function msgMenuText() {
 function renderSafeMarkdown(raw) {
   const s = String(raw || '');
   const blocks = [];
+  const links = [];
   let tmp = s.replace(/```([a-zA-Z0-9_+-]*)\n?([\s\S]*?)```/g, function(_, lang, code) {
     const idx = blocks.length;
     blocks.push(code);
@@ -1405,12 +1441,30 @@ function renderSafeMarkdown(raw) {
   });
   let out = escHtml(tmp);
   out = out.replace(/@\u200b([^\u200b]+)\u200b/g, '<span class="hl">@$1</span>');
-  out = out.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g,
-    '<a class="md-link" href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-  out = out.replace(/^#{1,3}\s+(.+)$/gm, '<div class="md-h">$1</div>');
-  out = out.replace(/^&gt;\s?(.*)$/gm, '<div class="md-bq">$1</div>');
+  // 1) Markdown 链接 [title](https://...)
+  out = out.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)<>"']+)\)/g, function(_, label, url) {
+    const idx = links.length;
+    links.push('<a class="md-link" href="' + url + '" data-href="' + url + '">' + label + '</a>');
+    return '@@MDLINK_' + idx + '@@';
+  });
+  // 2) 加粗与行内代码（先处理加粗，确保 **https://...** 内裸链接也能独立识别）
   out = out.replace(/`([^`\n]+)`/g, '<code class="md-code">$1</code>');
   out = out.replace(/\*\*([^\n*]+?)\*\*/g, '<strong>$1</strong>');
+  // 3) 裸 URL 自动转为可点击蓝链（剔除末尾常见中文/英文标点）
+  out = out.replace(/(https?:\/\/[A-Za-z0-9._~:\/?#\[\]@!$&'()*+,;=%\-]+)/g, function(url) {
+    let clean = url;
+    let tail = '';
+    while (clean.length > 8 && /[.,;!?）)。，；！？》」】]$/.test(clean)) {
+      tail = clean.slice(-1) + tail;
+      clean = clean.slice(0, -1);
+    }
+    return '<a class="md-link" href="' + clean + '" data-href="' + clean + '">' + clean + '</a>' + tail;
+  });
+  // 还原 Markdown 链接占位
+  for (let i = 0; i < links.length; i++) out = out.replace('@@MDLINK_' + i + '@@', links[i]);
+  // 标题与引用块
+  out = out.replace(/^#{1,3}\s+(.+)$/gm, '<div class="md-h">$1</div>');
+  out = out.replace(/^&gt;\s?(.*)$/gm, '<div class="md-bq">$1</div>');
   for (let i = 0; i < blocks.length; i++) {
     const codeHtml = '<div class="md-pre-wrap"><button class="md-copy-btn" data-cb="' + i + '">复制</button><pre class="md-pre">' + escHtml(blocks[i]) + '</pre></div>';
     out = out.replace('@@CODEBLOCK_' + i + '@@', codeHtml);
@@ -1420,7 +1474,7 @@ function renderSafeMarkdown(raw) {
 function setBubbleText(d, text) {
   const s = String(text || '');
   const isAi = d && d.className && (d.className.indexOf('ai') >= 0 || d.className.indexOf('ans') >= 0);
-  if (isAi && (s.indexOf('**') >= 0 || s.indexOf('`') >= 0 || s.indexOf('](') >= 0 || /^#{1,3}\s|^>\s/m.test(s))) {
+  if (isAi && (s.indexOf('**') >= 0 || s.indexOf('`') >= 0 || s.indexOf('http://') >= 0 || s.indexOf('https://') >= 0 || s.indexOf('](') >= 0 || /^#{1,3}\s|^>\s/m.test(s))) {
     const r = renderSafeMarkdown(s);
     d.innerHTML = r.html;
     if (d.querySelectorAll) {
@@ -1431,6 +1485,16 @@ function setBubbleText(d, text) {
           copyTextSafe(r.blocks[idx] || '', btn);
         });
       });
+      d.querySelectorAll('a.md-link').forEach(a => {
+        a.addEventListener('click', ev => {
+          ev.stopPropagation();
+          const href = a.getAttribute('data-href') || a.getAttribute('href') || '';
+          if (href && window.AppBridge && AppBridge.openUrl) {
+            ev.preventDefault();
+            AppBridge.openUrl(href);
+          }
+        });
+      });
     }
     return;
   }
@@ -1438,13 +1502,7 @@ function setBubbleText(d, text) {
   d.innerHTML = escHtml(s).replace(/@\u200b([^\u200b]+)\u200b/g, '<span class="hl">@$1</span>');
 }
 function copyMsgText(text) {
-  try {
-    const ta = document.createElement('textarea');
-    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-    document.body.appendChild(ta); ta.select();
-    if (document.execCommand) document.execCommand('copy');
-    ta.remove();
-  } catch (e) { /* 部分 WebView 不支持剪贴板，忽略 */ }
+  copyTextSafe(text, null);
 }
 async function deleteHistoryMessage(idx) {
   if (!currentId || !Number.isFinite(idx)) return;
@@ -2841,6 +2899,13 @@ function updateAttachHint() {
     chip.className = 'att-chip';
     chip.innerHTML = '<img class="att-thumb" src="' + escHtml(img.data) + '" alt="" />' +
       '<span class="att-name">' + escHtml(img.name || '图片') + '</span>';
+    const th = chip.querySelector && chip.querySelector('.att-thumb');
+    if (th) th.addEventListener('click', () => {
+      if ($('imgLightboxSrc') && $('imgLightbox')) {
+        $('imgLightboxSrc').src = img.data;
+        $('imgLightbox').style.display = 'flex';
+      }
+    });
     const del = document.createElement('button');
     del.className = 'att-del'; del.textContent = '×'; del.title = '取消这张图片';
     del.addEventListener('click', () => { pendingImages.splice(idx, 1); updateAttachHint(); });
@@ -3141,7 +3206,7 @@ async function loadAbout() {
     $('aboutVersion').textContent = d.version || '1.1.45';
     fetch(API + '/runtime/info').then(r2 => r2.ok ? r2.json() : null).then(rt => {
       if (rt && $('aboutKernel')) {
-        $('aboutKernel').textContent = 'Operit Core ' + (rt.kernelVersion || '1.2.2') +
+        $('aboutKernel').textContent = 'Operit Core ' + (rt.kernelVersion || '1.2.3') +
           ' · ' + (rt.toolsCount || 0) + ' 工具 · ' + (rt.enabledPluginsCount || 0) + '/' + (rt.pluginsCount || 0) + ' 插件';
       }
     }).catch(() => {});
@@ -3610,14 +3675,31 @@ function collectActiveSkills(text) {
  *  ② 对话历史（逐条，标明用户/AI）
  *  ③ 本轮消息（用户真正输入的那条，永远在最后）
  *  外壳伪装轮（后端已标 shell=true）不再单独成段，因其内容已完整包含在 ① 中。 */
+let toastTimer = null;
+function showToast(msg) {
+  const el = $('appToast');
+  if (!el) return;
+  el.textContent = String(msg || '');
+  el.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+}
+function haptic(ms) {
+  try { if (window.AppBridge && AppBridge.vibrate) AppBridge.vibrate(ms || 10); } catch (e) {}
+}
 function copyTextSafe(txt, btn) {
   const s = String(txt || '');
   const done = () => {
+    haptic(10);
+    showToast('已复制到剪贴板');
     if (!btn) return;
     const old = btn.textContent;
     btn.textContent = '已复制';
     setTimeout(() => { btn.textContent = old; }, 1200);
   };
+  if (window.AppBridge && AppBridge.copyText) {
+    try { AppBridge.copyText(s); done(); return; } catch (e) {}
+  }
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(s).then(done).catch(() => done());
   } else {
@@ -3870,7 +3952,7 @@ function topmostFloat() {
   return (modalEl && modalEl.style.display === 'flex') || isPageVisible($('msgEdit')) ||
     isPageVisible($('msgMenu')) || isPageVisible($('modelPicker')) || isPageVisible($('chForm')) ||
     isPageVisible($('skForm')) || (channelPicker && channelPicker.style.display === 'block') ||
-    isPageVisible($('notifyModal')) || isPageVisible($('toolTestModal')) || isPageVisible($('backupModal')) || isPageVisible($('wsPreviewModal'));
+    isPageVisible($('notifyModal')) || isPageVisible($('toolTestModal')) || isPageVisible($('backupModal')) || isPageVisible($('wsPreviewModal')) || isPageVisible($('imgLightbox'));
 }
 function swipeLayer() {
   if (dragMode) return 'drag';
@@ -4002,6 +4084,66 @@ const swipeEnd = (ev) => {
 };
 document.addEventListener('touchend', swipeEnd, { passive: true });
 document.addEventListener('touchcancel', swipeEnd, { passive: true });
+// ---------- v1.2.3 原生交互增强：大图预览 / 阅读字号 / 会话搜索 ----------
+if ($('imgLightbox')) $('imgLightbox').addEventListener('click', () => { $('imgLightbox').style.display = 'none'; });
+
+function applyFontSize(sz, save) {
+  const map = { small: '13px', normal: '15px', large: '17px' };
+  const key = map[sz] ? sz : 'normal';
+  if (document.documentElement && document.documentElement.style) {
+    document.documentElement.style.setProperty('--chatFontSize', map[key]);
+  }
+  ['Small', 'Normal', 'Large'].forEach(k => {
+    const el = $('fs' + k);
+    if (el) el.className = (k.toLowerCase() === key) ? 'on' : '';
+  });
+  try { localStorage.setItem('helper_font_size', key); } catch (e) {}
+  if (save) { haptic(10); showToast('已切换为' + (key === 'small' ? '小字号' : key === 'large' ? '大字号' : '标准字号')); }
+}
+try { applyFontSize(localStorage.getItem('helper_font_size') || 'normal', false); } catch (e) {}
+if ($('fsSmall')) $('fsSmall').addEventListener('click', () => applyFontSize('small', true));
+if ($('fsNormal')) $('fsNormal').addEventListener('click', () => applyFontSize('normal', true));
+if ($('fsLarge')) $('fsLarge').addEventListener('click', () => applyFontSize('large', true));
+
+let searchHits = [], searchCursor = -1;
+function runChatSearch() {
+  searchHits.forEach(el => el.classList && el.classList.remove('search-hit'));
+  searchHits = []; searchCursor = -1;
+  const q = ($('chatSearchInput') && $('chatSearchInput').value || '').trim().toLowerCase();
+  if (!q || !chatEl || !chatEl.querySelectorAll) {
+    if ($('chatSearchStat')) $('chatSearchStat').textContent = '';
+    return;
+  }
+  chatEl.querySelectorAll('.msg').forEach(m => {
+    if ((m.textContent || '').toLowerCase().indexOf(q) >= 0) searchHits.push(m);
+  });
+  if ($('chatSearchStat')) $('chatSearchStat').textContent = searchHits.length ? ('1/' + searchHits.length) : '0 条';
+  if (searchHits.length) jumpSearchHit(0);
+}
+function jumpSearchHit(idx) {
+  searchHits.forEach(el => el.classList && el.classList.remove('search-hit'));
+  if (!searchHits.length) return;
+  searchCursor = ((idx % searchHits.length) + searchHits.length) % searchHits.length;
+  const target = searchHits[searchCursor];
+  if (target.classList) target.classList.add('search-hit');
+  if (target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if ($('chatSearchStat')) $('chatSearchStat').textContent = (searchCursor + 1) + '/' + searchHits.length;
+}
+if ($('chatSearchBtn')) $('chatSearchBtn').addEventListener('click', () => {
+  const bar = $('chatSearchBar');
+  if (!bar) return;
+  const show = bar.style.display !== 'flex';
+  bar.style.display = show ? 'flex' : 'none';
+  if (show && $('chatSearchInput')) $('chatSearchInput').focus();
+  else { searchHits.forEach(el => el.classList && el.classList.remove('search-hit')); searchHits = []; }
+});
+if ($('chatSearchClose')) $('chatSearchClose').addEventListener('click', () => {
+  if ($('chatSearchBar')) $('chatSearchBar').style.display = 'none';
+  searchHits.forEach(el => el.classList && el.classList.remove('search-hit'));
+  searchHits = [];
+});
+if ($('chatSearchInput')) $('chatSearchInput').addEventListener('input', runChatSearch);
+if ($('chatSearchNext')) $('chatSearchNext').addEventListener('click', () => jumpSearchHit(searchCursor + 1));
 </script>
 </body>
 </html>

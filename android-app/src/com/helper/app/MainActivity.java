@@ -167,6 +167,38 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        /** v1.2.3：原生剪贴板写入，彻底解决 WebView 在 127.0.0.1 下剪贴板静默失败问题。 */
+        @JavascriptInterface
+        public void copyText(final String text) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                        if (cm != null) {
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("helper", text == null ? "" : text));
+                        }
+                    } catch (Throwable ignore) {}
+                }
+            });
+        }
+
+        /** v1.2.3：使用系统默认浏览器打开外部链接。 */
+        @JavascriptInterface
+        public void openUrl(final String url) {
+            if (url == null || (!url.startsWith("http://") && !url.startsWith("https://"))) return;
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(intent);
+                    } catch (Exception e) {
+                        Toast.makeText(MainActivity.this, "无法打开链接", Toast.LENGTH_SHORT).show();
+                    }
+                }
+            });
+        }
     }
 
     // v1.1.42 #1：原生 confirmExit() 系统退出框已删除——退出改走前端统一对话框
@@ -376,8 +408,25 @@ public class MainActivity extends Activity {
         ws.setAllowFileAccess(false);           // 不经 file://，减少本地文件暴露
         ws.setAllowFileAccessFromFileURLs(false);
         ws.setAllowUniversalAccessFromFileURLs(false);
+        ws.setTextZoom(100);                    // v1.2.3：锁定缩放，防止系统大字体撑爆顶栏与输入栏
+        ws.setSupportZoom(false);
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.addJavascriptInterface(new ThemeBridge(), "AppBridge");
-        web.setWebViewClient(new WebViewClient()); // 相对路径请求留在 WebView 内
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                if (url != null && (url.startsWith("http://") || url.startsWith("https://"))
+                        && !url.startsWith("http://127.0.0.1:")) {
+                    try {
+                        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(intent);
+                        return true;
+                    } catch (Exception ignored) {}
+                }
+                return false;
+            }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onJsConfirm(WebView view, String url, String message, final JsResult result) {
