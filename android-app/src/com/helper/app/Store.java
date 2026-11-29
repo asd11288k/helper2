@@ -134,16 +134,6 @@ public final class Store {
         } catch (JSONException e) { return false; }
     }
 
-    public boolean renameSession(String agentId, String sessionId, String newName) {
-        JSONObject s = findSession(agentId, sessionId);
-        if (s == null || newName == null || newName.trim().length() == 0) return false;
-        try {
-            s.put("name", newName.trim());
-            save();
-            return true;
-        } catch (JSONException e) { return false; }
-    }
-
     public JSONObject update(String id, String name, String setting) throws JSONException {
         JSONObject a = find(id);
         if (a == null) return null;

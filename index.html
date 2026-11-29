@@ -2960,6 +2960,7 @@ function renderList() {
     d.appendChild(name); d.appendChild(cnt);
     d.addEventListener('click', () => {
       if (dragMode) return;   // v1.1.39 #3：拖拽删除模式下点击不切换（只用于拖拽）
+      haptic(10);
       if (expandedAgentId === a.id) { expandedAgentId = ''; renderList(); return; }
       expandedAgentId = a.id;
       currentSessionId = a.activeSessionId || (a.sessions && a.sessions[0] && a.sessions[0].id) || '';
@@ -2992,6 +2993,7 @@ function renderList() {
         const disarmDel = () => { delArmed = false; del.textContent = '删除'; if (del.classList) del.classList.remove('armed'); if (delTimer) { clearTimeout(delTimer); delTimer = null; } if (sdelDisarm === disarmDel) sdelDisarm = null; };   // v1.1.43 #3：解除全局登记
         del.addEventListener('click', async (ev) => {
           ev.stopPropagation();
+          haptic(10);
           if (!delArmed) {   // v1.1.42 #2：第一次点击 → 变红色"确认"（两段式内联确认，无弹窗）
             if ((a.sessions || []).length <= 1) { notify('这是最后一个会话，无法删除'); return; }
             if (sdelDisarm && sdelDisarm !== disarmDel) sdelDisarm();   // v1.1.43 #3：同一时刻只允许一个处于确认态
