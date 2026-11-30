@@ -2400,6 +2400,35 @@
   #channelPicker .pk-models { padding: 2px 0 4px 8px !important; gap: 2px !important; }
   #channelPicker .pk-models button { padding: 6px 9px !important; border-radius: 8px !important; font-size: 12px !important; }
 
+
+  /* ===== v1.4.8 去除模型思考等级框中框，清爽通透对齐 ===== */
+  #channelPicker #effortRow {
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid var(--line) !important;
+    border-radius: 0 !important;
+    padding: 2px 2px 9px !important;
+    margin-bottom: 8px !important;
+  }
+  #channelPicker .e-head { margin-bottom: 7px !important; }
+  #channelPicker .e-title { font-size: 12px !important; font-weight: 600 !important; color: var(--sub) !important; }
+  #channelPicker #effortSwitch { transform: scale(.82); transform-origin: right center; }
+  #channelPicker .e-list {
+    margin-top: 0 !important;
+    padding: 3px !important;
+    border-radius: 10px !important;
+    gap: 2px !important;
+    background: var(--panel2) !important;
+  }
+  #channelPicker .e-list button {
+    min-width: 0 !important;
+    white-space: nowrap !important;
+    padding: 5px 0 !important;
+    font-size: 11px !important;
+    line-height: 1.2 !important;
+    border-radius: 7px !important;
+  }
+
 </style>
 </head>
 <body>
@@ -2630,7 +2659,7 @@
           <div class="tip">简单对话助手</div>
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper2</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
-          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.4.7</span></div>
+          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.4.8</span></div>
           
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
