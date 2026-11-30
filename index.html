@@ -2071,6 +2071,37 @@
   }
   .sk-item.expandable.expanded .sk-detail { display: block; }
 
+
+  /* ===== 软件统一风格提供商选择按钮与弹窗列表 ===== */
+  .prov-pick-btn {
+    flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    border: 1px solid var(--line); background: var(--panel2); color: var(--text);
+    border-radius: 10px; padding: 10px 12px; font-size: 14px; font-family: inherit;
+    cursor: pointer; text-align: left; outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  .prov-pick-btn.picked {
+    border-color: var(--accent); color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-glow);
+  }
+  .prov-pick-btn .prov-arrow { font-size: 12px; color: var(--sub); flex-shrink: 0; }
+  .prov-grp-title {
+    font-size: 11.5px; font-weight: 700; color: var(--sub);
+    padding: 6px 4px 2px; letter-spacing: .3px;
+  }
+  .prov-opt {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    border: 1px solid var(--line); background: var(--panel2); color: var(--text);
+    border-radius: 11px; padding: 10px 12px; cursor: pointer; font-family: inherit; text-align: left;
+    transition: background .14s, border-color .14s;
+  }
+  .prov-opt:active { background: var(--accent-soft); }
+  .prov-opt.on {
+    background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent);
+  }
+  .prov-opt .po-name { font-size: 13.5px; font-weight: 600; }
+  .prov-opt .po-url { font-size: 11px; color: var(--sub); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prov-opt .po-chk { font-size: 14px; font-weight: 800; color: var(--accent); flex-shrink: 0; }
+
 </style>
 </head>
 <body>
@@ -2300,7 +2331,7 @@
           <div class="tip">简单对话助手</div>
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper2</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
-          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.4.2</span></div>
+          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.4.3</span></div>
           
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
@@ -2446,7 +2477,7 @@
       <h4 id="chFormTitle">添加渠道</h4>
       <div class="tip">密钥只存本机、不会回显。</div>
       <div class="field"><label for="chName">名称</label><input id="chName" placeholder="如：我的网关"></div>
-      <div class="field"><label for="chProvider">提供商</label><select id="chProvider"></select></div>
+      <div class="field"><label for="chProviderBtn">提供商</label><input type="hidden" id="chProvider" value="" /><button type="button" id="chProviderBtn" class="prov-pick-btn"><span id="chProviderLabel">请选择提供商</span><span class="prov-arrow">▾</span></button></div>
       <div class="field"><label for="chBaseUrl">Base URL</label><input id="chBaseUrl" placeholder="https://api.xxx.com/v1"></div>
       <div class="field"><label for="chApiKey">API Key</label><div id="chApiKeyWrap"><input id="chApiKey" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入 API Key" style="-webkit-text-security:disc"><button id="chKeyEye" type="button" title="显示/隐藏密钥" aria-label="显示或隐藏密钥"></button></div></div>
       <div class="field"><label for="chModel">模型名</label><input id="chModel" placeholder="如 gpt-4o-mini"></div>
@@ -2460,6 +2491,14 @@
         <div id="modelCandidates"></div>
       </div>
       <div id="chHint"></div>
+  </div>
+  <!-- 软件统一风格提供商选择弹窗 -->
+  <div id="providerModal" class="uni-modal" style="z-index:110">
+    <div class="modal-box" style="max-height:76vh;width:min(360px,92vw);padding:16px">
+      <h3>选择提供商</h3>
+      <div id="providerModalList" style="overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:2px 0"></div>
+      <div class="frow" style="margin-top:6px"><button id="provCancelBtn" class="btn ghost small" type="button">取消</button></div>
+    </div>
   </div>
 
   <!-- v1.3.2：工具中心（三页左右滑动：工具 / 技能 / 插件，与设置页手感完全一致） -->
@@ -3739,11 +3778,11 @@ function showGhost(a, x, y, srcEl) {
   } else {
     g.appendChild(nm); g.appendChild(ct);
   }
-  g.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0) translate(-50%,-50%) scale(1.03)';
+  g.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0) translate(-50%,-50%)';
 }
 function moveGhost(x, y) {
   const g = $('dragGhost'); if (!g) return;
-  g.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0) translate(-50%,-50%) scale(1.03)';
+  g.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0) translate(-50%,-50%)';
 }
 function hideGhost() { const g = $('dragGhost'); if (g) { g.classList.remove('show'); g.style.transform = ''; } }
 function enterDragMode() {
@@ -3787,24 +3826,20 @@ async function dropDrag(aid) {   // 拖入红色垃圾桶 = 二次确认后才�
     if (!agents.length) { showEmpty(); stopDragMode(); }
   } catch (e) { setStatus('删除失败', 'err'); }
 }
-function bindAgentDrag(d, a) {   // 长按拖拽：1:1 原卡片幽灵跟手 + 丝滑实时排序 + 拖入垃圾桶删除
+function bindAgentDrag(d, a) {   // 长按拖拽：进入抖动模式时不主动弹出卡片锁定手指，仅在手指真正拖动时才跟手显现
   if (!d || !d.addEventListener) return;
   d.dataset.agentId = a.id;
-  let lpTimer = null, downX = 0, downY = 0, orderDirty = false;
+  let lpTimer = null, downX = 0, downY = 0, orderDirty = false, ghostShown = false;
   d.addEventListener('contextmenu', (ev) => { if (ev.preventDefault) ev.preventDefault(); return false; });
   d.addEventListener('selectstart', (ev) => { if (ev.preventDefault) ev.preventDefault(); });
   d.addEventListener('touchstart', (ev) => {
     const t = ev.touches && ev.touches[0]; if (!t) return;
-    downX = t.clientX; downY = t.clientY; orderDirty = false;
+    downX = t.clientX; downY = t.clientY; orderDirty = false; ghostShown = false;
     if (dragMode) {
-      dragActiveId = a.id; d.classList.add('dragging-src'); enterDragMode(); vibrate(10);
-      showGhost(a, downX, downY, d);
+      dragActiveId = a.id; vibrate(10);
     } else {
       lpTimer = setTimeout(() => {
         lpTimer = null; dragActiveId = a.id; enterDragMode(); vibrate();
-        const freshEl = agentListEl && agentListEl.querySelector('.agent-item[data-agent-id="' + a.id + '"]');
-        if (freshEl) freshEl.classList.add('dragging-src');
-        showGhost(a, downX, downY, freshEl || d);
       }, 480);
     }
   });
@@ -3815,7 +3850,16 @@ function bindAgentDrag(d, a) {   // 长按拖拽：1:1 原卡片幽灵跟手 + �
       if (dx * dx + dy * dy > 64 && lpTimer) { clearTimeout(lpTimer); lpTimer = null; d.classList.remove('dragging-src'); }
       return;
     }
-    moveGhost(t.clientX, t.clientY);
+    if (!ghostShown) {
+      const dx = t.clientX - downX, dy = t.clientY - downY;
+      if (dx * dx + dy * dy < 36) return;
+      ghostShown = true;
+      const freshEl = agentListEl && agentListEl.querySelector('.agent-item[data-agent-id="' + a.id + '"]');
+      if (freshEl) freshEl.classList.add('dragging-src');
+      showGhost(a, t.clientX, t.clientY, freshEl || d);
+    } else {
+      moveGhost(t.clientX, t.clientY);
+    }
     const inTrash = overTrash(t.clientX, t.clientY);
     const tr = $('trashBtn'); if (tr) tr.classList.toggle('armed', inTrash);
     // 非垃圾桶区域时，在侧边栏列表内丝滑实时重排角色卡顺序
@@ -4495,6 +4539,7 @@ async function openChannelForm(c) {
   $('chFormTitle').textContent = c ? '编辑渠道' : '添加渠道';
   $('chName').value = c ? c.name : '';
   $('chProvider').value = c ? (c.providerId || '') : '';
+  if (typeof syncProviderBtnLabel === 'function') syncProviderBtnLabel(!!(c && c.providerId));
   $('chBaseUrl').value = c ? (c.baseUrl || '') : '';
   $('chApiKey').value = '';
   $('chApiKey').style.webkitTextSecurity = 'disc';
@@ -4634,28 +4679,60 @@ function closeModelPicker(apply) {
 }
 
 // ---------- 需求⑫1 提供商 + 需求③ 工具/插件页 + 需求⑨⑩ 聊天输入辅助 ----------
+function syncProviderBtnLabel(picked) {
+  const id = $('chProvider') ? $('chProvider').value : '';
+  const p = providers.find(x => x.id === id);
+  if ($('chProviderLabel')) $('chProviderLabel').textContent = p ? p.name : '请选择提供商';
+  if ($('chProviderBtn')) $('chProviderBtn').className = 'prov-pick-btn' + ((picked && p) ? ' picked' : '');
+}
+function openProviderModal() {
+  const m = $('providerModal'), list = $('providerModalList');
+  if (!m || !list) return;
+  // 先收起当前焦点输入框，防止软键盘收起/重排导致弹窗闪回
+  const ae = document.activeElement;
+  if (ae && ae.blur) { try { ae.blur(); } catch (e) {} }
+  const curId = $('chProvider') ? $('chProvider').value : '';
+  list.innerHTML = '';
+  const groups = [
+    { label: '通用兼容', items: providers.filter(p => p && p.general) },
+    { label: '专用提供商', items: providers.filter(p => p && !p.general) }
+  ];
+  groups.forEach(g => {
+    if (!g.items.length) return;
+    const gt = document.createElement('div'); gt.className = 'prov-grp-title'; gt.textContent = g.label;
+    list.appendChild(gt);
+    g.items.forEach(p => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isOn = p.id === curId;
+      btn.className = 'prov-opt' + (isOn ? ' on' : '');
+      btn.innerHTML = '<div style="min-width:0;flex:1"><div class="po-name">' + escHtml(p.name) + '</div>' +
+        (p.baseUrl ? '<div class="po-url">' + escHtml(p.baseUrl) + '</div>' : '') + '</div>' +
+        (isOn ? '<span class="po-chk">✓</span>' : '');
+      btn.addEventListener('click', ev => {
+        ev.stopPropagation();
+        $('chProvider').value = p.id;
+        m.style.display = 'none';
+        onProviderChange();
+      });
+      list.appendChild(btn);
+    });
+  });
+  // 延迟一帧弹出，彻底避开键盘失焦抖动引起的闪回
+  requestAnimationFrame(() => { m.style.display = 'flex'; });
+}
 async function loadProviders() {
   try {
     const r = await fetch(API + '/providers', { method: 'GET' });
     if (!r.ok) return;
     providers = (await r.json()).providers || [];
-    const sel = $('chProvider');
-    sel.innerHTML = '';
-    const g1 = document.createElement('optgroup'); g1.label = '通用兼容';
-    const g2 = document.createElement('optgroup'); g2.label = '专用提供商';
-    providers.forEach(p => {
-      const o = document.createElement('option');
-      o.value = p.id; o.textContent = p.name;
-      (p.general ? g1 : g2).appendChild(o);
-    });
-    sel.appendChild(g1); sel.appendChild(g2);
+    syncProviderBtnLabel(!!($('chProvider') && $('chProvider').value));
   } catch (e) { /* 提供商接口不可用时保持空 */ }
 }
 /** 选提供商自动填官方默认 Base URL 与模型名（可手改）。 */
 function onProviderChange() {
-  // #2 选完提供商：用与渠道名一致的蓝色高亮，去掉原生黄色焦点框
-  $('chProvider').className = 'picked';
   const id = $('chProvider').value;
+  syncProviderBtnLabel(true);
   const p = providers.find(x => x.id === id);
   if (!p) return;
   // 需求⑥：每次换提供商都刷新默认 URL 与模型，不保留上一家的残留
@@ -5575,6 +5652,7 @@ async function saveUserProfile() {
     const r = await fetch(API + '/profile', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content: content, enabled: userProfileOn }) });
     const d = await r.json();
+    if (r.ok && typeof _userSettingSnap !== 'undefined') _userSettingSnap = content;
     $('userHint').textContent = r.ok ? '已保存' : '保存失败';
   } catch (e) { $('userHint').textContent = '保存失败：' + e.message; }
 }
@@ -5726,6 +5804,7 @@ function onHardwareBack() {
   if ($('toolTestModal') && $('toolTestModal').style.display === 'flex') { $('toolTestModal').style.display = 'none'; return; }
   if ($('backupModal') && $('backupModal').style.display === 'flex') { $('backupModal').style.display = 'none'; return; }
   if ($('wsPreviewModal') && $('wsPreviewModal').style.display === 'flex') { $('wsPreviewModal').style.display = 'none'; return; }
+  if ($('providerModal') && $('providerModal').style.display === 'flex') { $('providerModal').style.display = 'none'; return; }
   if ($('modal') && $('modal').style.display === 'flex') { $('modal').style.display = 'none'; return; }
   if ($('roleCenterPage') && $('roleCenterPage').style.display === 'flex') { slideClose($('roleCenterPage')); return; }
   if ($('logsPage') && $('logsPage').style.display === 'flex') { slideClose($('logsPage')); return; }
@@ -6304,7 +6383,13 @@ $('mpResetBtn').addEventListener('click', () => {
 });
 $('mpOkBtn').addEventListener('click', () => closeModelPicker(true));
 // 需求⑫1：提供商变更自动填默认
-$('chProvider').addEventListener('change', onProviderChange);
+if ($('chProviderBtn')) $('chProviderBtn').addEventListener('click', ev => { ev.stopPropagation(); openProviderModal(); });
+if ($('provCancelBtn')) $('provCancelBtn').addEventListener('click', () => { if ($('providerModal')) $('providerModal').style.display = 'none'; });
+if ($('providerModal')) {
+  $('providerModal').addEventListener('touchstart', ev => { ev.stopPropagation(); }, { passive: true });
+  $('providerModal').addEventListener('touchmove', ev => { ev.stopPropagation(); }, { passive: true });
+  $('providerModal').addEventListener('click', ev => { if (ev.target === $('providerModal')) $('providerModal').style.display = 'none'; });
+}
 $('chKeyEye').addEventListener('click', toggleKeyVisible);
 bindKeyboardGuard();
 bindOptionSwitches();
@@ -6336,7 +6421,7 @@ function topmostFloat() {
     isPageVisible($('skModal')) || isPageVisible($('plgModal')) || isPageVisible($('fullInputModal')) ||
     isPageVisible($('roleCenterPage')) || isPageVisible($('toolsPage')) ||
     (channelPicker && channelPicker.style.display === 'block') ||
-    isPageVisible($('notifyModal')) || isPageVisible($('toolTestModal')) || isPageVisible($('backupModal')) || isPageVisible($('wsPreviewModal')) || isPageVisible($('imgLightbox')) || isPageVisible($('wbModal')) || isPageVisible($('piModal')) || isPageVisible($('skModal')) || isPageVisible($('plgModal'));
+    isPageVisible($('notifyModal')) || isPageVisible($('toolTestModal')) || isPageVisible($('backupModal')) || isPageVisible($('wsPreviewModal')) || isPageVisible($('imgLightbox')) || isPageVisible($('wbModal')) || isPageVisible($('piModal')) || isPageVisible($('skModal')) || isPageVisible($('plgModal')) || isPageVisible($('providerModal'));
 }
 function swipeLayer() {
   if (dragMode) return 'drag';
@@ -7455,10 +7540,7 @@ function syncSideScrim() {
   sc.classList.toggle('show', !sidebarEl.classList.contains('collapsed'));
 }
 if ($('sideScrim')) $('sideScrim').addEventListener('click', () => {
-  if (dragMode) {
-    stopDragMode();
-    return;
-  }
+  if (dragMode) return;
   if (typeof sdelDisarm === 'function' && sdelDisarm) {
     sdelDisarm();
     return;
@@ -7991,51 +8073,32 @@ function playTrashSound() {
     const ctx = _trashAudioCtx;
     if (!ctx) return;
     const now = ctx.currentTime + 0.01;
-    const sr = ctx.sampleRate || 44100;
-    const dur = 0.92;
-    // 1) 强质感纸张/碎片高速搅碎颗粒声 + 长尾衰减（手机扬声器清晰可闻）
-    const buf = ctx.createBuffer(1, Math.floor(sr * dur), sr);
-    const ch = buf.getChannelData(0);
-    for (let i = 0; i < ch.length; i++) {
-      const t = i / sr;
-      // 模拟碎纸机齿轮咬合脉冲（前 0.38s 高密咬碎，后 0.54s 柔和长尾余音）
-      const teeth = t < 0.38 ? (0.35 + 0.65 * Math.pow(Math.abs(Math.sin(t * 72 * Math.PI)), 0.7)) : 1.0;
-      const crunch = t < 0.36 ? (Math.sin(t * 210 * Math.PI) > 0 ? 1.0 : 0.55) : 1.0;
-      const env = t < 0.015 ? (t / 0.015) : (t < 0.34 ? 1.0 : Math.exp(-(t - 0.34) * 4.4));
-      ch[i] = (Math.random() * 2 - 1) * teeth * crunch * env;
-    }
-    const noise = ctx.createBufferSource();
-    noise.buffer = buf;
-    const hp = ctx.createBiquadFilter();
-    hp.type = 'highpass'; hp.frequency.setValueAtTime(420, now);
-    const lp1 = ctx.createBiquadFilter();
-    lp1.type = 'lowpass';
-    lp1.frequency.setValueAtTime(5200, now);
-    lp1.frequency.exponentialRampToValueAtTime(1400, now + 0.38);
-    lp1.frequency.exponentialRampToValueAtTime(480, now + 0.90);
-    const nGain = ctx.createGain();
-    nGain.gain.setValueAtTime(0.78, now);
-    nGain.gain.setValueAtTime(0.68, now + 0.32);
-    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.92);
-    noise.connect(hp); hp.connect(lp1); lp1.connect(nGain); nGain.connect(ctx.destination);
-    noise.start(now); noise.stop(now + 0.93);
+    // 清爽悦耳的移动端删除反馈：两段柔和纯音滑落（E5 -> A4）+ 轻柔空气收尾，无刺耳杂音
+    const o1 = ctx.createOscillator();
+    const g1 = ctx.createGain();
+    o1.type = 'sine';
+    o1.frequency.setValueAtTime(620, now);
+    o1.frequency.exponentialRampToValueAtTime(340, now + 0.14);
+    g1.gain.setValueAtTime(0.001, now);
+    g1.gain.linearRampToValueAtTime(0.24, now + 0.015);
+    g1.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    o1.connect(g1); g1.connect(ctx.destination);
+    o1.start(now); o1.stop(now + 0.19);
 
-    // 2) 机械搅动低频共振与下沉长尾余韵（0.00s -> 0.90s）
-    const osc = ctx.createOscillator();
-    const oGain = ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(240, now);
-    osc.frequency.exponentialRampToValueAtTime(95, now + 0.35);
-    osc.frequency.exponentialRampToValueAtTime(48, now + 0.88);
-    const lp2 = ctx.createBiquadFilter();
-    lp2.type = 'lowpass';
-    lp2.frequency.setValueAtTime(1100, now);
-    lp2.frequency.exponentialRampToValueAtTime(180, now + 0.88);
-    oGain.gain.setValueAtTime(0.001, now);
-    oGain.gain.linearRampToValueAtTime(0.32, now + 0.02);
-    oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.90);
-    osc.connect(lp2); lp2.connect(oGain); oGain.connect(ctx.destination);
-    osc.start(now); osc.stop(now + 0.91);
+    const o2 = ctx.createOscillator();
+    const g2 = ctx.createGain();
+    o2.type = 'triangle';
+    o2.frequency.setValueAtTime(380, now + 0.08);
+    o2.frequency.exponentialRampToValueAtTime(175, now + 0.42);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(1200, now + 0.08);
+    lp.frequency.exponentialRampToValueAtTime(360, now + 0.45);
+    g2.gain.setValueAtTime(0.001, now + 0.08);
+    g2.gain.linearRampToValueAtTime(0.18, now + 0.11);
+    g2.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+    o2.connect(lp); lp.connect(g2); g2.connect(ctx.destination);
+    o2.start(now + 0.08); o2.stop(now + 0.50);
   } catch (e) {}
 }
 
