@@ -657,4 +657,61 @@ public class MainActivity extends Activity {
         }
         super.onDestroy();
     }
+
+    /** v1.3.6：原生解析 SillyTavern PNG 卡中的 tEXt (chara / ccv3) Base64 JSON，支持任意超大高清图零栈溢出。 */
+    private static String extractPngCharaJson(byte[] bytes) {
+        if (bytes == null || bytes.length < 16) return "";
+        int off = 8;
+        while (off + 8 <= bytes.length) {
+            int len = ((bytes[off] & 0xFF) << 24) | ((bytes[off + 1] & 0xFF) << 16)
+                    | ((bytes[off + 2] & 0xFF) << 8) | (bytes[off + 3] & 0xFF);
+            if (len < 0 || off + 8 + len > bytes.length) break;
+            String type = new String(bytes, off + 4, 4, java.nio.charset.Charset.forName("ISO-8859-1"));
+            int start = off + 8;
+            int end = start + len;
+            if ("tEXt".equals(type)) {
+                int sep = start;
+                while (sep < end && bytes[sep] != 0) sep++;
+                String kw = new String(bytes, start, sep - start, java.nio.charset.Charset.forName("ISO-8859-1")).toLowerCase(java.util.Locale.US);
+                if ("chara".equals(kw) || "ccv3".equals(kw)) {
+                    try {
+                        String b64 = new String(bytes, sep + 1, end - sep - 1, java.nio.charset.Charset.forName("ISO-8859-1")).replaceAll("\\s+", "");
+                        byte[] decoded = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+                        return new String(decoded, java.nio.charset.Charset.forName("UTF-8"));
+                    } catch (Throwable ignored) {}
+                }
+            }
+            off = end + 4;
+        }
+        return "";
+    }
+
+    /** v1.3.6：将酒馆 PNG 卡裁剪缩放为 96x96 轻巧 JPEG 头像 DataURL。 */
+    private static String makePngAvatarDataUrl(byte[] raw) {
+        try {
+            android.graphics.BitmapFactory.Options opts = new android.graphics.BitmapFactory.Options();
+            opts.inJustDecodeBounds = true;
+            android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.length, opts);
+            int minSide = Math.min(opts.outWidth, opts.outHeight);
+            int sample = 1;
+            while (minSide / (sample * 2) >= 192) sample *= 2;
+            opts.inJustDecodeBounds = false;
+            opts.inSampleSize = sample;
+            android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.length, opts);
+            if (bmp == null) return "";
+            int w = bmp.getWidth(), h = bmp.getHeight();
+            int side = Math.min(w, h);
+            int x = (w - side) / 2, y = (h - side) / 2;
+            android.graphics.Bitmap sq = android.graphics.Bitmap.createBitmap(bmp, x, y, side, side);
+            android.graphics.Bitmap scaled = android.graphics.Bitmap.createScaledBitmap(sq, 96, 96, true);
+            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+            scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, baos);
+            if (scaled != sq) scaled.recycle();
+            if (sq != bmp) sq.recycle();
+            bmp.recycle();
+            return "data:image/jpeg;base64," + android.util.Base64.encodeToString(baos.toByteArray(), android.util.Base64.NO_WRAP);
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
 }

@@ -3040,7 +3040,7 @@ function renderList() {
           ev.stopPropagation(); haptic(10);
           openRenameSession(a.id, ss.id, ss.name || '会话');
         });
-        const del = document.createElement('span'); del.className = 'sdel'; del.textContent = '删除';
+        const del = document.createElement('span'); del.className = 'sdel'; del.textContent = '✕';
         row.appendChild(nm); row.appendChild(ren); row.appendChild(del);
         row.addEventListener('click', (ev) => {
           ev.stopPropagation();
@@ -3053,7 +3053,7 @@ function renderList() {
           renderList();
         });
         let delArmed = false, delTimer = null;
-        const disarmDel = () => { delArmed = false; del.textContent = '删除'; if (del.classList) del.classList.remove('armed'); if (delTimer) { clearTimeout(delTimer); delTimer = null; } if (sdelDisarm === disarmDel) sdelDisarm = null; };   // v1.1.43 #3：解除全局登记
+        const disarmDel = () => { delArmed = false; del.textContent = '✕'; if (del.classList) del.classList.remove('armed'); if (delTimer) { clearTimeout(delTimer); delTimer = null; } if (sdelDisarm === disarmDel) sdelDisarm = null; };   // v1.1.43 #3：解除全局登记
         del.addEventListener('click', async (ev) => {
           ev.stopPropagation();
           haptic(10);
@@ -6660,8 +6660,26 @@ renderList = function() {
     });
   });
 
-  // 放在会话列表正上方！
-  sessBox.insertBefore(panel, sessBox.firstChild);
+  // 会话折叠开关（默认展开，点击可收起/展开会话列表）
+  const skey = a.id + ':sess';
+  const sessOpen = rcFoldState[skey] !== false;
+  const sessHdr = document.createElement('button');
+  sessHdr.type = 'button';
+  sessHdr.className = 'rc-grp-hd';
+  sessHdr.innerHTML = '<span>' + (sessOpen ? '▾ ' : '▸ ') + '会话</span><span class="rc-cnt">' + ((a.sessions || []).length) + '</span>';
+  sessHdr.addEventListener('click', ev => {
+    ev.stopPropagation(); haptic(10);
+    rcFoldState[skey] = !sessOpen;
+    renderList();
+  });
+  const sessItemsWrap = document.createElement('div');
+  sessItemsWrap.style.display = sessOpen ? 'flex' : 'none';
+  sessItemsWrap.style.flexDirection = 'column';
+  sessItemsWrap.style.gap = '4px';
+  while (sessBox.firstChild) sessItemsWrap.appendChild(sessBox.firstChild);
+  sessBox.appendChild(panel);
+  sessBox.appendChild(sessHdr);
+  sessBox.appendChild(sessItemsWrap);
 };
 
 // 统一技能/插件弹窗事件绑定
