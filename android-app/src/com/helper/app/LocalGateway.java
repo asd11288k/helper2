@@ -53,7 +53,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.5.4";
+    public static final String KERNEL_VERSION = "1.5.5";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 内置引擎架构能力手册。 */
@@ -1303,6 +1303,16 @@ public final class LocalGateway {
             JSONObject d = parse(body);
             String sid = d == null ? "" : d.optString("sessionId", "");
             return compressSession(id, sid);
+        }
+        if (rest.endsWith("/tables/reset")) {
+            if (!"POST".equals(method)) return err(405, "method not allowed");
+            String id = rest.substring(0, rest.length() - "/tables/reset".length());
+            JSONObject d = parse(body);
+            String sid = d == null ? "" : d.optString("sessionId", "");
+            memoryTableStore.clearSession(id, sid);
+            JSONObject out = new JSONObject();
+            try { out.put("ok", true).put("tables", memoryTableStore.getTables(id, sid)); } catch (JSONException ignored) {}
+            return json(200, out);
         }
         if (rest.endsWith("/tables/extract")) {
             if (!"POST".equals(method)) return err(405, "method not allowed");

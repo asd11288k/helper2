@@ -2473,3 +2473,24 @@
     font-size: 18px; font-weight: 700; overflow: hidden;
   }
   .ag-ava-prev img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+
+  /* ===== v1.5.5 填表模型向下展开 + 正圆占位头像 + 恢复默认按钮 ===== */
+  #mtModelList, #mtModelList * { overflow-anchor: none !important; }
+  .ag-ava-prev {
+    width: 52px !important; height: 52px !important;
+    min-width: 52px !important; max-width: 52px !important;
+    aspect-ratio: 1 / 1; border-radius: 50% !important;
+    background: var(--panel2) !important; color: var(--sub) !important;
+    border: 1.5px solid var(--line) !important;
+    display: inline-flex !important; align-items: center !important; justify-content: center !important;
+    overflow: hidden !important; flex-shrink: 0 !important;
+  }
+  .ag-ava-prev.has-img { border-color: var(--accent-border) !important; background: transparent !important; }
+  .ag-ava-prev img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
+  .mt-reset-btn {
+    border: 1px solid var(--line); background: var(--surface, var(--panel));
+    color: var(--sub); border-radius: 999px; padding: 6px 10px;
+    font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+  .mt-reset-btn:active { background: rgba(239,68,68,.10); color: var(--danger); border-color: rgba(239,68,68,.35); }

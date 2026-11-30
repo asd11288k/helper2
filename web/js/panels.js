@@ -165,6 +165,7 @@ const swipeEnd = (ev) => {
         tryCloseUserPageGuarded();
         return;
       }
+      if (lay === 'memTable' && sidebarEl) { sidebarEl.classList.add('collapsed'); syncSideScrim(); }
       dragSettleOut(el, true);
       if (lay !== 'promptOverride' && lay !== 'logs' && lay !== 'wsFiles') sidebarSetOpen(true);
     } else dragSettleOut(el, false);
@@ -1830,6 +1831,8 @@ function renderMemTables() {
 function openMemTablePage() {
   if (!currentId) return;
   closeChatMore();
+  if (sidebarEl) sidebarEl.classList.add('collapsed');
+  syncSideScrim();
   syncMemTablePrefsUI();
   slideOpen($('memTablePage'));
   if ($('memTableBody')) $('memTableBody').scrollTop = 0;
@@ -1939,8 +1942,10 @@ function openMtModelModal() {
     const box = document.createElement('div');
     box.className = 'mt-ch-models';
     chBtn.addEventListener('click', () => {
+      const prevTop = list.scrollTop;
       const openNow = box.classList.toggle('open');
       chBtn.classList.toggle('open', openNow);
+      list.scrollTop = prevTop;
     });
     ms.forEach(mdl => {
       const isOn = isCurCh && memTableModel === mdl;
@@ -2065,22 +2070,36 @@ if ($('fClearAvatarBtn')) {
     syncModalAvatarPreview();
   });
 }
+function bytesToDataUrl(u8, name) {
+  return new Promise(resolve => {
+    try {
+      const mime = /\.png$/i.test(name || '') ? 'image/png'
+        : (/\.webp$/i.test(name || '') ? 'image/webp'
+        : (/\.gif$/i.test(name || '') ? 'image/gif' : 'image/jpeg'));
+      const blob = new Blob([u8], { type: mime });
+      const fr = new FileReader();
+      fr.onload = () => resolve(String(fr.result || ''));
+      fr.onerror = () => resolve('');
+      fr.readAsDataURL(blob);
+    } catch (e) { resolve(''); }
+  });
+}
 if ($('fPickAvatarBtn')) {
   $('fPickAvatarBtn').addEventListener('click', () => {
     pickBinaryFileCross('image/*', async (res) => {
       if (!res) return;
       let isTavern = !!(res.charaJson && String(res.charaJson).trim().length > 2);
-      let rawDataUrl = res.avatarDataUrl || '';
-      if (res.base64) {
+      let rawDataUrl = res.avatar || res.avatarDataUrl || '';
+      if (res.bytes && res.bytes.length) {
+        if (!isTavern && detectTavernPngBytes(res.bytes)) isTavern = true;
+        if (!rawDataUrl) rawDataUrl = await bytesToDataUrl(res.bytes, res.name);
+      } else if (res.base64) {
         try {
-          const bin = atob(res.base64);
+          const bin = atob(String(res.base64).replace(/\s+/g, ''));
           const bytes = new Uint8Array(bin.length);
           for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
           if (!isTavern && detectTavernPngBytes(bytes)) isTavern = true;
-          if (!rawDataUrl) {
-            const mime = (res.name && /\.png$/i.test(res.name)) ? 'image/png' : 'image/jpeg';
-            rawDataUrl = 'data:' + mime + ';base64,' + res.base64;
-          }
+          if (!rawDataUrl) rawDataUrl = await bytesToDataUrl(bytes, res.name);
         } catch (e) {}
       }
       if (!rawDataUrl) { showToast('无法读取所选图片'); return; }
@@ -2095,5 +2114,29 @@ if ($('fPickAvatarBtn')) {
       syncModalAvatarPreview();
       showToast('头像已选择，点击保存生效');
     });
+  });
+}
+
+// #3：记忆表格「恢复默认」（恢复该会话默认预设表并清空该会话现有表格数据）
+if ($('mtResetBtn')) {
+  $('mtResetBtn').addEventListener('click', async () => {
+    if (!currentId) return;
+    const ok = await askConfirm('确定恢复当前会话的默认记忆表格吗？该会话现有的记忆表格数据将被清空。', '恢复默认', '取消');
+    if (!ok) return;
+    try {
+      const r = await fetch(API + '/agents/' + encodeURIComponent(currentId) + '/tables/reset', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: currentSessionId || '' })
+      });
+      const d = await r.json();
+      if (r.ok && d.ok) {
+        memTables = Array.isArray(d.tables) ? d.tables : [];
+        mtCurIdx = 0;
+        renderMemTables();
+        showToast('已恢复当前会话默认记忆表格');
+      } else {
+        showToast(d.error || '恢复失败');
+      }
+    } catch (e) { showToast('恢复失败'); }
   });
 }

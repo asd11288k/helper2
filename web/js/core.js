@@ -865,15 +865,17 @@ async function selectAgent(id, sid) {
   } catch (e) { setStatus('加载智能体失败', 'err'); }
 }
 let pendingModalAvatar = '';
+const DEFAULT_AVATAR_SVG = '<svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor" style="opacity:.48;margin-top:4px"><circle cx="12" cy="8.5" r="4.2"/><path d="M4.2 21c.6-4.2 3.7-6.8 7.8-6.8s7.2 2.6 7.8 6.8z"/></svg>';
 function syncModalAvatarPreview() {
   const prev = $('fAvatarPreview'), clr = $('fClearAvatarBtn');
   if (!prev) return;
   if (pendingModalAvatar) {
+    prev.classList.add('has-img');
     prev.innerHTML = '<img src="' + pendingModalAvatar + '" alt="" />';
     if (clr) clr.style.display = 'inline-flex';
   } else {
-    const ch = (fNameEl && fNameEl.value.trim()) ? Array.from(fNameEl.value.trim())[0] : '助';
-    prev.textContent = ch;
+    prev.classList.remove('has-img');
+    prev.innerHTML = DEFAULT_AVATAR_SVG;
     if (clr) clr.style.display = 'none';
   }
 }
