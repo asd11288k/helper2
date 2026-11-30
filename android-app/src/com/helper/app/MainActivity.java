@@ -308,8 +308,18 @@ public class MainActivity extends Activity {
                     try {
                         String name = displayName(uri);
                         byte[] raw = readAllBytes(getContentResolver().openInputStream(uri));
-                        if (raw.length > 8 * 1024 * 1024) {
-                            jsArgs = new org.json.JSONObject().put("error", "文件超过 8MB 限制").toString();
+                        if (raw.length > 30 * 1024 * 1024) {
+                            jsArgs = new org.json.JSONObject().put("error", "文件超过 30MB 限制").toString();
+                        } else if (isPng(raw)) {
+                            // v1.3.6：大体积酒馆 PNG 卡直接在原生 Java 解析 tEXt(chara/ccv3) 与 96x96 头像，彻底解决 8MB 限制与 JS 栈溢出
+                            String charaJson = extractPngCharaJson(raw);
+                            String avatarUrl = makePngAvatarDataUrl(raw);
+                            org.json.JSONObject o = new org.json.JSONObject()
+                                    .put("name", name)
+                                    .put("isPng", true)
+                                    .put("charaJson", charaJson == null ? "" : charaJson)
+                                    .put("avatar", avatarUrl == null ? "" : avatarUrl);
+                            jsArgs = o.toString();
                         } else {
                             String b64 = android.util.Base64.encodeToString(raw, android.util.Base64.NO_WRAP);
                             jsArgs = new org.json.JSONObject().put("name", name).put("base64", b64).toString();

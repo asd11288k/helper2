@@ -49,7 +49,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.3.5";
+    public static final String KERNEL_VERSION = "1.3.6";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 全面适配 Operit v2.0 内核的架构能力手册。 */
@@ -83,6 +83,7 @@ public final class LocalGateway {
     private final AppLogger logger;
     private final PromptAuditStore promptAudit;
     private volatile JSONObject lastRealRequest = null;
+    private volatile JSONArray lastHitWorldbooks = new JSONArray();
     private final SystemPromptEngine promptEngine;
     private final WorkspaceFileSystem workspaceFs;
     private final AttachmentManager attachmentManager;
@@ -768,6 +769,7 @@ public final class LocalGateway {
                 if (a2 != null) done.put("agent", publicAgent(a2));
             }
             if (toolTrace.length() > 0) done.put("toolCalls", toolTrace);
+            if (this.lastHitWorldbooks != null && this.lastHitWorldbooks.length() > 0) done.put("hitWorldbooks", this.lastHitWorldbooks);
         } catch (JSONException ignored) {}
         writeSseEvent(os, "done", done);
     }
@@ -1468,9 +1470,13 @@ public final class LocalGateway {
         }
         JSONArray extraWbs = cardCfg == null ? null : cardCfg.optJSONArray("worldbookIds");
         String piText = roleResources.buildPromptInsertsText(cardCfg == null ? null : cardCfg.optJSONArray("promptInsertIds"));
-        String wbAfterSys = roleResources.buildWorldbooksText(agentId, extraWbs, userPromptText, wbHist, "after_sys");
-        String wbBeforeChar = roleResources.buildWorldbooksText(agentId, extraWbs, userPromptText, wbHist, "before_char");
-        String wbAfterChar = roleResources.buildWorldbooksText(agentId, extraWbs, userPromptText, wbHist, "after_char");
+        java.util.List<String> hitWbs = new java.util.ArrayList<String>();
+        String wbAfterSys = roleResources.buildWorldbooksText(agentId, extraWbs, userPromptText, wbHist, "after_sys", hitWbs);
+        String wbBeforeChar = roleResources.buildWorldbooksText(agentId, extraWbs, userPromptText, wbHist, "before_char", hitWbs);
+        String wbAfterChar = roleResources.buildWorldbooksText(agentId, extraWbs, userPromptText, wbHist, "after_char", hitWbs);
+        JSONArray hitArr = new JSONArray();
+        for (int hi = 0; hi < hitWbs.size(); hi++) hitArr.put(hitWbs.get(hi));
+        this.lastHitWorldbooks = hitArr;
 
         // v1.3.4：提示词插入、角色卡设定、世界书全部归入系统提示词类别，严格保持注入顺序
         StringBuilder sysBuf = new StringBuilder(effGuide());

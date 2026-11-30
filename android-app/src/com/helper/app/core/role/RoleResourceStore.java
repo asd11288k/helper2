@@ -124,6 +124,11 @@ public final class RoleResourceStore {
 
     public synchronized String buildWorldbooksText(
             String agentId, JSONArray extraIds, String userPrompt, JSONArray history, String filterPos) {
+        return buildWorldbooksText(agentId, extraIds, userPrompt, history, filterPos, null);
+    }
+
+    public synchronized String buildWorldbooksText(
+            String agentId, JSONArray extraIds, String userPrompt, JSONArray history, String filterPos, List<String> hitNamesOut) {
         Set<String> extra = new HashSet<String>();
         if (extraIds != null) {
             for (int i = 0; i < extraIds.length(); i++) {
@@ -174,8 +179,10 @@ public final class RoleResourceStore {
             JSONObject wb = matched.get(i);
             String content = wb.optString("content", "").trim();
             if (content.length() == 0) continue;
+            String wbTitle = wb.optString("name", "设定");
+            if (hitNamesOut != null && !hitNamesOut.contains(wbTitle)) hitNamesOut.add(wbTitle);
             if (sb.length() > 0) sb.append("\n\n");
-            sb.append("【世界书：").append(wb.optString("name", "设定")).append("】\n").append(content);
+            sb.append("【世界书：").append(wbTitle).append("】\n").append(content);
         }
         return sb.toString();
     }

@@ -46,12 +46,7 @@ public final class ContextManager {
             }
             lastWasInterrupted = false;
 
-            if ("assistant".equals(role)) {
-                String toolNote = summarizeToolCalls(m.optJSONArray("toolCalls"));
-                if (toolNote.length() > 0) {
-                    content = content + "\n" + toolNote;
-                }
-            }
+// v1.3.6: 不在助手正文中附加 [本轮工具记录:...]，防止模型模仿输出到回复结尾
 
             if (!valid.isEmpty()) {
                 JSONObject prev = valid.get(valid.size() - 1);
