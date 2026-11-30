@@ -1,0 +1,1671 @@
+// ---------- v1.1.42 #5：左右滑「真跟手」平移导航（覆盖页整页 translateX 跟手，对齐列表↔对话体验） ----------
+// 对话层：右滑=列表抽屉跟手拉出(width)；左滑=设置页从右侧跟手推进来。
+// 列表层：左滑=抽屉跟手收回。
+// 覆盖页层(user/skills/tools/plugins/prompt)：右滑=本页跟手向右滑出露出下层(拉出列表)。
+// 设置层：中间三分区常驻物理并排在 #settingsTrack 上，左右滑=轨道1:1跟手平移、松手吸附切分区；边界(Models右滑/About左滑)=整页跟手滑出回对话。
+// 浮层/表单/拖拽模式一律不劫持。点底栏三按钮仍无动画秒切(switchTab不带dir)，本模块只额外提供左右滑跟手。
+const SIDEBAR_W = 216;
+const SWIPE_THRESHOLD = 46;   // 松手吸附阈值(px)
+function isPageVisible(el) { return el && el.style && (el.style.display === 'flex' || el.style.display === 'block'); }
+const ALL_MODAL_IDS = [
+  'notifyModal', 'imgLightbox', 'fullInputModal', 'providerModal',
+  'memModal', 'wbModal', 'piModal', 'skModal', 'plgModal',
+  'toolTestModal', 'backupModal', 'wsPreviewModal', 'modal', 'msgEdit',
+  'modelPicker', 'chForm', 'skForm'
+];
+function topmostFloat() {
+  for (let i = 0; i < ALL_MODAL_IDS.length; i++) {
+    if (isPageVisible($(ALL_MODAL_IDS[i]))) return true;
+  }
+  return isPageVisible($('msgMenu')) || isPageVisible($('roleCenterPage')) || isPageVisible($('toolsPage')) ||
+    (channelPicker && channelPicker.style.display === 'block');
+}
+function swipeLayer() {
+  if (dragMode) return 'drag';
+  if (topmostFloat()) return 'float';
+  if (isPageVisible($('userPage'))) return 'user';
+  if (isPageVisible($('skillsPage'))) return 'skills';
+  if (isPageVisible($('toolsPage'))) return 'tools';
+  if (isPageVisible($('pluginsPage'))) return 'plugins';
+  if (isPageVisible($('promptOverridePage'))) return 'promptOverride';
+  if (isPageVisible($('logsPage'))) return 'logs';
+  if (isPageVisible($('wsFilesPage'))) return 'wsFiles';
+  if (isPageVisible($('promptPage'))) return 'prompt';
+  if (isPageVisible(settingsPageEl)) return 'settings';
+  if (sidebarEl && !sidebarEl.classList.contains('collapsed')) return 'list';
+  return 'chat';
+}
+// v1.1.45 #1：curSettingsTab() 已删除——分区定位统一走 settingsIdx()（读 .sec.on，与轨道位移同源）
+// 覆盖页 el 映射
+function layerEl(lay) {
+  return lay === 'user' ? $('userPage') : lay === 'skills' ? skillsPageEl : lay === 'tools' ? $('toolsPage')
+    : lay === 'plugins' ? $('pluginsPage') : lay === 'promptOverride' ? $('promptOverridePage') : lay === 'wsFiles' ? $('wsFilesPage') : lay === 'logs' ? $('logsPage') : lay === 'prompt' ? $('promptPage') : lay === 'settings' ? settingsPageEl : null;
+}
+// —— 跟手平移底层工具 ——
+function winW() { return (document.documentElement && document.documentElement.clientWidth) || (window.innerWidth) || 360; }
+function setX(el, x) { if (!el || !el.style) return; el.style.transition = 'none'; el.style.transform = 'translateX(' + x + 'px)'; }
+function settleX(el, x, done) {
+  if (!el || !el.style) { if (done) done(); return; }
+  el.style.transition = 'transform .24s ease'; el.style.transform = 'translateX(' + x + 'px)';
+  if (done) setTimeout(function () { el.style.transition = ''; if (done) done(); }, 250);
+}
+function clearX(el) { if (el && el.style) { el.style.transform = ''; el.style.transition = ''; } }
+// —— 列表抽屉跟手(width) ——
+function sidebarPreviewW(w) {
+  if (!sidebarEl || !sidebarEl.style) return;
+  const clamped = Math.max(0, Math.min(SIDEBAR_W, Math.round(w)));
+  const tx = clamped - SIDEBAR_W;
+  sidebarEl.style.transition = 'none';
+  sidebarEl.classList.remove('collapsed');
+  sidebarEl.style.setProperty('transform', 'translate3d(' + tx + 'px, 0, 0)', 'important');
+  const sc = $('sideScrim');
+  if (sc) {
+    sc.classList.toggle('show', clamped > 2);
+    sc.style.transition = 'none';
+    sc.style.opacity = String((clamped / SIDEBAR_W).toFixed(3));
+  }
+}
+function sidebarSetOpen(open) {
+  if (!sidebarEl || !sidebarEl.style) return;
+  sidebarEl.style.transition = '';
+  sidebarEl.style.removeProperty('transform');
+  if (open) { sidebarEl.classList.remove('collapsed'); }
+  else { sidebarEl.classList.add('collapsed'); }
+  const sc = $('sideScrim');
+  if (sc) { sc.style.transition = ''; sc.style.opacity = ''; }
+  syncSideScrim();
+}
+// —— 覆盖页跟手滑出回上层(列表) ——
+function dragPeekPage(el) { el.style.display = 'flex'; if (el.classList) el.classList.remove('slide-r'); setX(el, winW()); } // 进入预览前放右外
+function dragSettleOut(el, goOut) {   // 覆盖页：goOut=滑出关闭 / 否则滑回
+  if (goOut) { settleX(el, winW(), function () { el.style.display = 'none'; clearX(el); }); }
+  else settleX(el, 0, function () { clearX(el); });
+}
+// —— v1.1.45 #1：设置三分区改用"常驻物理并排轨道 #settingsTrack"（见 switchTab/trackPlace）。
+//    v1.1.44 那套"拖起时临时把三页拼成 flex 轨道"的方案已整体删除：它建在 overflow-y:auto 的
+//    容器上，会隐式开启横向滚动与 translateX 打架，且容器 padding 跟着平移 → 两页接缝漏白，
+//    观感正是用户反馈的"两个页面是分开的、只是加了过渡动画"。
+
+let swStartX = 0, swStartY = 0, swActive = false, swLayer = '', swEl = null, swKind = '', swBasePx = 0;
+document.addEventListener('touchstart', (ev) => {
+  const t = ev.touches && ev.touches[0]; if (!t) return;
+  swStartX = t.clientX; swStartY = t.clientY; swActive = false;
+  const _inCode = ev.target && ev.target.closest && ev.target.closest('.md-pre-wrap, pre.md-pre');
+  swLayer = _inCode ? 'float' : swipeLayer();
+  swEl = layerEl(swLayer); swKind = '';
+  // v1.1.45 #1：记录拖起时轨道基准位移，之后按 1:1 增量跟手（无需临时拼布局，页面本来就物理并排）
+  swBasePx = (swLayer === 'settings') ? (-settingsIdx() * settingsW()) : 0;
+}, { passive: true });
+document.addEventListener('touchmove', (ev) => {
+  if (dragMode || dragActiveId) { swActive = false; return; }
+  const t = ev.touches && ev.touches[0]; if (!t) return;
+  const dx = t.clientX - swStartX, dy = t.clientY - swStartY;
+  if (!swActive) {
+    if (swLayer === 'float' || swLayer === 'drag') return;
+    if (Math.abs(dx) > Math.abs(dy) * 1.3 && Math.abs(dx) > 14) swActive = true; else return;
+  }
+  const W = winW();
+  if (swLayer === 'chat') {
+    if (dx > 0) { swKind = 'list'; sidebarPreviewW(dx); }
+    else { swKind = 'none'; return; }
+  } else if (swLayer === 'list') {
+    swKind = 'list'; sidebarPreviewW(SIDEBAR_W + dx);                           // 左滑收列表
+  } else if (swLayer === 'settings') {
+    const idx = settingsIdx(), TW = settingsW(), N = SETTINGS_TABS.length;
+    let tgt = -1;
+    if (dx < 0 && idx < N - 1) tgt = idx + 1;   // 左滑→下一分区
+    else if (dx > 0 && idx > 0) tgt = idx - 1;   // 右滑→上一分区
+    if (tgt >= 0) {
+      // v1.1.45 #1：轨道本就物理并排，位移 = 基准 + 手指增量，1:1 跟手，两页永远首尾相接
+      swKind = 'tab';
+      // 单次拖拽最多跨一格：夹在 [basePx-TW, basePx+TW] 且不出首尾格
+      const lo = Math.max(-(N - 1) * TW, swBasePx - TW), hi = Math.min(0, swBasePx + TW);
+      trackPlace(Math.max(lo, Math.min(hi, swBasePx + dx)), false);
+    } else if (idx === 0 && dx > 0) {
+      swKind = 'pageOut';
+      trackPlace(swBasePx, false);   // 保证轨道归位（避免半途改向留下的偏移）
+      setX(settingsPageEl, Math.max(0, dx));   // 仅第一页（模型设置）允许右滑退出回主对话
+    } else {
+      swKind = 'edgeLock';           // 最右侧「关于」页已到边界，禁止继续左滑退出回主对话
+      trackPlace(swBasePx, false);
+    }
+  } else if (swEl) { // 覆盖页右滑整页跟手滑出
+    swKind = 'pageOut'; setX(swEl, Math.max(0, dx));
+  }
+  if (ev.preventDefault) ev.preventDefault();
+}, { passive: false });
+const swipeEnd = (ev) => {
+  if (dragMode || dragActiveId) { swActive = false; return; }
+  if (!swActive) return;
+  const t = (ev.changedTouches && ev.changedTouches[0]) || null;
+  const dx = (t ? t.clientX : swStartX) - swStartX;
+  const lay = swLayer, kind = swKind, el = swEl; swActive = false;
+  const TH = SWIPE_THRESHOLD;
+  if (lay === 'chat') {
+    if (kind === 'list') { if (dx >= TH) sidebarSetOpen(true); else sidebarSetOpen(false); }
+    else sidebarSetOpen(false);
+  } else if (lay === 'list') {
+    if (dx <= -TH) sidebarSetOpen(false); else sidebarSetOpen(true);
+  } else if (lay === 'settings') {
+    if (kind === 'tab') {   // v1.1.45 #1：松手吸附——过阈值进邻格，否则弹回本格；两页始终物理相连，无收口竞态
+      const idx = settingsIdx(), TW = settingsW();
+      let ni = idx;
+      if (dx <= -TH && idx < SETTINGS_TABS.length - 1) ni = idx + 1;
+      else if (dx >= TH && idx > 0) ni = idx - 1;
+      switchTab(SETTINGS_TABS[ni], true);   // 吸附(带 .22s ease)；ni===idx 时即"弹回本格"
+    } else if (kind === 'pageOut') {   // 仅第一页右滑退出回主对话，关闭后确保停留在第一页
+      if (dx >= TH) settleX(settingsPageEl, winW(), function () { settingsPageEl.style.display = 'none'; clearX(settingsPageEl); switchTab('Models', false); });
+      else settleX(settingsPageEl, 0, function () { clearX(settingsPageEl); });
+    }
+  } else if (el) {
+    if (kind === 'pageOut' && dx >= TH) {
+      if (lay === 'user' && $('userSetting') && $('userSetting').value !== _userSettingSnap) {
+        dragSettleOut(el, false);
+        tryCloseUserPageGuarded();
+        return;
+      }
+      dragSettleOut(el, true);
+      if (lay !== 'promptOverride' && lay !== 'logs' && lay !== 'wsFiles') sidebarSetOpen(true);
+    } else dragSettleOut(el, false);
+  }
+};
+document.addEventListener('touchend', swipeEnd, { passive: true });
+document.addEventListener('touchcancel', swipeEnd, { passive: true });
+// ---------- v1.2.3 原生交互增强：大图预览 / 阅读字号 / 会话搜索 ----------
+if ($('imgLightbox')) $('imgLightbox').addEventListener('click', () => { $('imgLightbox').style.display = 'none'; });
+
+function applyFontSize(sz, save) {
+  const map = { small: '13px', normal: '15px', large: '17px' };
+  const key = map[sz] ? sz : 'normal';
+  if (document.documentElement && document.documentElement.style) {
+    document.documentElement.style.setProperty('--chatFontSize', map[key]);
+  }
+  ['Small', 'Normal', 'Large'].forEach(k => {
+    const el = $('fs' + k);
+    if (el) el.className = (k.toLowerCase() === key) ? 'on' : '';
+  });
+  try { localStorage.setItem('helper_font_size', key); } catch (e) {}
+  if (save) { haptic(10); showToast('已切换为' + (key === 'small' ? '小字号' : key === 'large' ? '大字号' : '标准字号')); }
+}
+try { applyFontSize(localStorage.getItem('helper_font_size') || 'normal', false); } catch (e) {}
+if ($('fsSmall')) $('fsSmall').addEventListener('click', () => applyFontSize('small', true));
+if ($('fsNormal')) $('fsNormal').addEventListener('click', () => applyFontSize('normal', true));
+if ($('fsLarge')) $('fsLarge').addEventListener('click', () => applyFontSize('large', true));
+
+let searchHits = [], searchCursor = -1;
+function runChatSearch() {
+  searchHits.forEach(el => el.classList && el.classList.remove('search-hit'));
+  searchHits = []; searchCursor = -1;
+  const q = ($('chatSearchInput') && $('chatSearchInput').value || '').trim().toLowerCase();
+  if (!q || !chatEl || !chatEl.querySelectorAll) {
+    if ($('chatSearchStat')) $('chatSearchStat').textContent = '';
+    return;
+  }
+  chatEl.querySelectorAll('.msg').forEach(m => {
+    if ((m.textContent || '').toLowerCase().indexOf(q) >= 0) searchHits.push(m);
+  });
+  if ($('chatSearchStat')) $('chatSearchStat').textContent = searchHits.length ? ('1/' + searchHits.length) : '0 条';
+  if (searchHits.length) jumpSearchHit(0);
+}
+function jumpSearchHit(idx) {
+  searchHits.forEach(el => el.classList && el.classList.remove('search-hit'));
+  if (!searchHits.length) return;
+  searchCursor = ((idx % searchHits.length) + searchHits.length) % searchHits.length;
+  const target = searchHits[searchCursor];
+  if (target.classList) target.classList.add('search-hit');
+  if (target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if ($('chatSearchStat')) $('chatSearchStat').textContent = (searchCursor + 1) + '/' + searchHits.length;
+}
+if ($('chatSearchBtn')) $('chatSearchBtn').addEventListener('click', () => {
+  const bar = $('chatSearchBar');
+  if (!bar) return;
+  const show = bar.style.display !== 'flex';
+  bar.style.display = show ? 'flex' : 'none';
+  if (show && $('chatSearchInput')) $('chatSearchInput').focus();
+  else { searchHits.forEach(el => el.classList && el.classList.remove('search-hit')); searchHits = []; }
+});
+if ($('chatSearchClose')) $('chatSearchClose').addEventListener('click', () => {
+  if ($('chatSearchBar')) $('chatSearchBar').style.display = 'none';
+  searchHits.forEach(el => el.classList && el.classList.remove('search-hit'));
+  searchHits = [];
+});
+if ($('chatSearchInput')) $('chatSearchInput').addEventListener('input', runChatSearch);
+if ($('chatSearchNext')) $('chatSearchNext').addEventListener('click', () => jumpSearchHit(searchCursor + 1));
+// ---------- v1.2.4 顶栏更多菜单 + 开发者沙箱文件页 ----------
+function closeChatMore() { if ($('chatMoreMenu')) $('chatMoreMenu').classList.remove('open'); }
+if ($('chatMoreBtn')) $('chatMoreBtn').addEventListener('click', ev => {
+  ev.stopPropagation();
+  haptic(10);
+  if ($('chatMoreMenu')) $('chatMoreMenu').classList.toggle('open');
+});
+if ($('chatMoreMenu')) {
+  $('chatMoreMenu').addEventListener('click', () => closeChatMore());
+  document.addEventListener('click', ev => {
+    const m = $('chatMoreMenu'), b = $('chatMoreBtn');
+    if (m && m.classList.contains('open') && (!m.contains || !m.contains(ev.target)) && ev.target !== b) closeChatMore();
+  });
+}
+function openWsFilesPage() { slideOpen($('wsFilesPage')); loadWorkspaceFiles(); }
+function closeWsFilesPage() { slideClose($('wsFilesPage')); }
+if ($('devWsFilesBtn')) $('devWsFilesBtn').addEventListener('click', openWsFilesPage);
+if ($('wsFilesBackBtn')) $('wsFilesBackBtn').addEventListener('click', closeWsFilesPage);
+// ---------- v1.2.5 空会话优雅欢迎引导 + 自动管理底部提示显隐 ----------
+function refreshEmptyHero() {
+  if (!chatEl) return;
+  const oldHero = chatEl.querySelector && chatEl.querySelector('.empty-hero');
+  const hasMsgs = chatEl.querySelectorAll && chatEl.querySelectorAll('.msg').length > 0;
+  const hintEl = $('barHint');
+  if (hintEl) hintEl.style.display = (pendingImages.length || pendingFiles.length || !hasMsgs) ? '' : 'none';
+  if (hasMsgs) { if (oldHero) oldHero.remove(); return; }
+  if (oldHero) return;
+  const agName = ($('agentName') && $('agentName').textContent) || '小助手';
+  const agSub = ($('agentSetting') && $('agentSetting').textContent) || '随时为你解答、搜索实时资讯或沉淀长期记忆';
+  const hero = document.createElement('div');
+  hero.className = 'empty-hero';
+  hero.innerHTML = (function(){ const _ca = agents.find(x => x.id === currentId); return (_ca && _ca.avatar) ? ('<img class="empty-ava-img" src="' + _ca.avatar + '" alt="" />') : ('<div class="empty-avatar">' + escHtml(Array.from(agName)[0] || '助') + '</div>'); })() +
+    '<div class="empty-title">' + escHtml(agName) + '</div>' +
+    '<div class="empty-sub">' + escHtml(agSub.slice(0, 60)) + '</div>' +
+    '<div class="quick-starter">' +
+    '<button class="qs-pill" data-q="搜一下今天有什么值得关注的新闻">🔍 搜一下今天热点</button>' +
+    '<button class="qs-pill" data-q="帮我记住：我喜欢简洁、直接、有条理的中文回答">🧠 记住我的回答偏好</button>' +
+    '<button class="qs-pill" data-q="现在是北京时间几点？">⏰ 现在几点了</button>' +
+    '</div>';
+  hero.querySelectorAll('.qs-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      haptic(10);
+      if (inputEl) { inputEl.value = btn.getAttribute('data-q') || ''; send(); }
+    });
+  });
+  chatEl.appendChild(hero);
+}
+if (typeof MutationObserver !== 'undefined' && chatEl) {
+  new MutationObserver(() => refreshEmptyHero()).observe(chatEl, { childList: true });
+}
+
+// ---------- v1.3.0：输入框全屏编辑 ----------
+function openFullInput() {
+  const m = $('fullInputModal'), t = $('fiText');
+  if (!m || !t) return;
+  t.value = inputEl ? inputEl.value : '';
+  if ($('fiCount')) $('fiCount').textContent = t.value.length + ' 字';
+  m.style.display = 'flex';
+  setTimeout(() => { t.focus(); }, 60);
+}
+function closeFullInput(syncBack) {
+  const m = $('fullInputModal'), t = $('fiText');
+  if (syncBack && inputEl && t) {
+    inputEl.value = t.value;
+    setControlRowHeight(measureInputContentHeight());
+    renderInputMirror();
+  }
+  if (m) m.style.display = 'none';
+}
+if ($('expandInputBtn')) $('expandInputBtn').addEventListener('click', ev => { ev.stopPropagation(); openFullInput(); });
+if ($('fiCloseBtn')) $('fiCloseBtn').addEventListener('click', () => closeFullInput(true));
+if ($('fiDoneBtn')) $('fiDoneBtn').addEventListener('click', () => { closeFullInput(true); if (inputEl) inputEl.focus(); });
+if ($('fiClearBtn')) $('fiClearBtn').addEventListener('click', () => { if ($('fiText')) { $('fiText').value = ''; if ($('fiCount')) $('fiCount').textContent = '0 字'; $('fiText').focus(); } });
+if ($('fiText')) $('fiText').addEventListener('input', () => { if ($('fiCount')) $('fiCount').textContent = $('fiText').value.length + ' 字'; });
+if ($('fiSendBtn')) $('fiSendBtn').addEventListener('click', () => {
+  closeFullInput(true);
+  if (inputEl && inputEl.value.trim()) send();
+});
+
+
+// ========== v1.3.2 核心交互与角色卡/世界书/提示词插入/工具三合一模块 ==========
+// 1) 强制发送（AI 回复中插话：自动打断并保留半成品，再发送新消息）
+if ($('forceSendBtn')) $('forceSendBtn').addEventListener('click', () => {
+  if (!busy) return;
+  const txt = inputEl ? inputEl.value.trim() : '';
+  if (!txt) return;
+  haptic(12);
+  onSendCancel('用户在回复中途插入了新消息');
+  setTimeout(() => {
+    if (inputEl && !busy) send();
+    else {
+      const waitIv = setInterval(() => {
+        if (!busy) { clearInterval(waitIv); if (inputEl && inputEl.value.trim()) send(); }
+      }, 60);
+      setTimeout(() => clearInterval(waitIv), 2000);
+    }
+  }, 80);
+});
+
+// 2) 消息长按菜单支持滑屏取消 (#9)
+(function bindMsgMenuSwipeDismiss() {
+  let sy = 0, sx = 0;
+  document.addEventListener('touchstart', ev => {
+    const m = $('msgMenu');
+    if (!m || m.style.display !== 'block') return;
+    const t = ev.touches && ev.touches[0];
+    if (t) { sx = t.clientX; sy = t.clientY; }
+  }, { passive: true });
+  document.addEventListener('touchmove', ev => {
+    const m = $('msgMenu');
+    if (!m || m.style.display !== 'block') return;
+    if (m.contains && m.contains(ev.target)) return;
+    const t = ev.touches && ev.touches[0];
+    if (t && (Math.abs(t.clientX - sx) > 12 || Math.abs(t.clientY - sy) > 12)) closeMsgMenu();
+  }, { passive: true });
+  if (chatEl) chatEl.addEventListener('scroll', () => {
+    const m = $('msgMenu');
+    if (m && m.style.display === 'block') closeMsgMenu();
+  }, { passive: true });
+})();
+
+// 3) 备份弹窗升级：导出只读 + 保存到手机文件并告知精确路径 (#4)
+(function upgradeBackupModal() {
+  const mExp = $('bkModeExport'), mImp = $('bkModeImport'), ta = $('backupText'), tip = $('backupTip');
+  const bExp = $('bkExportBtn'), bCopy = $('bkCopyBtn'), bPick = $('bkPickFileBtn'), bImp = $('bkImportBtn');
+  if (!mExp || !mImp || !ta) return;
+  const setMode = (isExport) => {
+    mExp.className = isExport ? 'btn primary small' : 'btn ghost small';
+    mImp.className = isExport ? 'btn ghost small' : 'btn primary small';
+    ta.readOnly = isExport;
+    ta.placeholder = isExport ? '点击「导出并保存文件」生成只读备份…' : '粘贴备份 JSON 内容，或点击下方「选 JSON 文件」导入…';
+    if (bExp) bExp.style.display = isExport ? '' : 'none';
+    if (bCopy) bCopy.style.display = isExport ? '' : 'none';
+    if (bPick) bPick.style.display = isExport ? 'none' : '';
+    if (bImp) bImp.style.display = isExport ? 'none' : '';
+    if (!isExport) { ta.value = ''; if (tip) tip.textContent = '请选择之前导出的备份文件或粘贴完整 JSON。'; }
+  };
+  mExp.addEventListener('click', () => setMode(true));
+  mImp.addEventListener('click', () => setMode(false));
+  if (bExp) bExp.addEventListener('click', async () => {
+    try {
+      const r = await fetch(API + '/backup');
+      const d = await r.json();
+      const txt = JSON.stringify(d, null, 2);
+      ta.readOnly = true;
+      ta.value = txt;
+      if (window.AppBridge && window.AppBridge.saveBackupFile) {
+        const saved = window.AppBridge.saveBackupFile(txt);
+        if (saved && !String(saved).startsWith('ERR:')) {
+          if (tip) tip.textContent = '✅ 已导出并保存到手机路径：' + saved;
+          showToast('备份已保存到手机');
+          return;
+        }
+      }
+      if (tip) tip.textContent = '已生成只读备份（共 ' + txt.length + ' 字符），可点「复制」妥善保存。';
+    } catch (e) { if (tip) tip.textContent = '导出失败：' + e.message; }
+  });
+  if (bPick) bPick.addEventListener('click', () => {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = '.json,application/json,text/plain';
+    inp.onchange = () => {
+      const f = inp.files && inp.files[0]; if (!f) return;
+      const fr = new FileReader();
+      fr.onload = () => { ta.value = String(fr.result || ''); if (tip) tip.textContent = '已载入文件：' + f.name + '，点击「确认恢复」即可导入。'; };
+      fr.readAsText(f, 'utf-8');
+    };
+    inp.click();
+  });
+})();
+
+// 4) 世界书 & 提示词插入全局状态与 API
+let worldbooks = [];
+let promptInserts = [];
+let editingWbId = '';
+let editingPiId = '';
+let wbAlwaysOn = true;
+let wbEnabledOn = true;
+
+async function loadRoleResources() {
+  try {
+    const [r1, r2] = await Promise.all([fetch(API + '/worldbooks'), fetch(API + '/prompt_inserts')]);
+    if (r1.ok) worldbooks = (await r1.json()).worldbooks || [];
+    if (r2.ok) promptInserts = (await r2.json()).promptInserts || [];
+    renderWorldbookList();
+    renderPromptInsertList();
+    renderRoleCardManager();
+    renderList();
+  } catch (e) {}
+}
+
+// 5) SillyTavern 酒馆角色卡（PNG tEXt/chara + JSON V1/V2）纯前端解析导入 (#16 / #18)
+function parsePngCharaJson(arrayBuf) {
+  const bytes = new Uint8Array(arrayBuf);
+  if (bytes.length < 8 || bytes[0] !== 137 || bytes[1] !== 80 || bytes[2] !== 78 || bytes[3] !== 71) return null;
+  let off = 8;
+  while (off + 8 <= bytes.length) {
+    const len = ((bytes[off] << 24) | (bytes[off + 1] << 16) | (bytes[off + 2] << 8) | bytes[off + 3]) >>> 0;
+    const type = String.fromCharCode(bytes[off + 4], bytes[off + 5], bytes[off + 6], bytes[off + 7]);
+    const start = off + 8, end = start + len;
+    if (end > bytes.length) break;
+    if (type === 'tEXt') {
+      let sep = start;
+      while (sep < end && bytes[sep] !== 0) sep++;
+      const kw = String.fromCharCode.apply(null, Array.from(bytes.slice(start, sep))).toLowerCase();
+      if (kw === 'chara' || kw === 'ccv3') {
+        const b64 = new TextDecoder('latin1').decode(bytes.slice(sep + 1, end));
+        const bin = atob(b64.replace(/\s+/g, ''));
+        const u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        const jsonStr = new TextDecoder('utf-8').decode(u8);
+        return JSON.parse(jsonStr);
+      }
+    }
+    off = end + 4;
+  }
+  return null;
+}
+
+function extractTavernCard(rawObj) {
+  if (!rawObj || typeof rawObj !== 'object') return null;
+  const d = (rawObj.data && typeof rawObj.data === 'object') ? rawObj.data : rawObj;
+  const name = String(d.name || rawObj.name || '').trim();
+  if (!name) return null;
+  const parts = [];
+  if (d.system_prompt) parts.push(String(d.system_prompt).trim());
+  if (d.description) parts.push('【角色设定】\n' + String(d.description).trim());
+  if (d.personality) parts.push('【性格】\n' + String(d.personality).trim());
+  if (d.scenario) parts.push('【场景背景】\n' + String(d.scenario).trim());
+  if (d.mes_example) parts.push('【对话示例】\n' + String(d.mes_example).trim());
+  const firstMes = String(d.first_mes || '').trim();
+  const book = d.character_book || rawObj.character_book || null;
+  let wbName = '', wbContent = '', wbKeys = [];
+  if (book && book.entries) {
+    wbName = String(book.name || (name + ' · 专属世界书')).trim();
+    const entries = Array.isArray(book.entries) ? book.entries : Object.values(book.entries);
+    const lines = [];
+    entries.forEach(en => {
+      if (!en || en.enabled === false) return;
+      const c = String(en.content || '').trim();
+      if (!c) return;
+      const ks = Array.isArray(en.keys) ? en.keys : (Array.isArray(en.key) ? en.key : []);
+      ks.forEach(k => { if (k && wbKeys.indexOf(k) < 0) wbKeys.push(String(k)); });
+      const title = en.comment || (ks.length ? ks.join('/') : '');
+      lines.push((title ? ('[' + title + '] ') : '') + c);
+    });
+    wbContent = lines.join('\n\n');
+  }
+  return { name, setting: parts.join('\n\n'), firstMes, wbName, wbContent, wbKeywords: wbKeys.slice(0, 30).join(',') };
+}
+
+function triggerImportTavernCard(onDone) {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = '.png,.json,image/png,application/json';
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0]; if (!f) return;
+    try {
+      let rawObj = null;
+      if (f.name.toLowerCase().endsWith('.png') || f.type === 'image/png') {
+        const buf = await f.arrayBuffer();
+        rawObj = parsePngCharaJson(buf);
+      } else {
+        const txt = await f.text();
+        rawObj = JSON.parse(txt);
+      }
+      const card = extractTavernCard(rawObj);
+      if (!card) { showToast('未识别到有效的酒馆角色卡数据'); return; }
+      const r = await fetch(API + '/agents', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: card.name, setting: card.setting, firstMes: card.firstMes || '' })
+      });
+      const res = await r.json();
+      const newAg = res.agent || res;
+      if (!r.ok || !newAg || !newAg.id) { showToast(res.error || '导入角色卡失败'); return; }
+      if (card.wbContent) {
+        const wbr = await fetch(API + '/worldbooks', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: card.wbName, keywords: card.wbKeywords, content: card.wbContent, alwaysOn: true, boundAgentId: newAg.id })
+        });
+        const wbd = await wbr.json();
+        if (wbr.ok && wbd.worldbook) {
+          await fetch(API + '/agents/' + newAg.id + '/config', {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ boundWorldbookId: wbd.worldbook.id })
+          });
+        }
+      }
+      await loadAgents();
+      await loadRoleResources();
+      selectAgent(newAg.id);
+      showToast('已导入酒馆角色卡「' + card.name + '」' + (card.wbContent ? '（含专属世界书）' : ''));
+      if (onDone) onDone(newAg);
+    } catch (e) { showToast('酒馆卡解析失败：' + (e && e.message ? e.message : e)); }
+  };
+  inp.click();
+}
+if ($('fImportTavern')) $('fImportTavern').addEventListener('click', () => triggerImportTavernCard(() => { $('modal').style.display = 'none'; }));
+if ($('rcImportTavernBtn')) $('rcImportTavernBtn').addEventListener('click', () => triggerImportTavernCard());
+if ($('rcNewCardBtn')) $('rcNewCardBtn').addEventListener('click', () => { openModal(null); });
+
+// 6) 角色卡中心 3 页渲染（角色卡 / 世界书 / 提示词插入）
+function renderRoleCardManager() {
+  const box = $('rcCardList'); if (!box) return;
+  box.innerHTML = '';
+  if (!agents.length) { box.innerHTML = '<div class="tip">暂无角色卡，点击右上角新建或导入酒馆卡。</div>'; return; }
+  agents.forEach(a => {
+    const boundWbs = worldbooks.filter(w => w.boundAgentId === a.id);
+    const row = document.createElement('div');
+    row.className = 'sk-item';
+    const wbHtml = boundWbs.length ? ('<div class="sk-meta" style="color:var(--accent)">世界书：' + escHtml(boundWbs.map(w => w.name).join('、')) + '</div>') : '';
+    const avaHtml = a.avatar ? ('<img class="ag-ava" src="' + a.avatar + '" alt="" />') : '';
+    row.innerHTML = avaHtml + '<div class="sk-main"><div class="sk-name">' + escHtml(a.name) +
+      '</div><div class="sk-meta">' + escHtml(brief(a.setting || '无设定', 48)) + '</div>' + wbHtml + '</div>';
+    const ops = document.createElement('div');
+    ops.style.cssText = 'display:flex;gap:6px;flex-shrink:0';
+    const bEd = document.createElement('button'); bEd.className = 'pill-act'; bEd.textContent = '编辑';
+    bEd.addEventListener('click', () => openModal(a));
+    const bDel = document.createElement('button'); bDel.className = 'pill-act danger'; bDel.textContent = '删除';
+    bDel.addEventListener('click', async () => {
+      if (!(await askConfirm('确定删除角色卡「' + a.name + '」及其全部对话吗？', '删除', '取消'))) return;
+      await fetch(API + '/agents/' + a.id, { method: 'DELETE' });
+      if (currentId === a.id) currentId = null;
+      await loadAgents(); renderRoleCardManager();
+    });
+    ops.appendChild(bEd); ops.appendChild(bDel);
+    row.appendChild(ops);
+    box.appendChild(row);
+  });
+}
+
+function renderWorldbookList() {
+  const box = $('wbList'); if (!box) return;
+  box.innerHTML = '';
+  if (!worldbooks.length) { box.innerHTML = '<div class="tip" style="margin-top:8px">暂无世界书。可点击「＋ 新建」或导入酒馆角色卡自动生成。</div>'; return; }
+  worldbooks.forEach(w => {
+    const row = document.createElement('div');
+    row.className = 'sk-item';
+    const boundAg = w.boundAgentId ? agents.find(a => a.id === w.boundAgentId) : null;
+    const srcLabel = (w.source === 'tavern' || w.boundAgentId)
+      ? ('角色卡附带：' + (boundAg ? boundAg.name : (w.boundAgentName || '原卡已删')))
+      : (w.source === 'json' ? '导入 JSON' : '自己新建');
+    const badge = '<span class="tool-cat">' + escHtml(srcLabel) + '</span><span class="tool-cat">' + (w.alwaysOn ? '常驻' : '关键词') + '</span>';
+    row.innerHTML = '<div class="sk-main"><div class="sk-name">' + escHtml(w.name) + badge +
+      '</div><div class="sk-meta">' + escHtml(brief(w.content || '', 55)) + '</div></div>';
+    const ops = document.createElement('div'); ops.style.cssText = 'display:flex;gap:6px;flex-shrink:0';
+    const bEd = document.createElement('button'); bEd.className = 'pill-act'; bEd.textContent = '编辑';
+    bEd.addEventListener('click', () => {
+      editingWbId = w.id;
+      $('wbName').value = w.name || '';
+      $('wbKeywords').value = w.keywords || '';
+      if ($('wbSecKeywords')) $('wbSecKeywords').value = w.secondaryKeywords || '';
+      if ($('wbPosition')) $('wbPosition').value = w.position || 'after_char';
+      if ($('wbScanDepth')) $('wbScanDepth').value = String(w.scanDepth || 4);
+      if ($('wbOrder')) $('wbOrder').value = String(w.order !== undefined ? w.order : 100);
+      $('wbContent').value = w.content || '';
+      wbAlwaysOn = w.alwaysOn !== false;
+      wbEnabledOn = w.enabled !== false;
+      $('wbAlwaysSwitch').className = 'switch' + (wbAlwaysOn ? ' on' : '');
+      if ($('wbEnabledSwitch')) $('wbEnabledSwitch').className = 'switch' + (wbEnabledOn ? ' on' : '');
+      if ($('wbModalTitle')) $('wbModalTitle').textContent = '编辑世界书'; $('wbModal').style.display = 'flex';
+    });
+    const bDel = document.createElement('button'); bDel.className = 'pill-act danger'; bDel.textContent = '删除';
+    bDel.addEventListener('click', async () => {
+      if (!(await askConfirm('确定删除世界书「' + w.name + '」吗？', '删除', '取消'))) return;
+      await fetch(API + '/worldbooks/' + encodeURIComponent(w.id), { method: 'DELETE' });
+      loadRoleResources();
+    });
+    ops.appendChild(bEd); ops.appendChild(bDel);
+    row.appendChild(ops);
+    box.appendChild(row);
+  });
+}
+
+function renderPromptInsertList() {
+  const box = $('piList'); if (!box) return;
+  box.innerHTML = '';
+  if (!promptInserts.length) { box.innerHTML = '<div class="tip" style="margin-top:8px">暂无提示词插入。新建后可在侧边栏为每个角色卡自由多选开启。</div>'; return; }
+  promptInserts.forEach(p => {
+    const row = document.createElement('div');
+    row.className = 'sk-item';
+    row.innerHTML = '<div class="sk-main"><div class="sk-name">' + escHtml(p.name) +
+      '</div><div class="sk-meta">' + escHtml(brief(p.content || '', 60)) + '</div></div>';
+    const ops = document.createElement('div'); ops.style.cssText = 'display:flex;gap:6px;flex-shrink:0';
+    const bEd = document.createElement('button'); bEd.className = 'pill-act'; bEd.textContent = '编辑';
+    bEd.addEventListener('click', () => {
+      editingPiId = p.id;
+      $('piName').value = p.name || '';
+      $('piContent').value = p.content || '';
+      if ($('piModalTitle')) $('piModalTitle').textContent = '编辑提示词插入'; $('piModal').style.display = 'flex';
+    });
+    const bDel = document.createElement('button'); bDel.className = 'pill-act danger'; bDel.textContent = '删除';
+    bDel.addEventListener('click', async () => {
+      if (!(await askConfirm('确定删除提示词插入「' + p.name + '」吗？', '删除', '取消'))) return;
+      await fetch(API + '/prompt_inserts/' + encodeURIComponent(p.id), { method: 'DELETE' });
+      loadRoleResources();
+    });
+    ops.appendChild(bEd); ops.appendChild(bDel);
+    row.appendChild(ops);
+    box.appendChild(row);
+  });
+}
+
+if ($('wbAddToggleBtn')) $('wbAddToggleBtn').addEventListener('click', () => {
+  editingWbId = ''; $('wbName').value = ''; $('wbKeywords').value = ''; if ($('wbSecKeywords')) $('wbSecKeywords').value = ''; if ($('wbPosition')) $('wbPosition').value = 'after_char'; if ($('wbScanDepth')) $('wbScanDepth').value = '4'; if ($('wbOrder')) $('wbOrder').value = '100'; $('wbContent').value = '';
+  wbAlwaysOn = true; wbEnabledOn = true; $('wbAlwaysSwitch').className = 'switch on'; if ($('wbEnabledSwitch')) $('wbEnabledSwitch').className = 'switch on';
+  if ($('wbModalTitle')) $('wbModalTitle').textContent = '新建世界书'; $('wbModal').style.display = 'flex';
+});
+if ($('wbAlwaysSwitch')) $('wbAlwaysSwitch').addEventListener('click', () => {
+  wbAlwaysOn = !wbAlwaysOn; $('wbAlwaysSwitch').className = 'switch' + (wbAlwaysOn ? ' on' : '');
+});
+if ($('wbCancelBtn')) $('wbCancelBtn').addEventListener('click', () => { $('wbModal').style.display = 'none'; });
+if ($('wbSaveBtn')) $('wbSaveBtn').addEventListener('click', async () => {
+  const payload = { name: $('wbName').value.trim(), keywords: $('wbKeywords').value.trim(), secondaryKeywords: ($('wbSecKeywords') ? $('wbSecKeywords').value.trim() : ''), position: ($('wbPosition') ? $('wbPosition').value : 'after_char'), scanDepth: Number($('wbScanDepth') ? $('wbScanDepth').value : 4) || 4, order: Number($('wbOrder') ? $('wbOrder').value : 100) || 100, content: $('wbContent').value.trim(), alwaysOn: wbAlwaysOn, enabled: wbEnabledOn };
+  if (!payload.name && !payload.content) return;
+  const url = editingWbId ? (API + '/worldbooks/' + encodeURIComponent(editingWbId)) : (API + '/worldbooks');
+  const r = await fetch(url, { method: editingWbId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  if (r.ok) { $('wbModal').style.display = 'none'; loadRoleResources(); }
+});
+if ($('wbImportJsonBtn')) $('wbImportJsonBtn').addEventListener('click', () => {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0]; if (!f) return;
+    try {
+      const obj = JSON.parse(await f.text());
+      const entries = obj.entries ? (Array.isArray(obj.entries) ? obj.entries : Object.values(obj.entries)) : [];
+      const lines = [], kws = [];
+      entries.forEach(en => {
+        if (!en || en.enabled === false) return;
+        const c = String(en.content || '').trim(); if (!c) return;
+        const ks = Array.isArray(en.key) ? en.key : (Array.isArray(en.keys) ? en.keys : []);
+        ks.forEach(k => { if (k && kws.indexOf(k) < 0) kws.push(String(k)); });
+        lines.push((en.comment ? ('[' + en.comment + '] ') : '') + c);
+      });
+      if (!lines.length) { showToast('未找到有效世界书条目'); return; }
+      await fetch(API + '/worldbooks', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: obj.name || f.name.replace(/\.json$/i, ''), keywords: kws.slice(0, 30).join(','), content: lines.join('\n\n'), alwaysOn: true }) });
+      loadRoleResources(); showToast('世界书已导入');
+    } catch (e) { showToast('解析 JSON 失败'); }
+  };
+  inp.click();
+});
+
+if ($('piAddToggleBtn')) $('piAddToggleBtn').addEventListener('click', () => {
+  editingPiId = ''; $('piName').value = ''; $('piContent').value = '';
+  if ($('piModalTitle')) $('piModalTitle').textContent = '新建提示词插入'; $('piModal').style.display = 'flex';
+});
+if ($('piCancelBtn')) $('piCancelBtn').addEventListener('click', () => { $('piModal').style.display = 'none'; });
+if ($('piSaveBtn')) $('piSaveBtn').addEventListener('click', async () => {
+  const payload = { name: $('piName').value.trim(), content: $('piContent').value.trim() };
+  if (!payload.name && !payload.content) return;
+  const url = editingPiId ? (API + '/prompt_inserts/' + encodeURIComponent(editingPiId)) : (API + '/prompt_inserts');
+  const r = await fetch(url, { method: editingPiId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  if (r.ok) { $('piModal').style.display = 'none'; loadRoleResources(); }
+});
+
+// 7) 通用三页跟手左右滑动引擎（与设置页完全同手感：角色卡 3 页 + 工具/技能/插件 3 页！）
+function bindThreeTabPager(opts) {
+  let idx = 0;
+  const setTab = (nextIdx, animate) => {
+    idx = Math.max(0, Math.min(2, nextIdx));
+    const tr = $(opts.trackId);
+    if (tr) {
+      tr.style.transition = animate ? 'transform .22s ease' : 'none';
+      tr.style.transform = 'translateX(' + (-idx * 100) + '%)';
+    }
+    opts.btnIds.forEach((bid, bi) => { if ($(bid)) $(bid).className = bi === idx ? 'on' : ''; });
+    if (opts.onChange) opts.onChange(idx);
+  };
+  opts.btnIds.forEach((bid, bi) => { if ($(bid)) $(bid).addEventListener('click', () => setTab(bi, false)); });
+  const body = $(opts.bodyId);
+  if (body) {
+    let sx = 0, sy = 0, locked = 0, w = 360;
+    body.addEventListener('touchstart', ev => {
+      const t = ev.touches && ev.touches[0]; if (!t) return;
+      sx = t.clientX; sy = t.clientY; locked = 0; w = body.clientWidth || window.innerWidth || 360;
+      const tr = $(opts.trackId); if (tr) tr.style.transition = 'none';
+    }, { passive: true });
+    body.addEventListener('touchmove', ev => {
+      const t = ev.touches && ev.touches[0]; if (!t) return;
+      const dx = t.clientX - sx, dy = t.clientY - sy;
+      if (!locked) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        locked = Math.abs(dx) > Math.abs(dy) * 1.15 ? 1 : -1;
+      }
+      if (locked !== 1) return;
+      if (idx === 0 && dx > 0) return;
+      if (idx === 2 && dx < 0) return;
+      const tr = $(opts.trackId);
+      if (tr) tr.style.transform = 'translateX(' + (-idx * w + dx) + 'px)';
+    }, { passive: true });
+    body.addEventListener('touchend', ev => {
+      if (locked !== 1) return;
+      const t = ev.changedTouches && ev.changedTouches[0]; if (!t) { setTab(idx, true); return; }
+      const dx = t.clientX - sx;
+      if (idx === 0 && dx > 54 && opts.onBack) { opts.onBack(); return; }
+      if (dx < -46 && idx < 2) setTab(idx + 1, true);
+      else if (dx > 46 && idx > 0) setTab(idx - 1, true);
+      else setTab(idx, true);
+    }, { passive: true });
+  }
+  return { setTab, getIdx: () => idx };
+}
+
+const rolePager = bindThreeTabPager({
+  trackId: 'roleTrack', bodyId: 'roleCenterBody',
+  btnIds: ['rBtnCards', 'rBtnWorldbooks', 'rBtnInserts'],
+  onBack: () => slideClose($('roleCenterPage'))
+});
+const toolsPager = bindThreeTabPager({
+  trackId: 'toolsTrack', bodyId: 'toolsBody',
+  btnIds: ['tBtnTools', 'tBtnSkills', 'tBtnPlugins'],
+  onBack: () => closeTools(),
+  onChange: (i) => { if (i === 1) syncToolsSkillsTab(); if (i === 2) syncToolsPluginsTab(); }
+});
+
+function syncToolsSkillsTab() {
+  const dst = $('tSkillList'), src = $('skillList');
+  if (!dst) return;
+  loadSkills().then(() => {
+    dst.innerHTML = '';
+    if (!skills.length) { dst.innerHTML = '<div class="tip">暂无技能，点击右上角「＋ 新建技能」。</div>'; return; }
+    skills.forEach(s => {
+      const row = document.createElement('div'); row.className = 'sk-item expandable';
+      const skDetail = (s.note ? ('备注：' + s.note + '\n') : '') + '执行指令：\n' + (s.prompt || '（未填写）');
+      row.innerHTML = '<div class="sk-main" style="cursor:pointer"><div class="sk-name">@' + escHtml(s.name) + '</div><div class="sk-meta">' + escHtml(s.note || brief(s.prompt || '', 50)) + '</div><div class="sk-detail">' + escHtml(skDetail) + '</div></div>';
+      row.querySelector('.sk-main').addEventListener('click', () => { row.classList.toggle('expanded'); });
+      const ops = document.createElement('div'); ops.style.cssText = 'display:flex;gap:6px;flex-shrink:0';
+      const bE = document.createElement('button'); bE.className = 'pill-act'; bE.textContent = '编辑';
+      bE.addEventListener('click', () => { editingModalSkillId = s.id; $('skModalTitle').textContent = '编辑技能'; $('skmName').value = s.name || ''; $('skmNote').value = s.note || ''; $('skmPrompt').value = s.prompt || ''; $('skModal').style.display = 'flex'; });
+      const bD = document.createElement('button'); bD.className = 'pill-act danger'; bD.textContent = '删除';
+      bD.addEventListener('click', async () => {
+        if (!(await askConfirm('确定删除技能「' + s.name + '」吗？', '删除', '取消'))) return;
+        await fetch(API + '/skills/' + encodeURIComponent(s.id), { method: 'DELETE' });
+        syncToolsSkillsTab();
+      });
+      ops.appendChild(bE); ops.appendChild(bD); row.appendChild(ops); dst.appendChild(row);
+    });
+  });
+}
+
+function syncToolsPluginsTab() {
+  const dst = $('tPluginList'), emp = $('tPluginsEmpty');
+  if (!dst) return;
+  loadPlugins().then(() => {
+    dst.innerHTML = '';
+    if (emp) emp.style.display = pluginItems.length ? 'none' : '';
+    pluginItems.forEach(p => {
+      const row = document.createElement('div'); row.className = 'sk-item expandable';
+      const pInfo = p.type === 'http_tool'
+        ? ('类型：HTTP 工具\n工具 ID：' + (p.toolId || '-') + '\n请求：' + (p.httpMethod || 'GET') + ' ' + (p.httpUrl || '-') + '\n描述：' + (p.description || '无'))
+        : ('类型：提示词钩子\n描述：' + (p.description || '无') + '\n注入内容：\n' + (p.content || '（空）'));
+      row.innerHTML = '<div class="sk-main" style="cursor:pointer"><div class="sk-name">' + escHtml(p.name) + '<span class="plg-type">' +
+        (p.type === 'http_tool' ? 'HTTP工具' : '提示词钩子') + '</span></div><div class="sk-meta">' +
+        escHtml(p.description || '') + '</div><div class="sk-detail">' + escHtml(pInfo) + '</div></div>';
+      row.querySelector('.sk-main').addEventListener('click', () => { row.classList.toggle('expanded'); });
+      const ops = document.createElement('div'); ops.style.cssText = 'display:flex;align-items:center;gap:8px;flex-shrink:0';
+      const sw = document.createElement('div'); sw.className = 'switch' + (p.enabled ? ' on' : '');
+      sw.addEventListener('click', async () => {
+        await fetch(API + '/plugins/' + encodeURIComponent(p.id), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: !p.enabled }) });
+        syncToolsPluginsTab(); loadTools();
+      });
+      const bD = document.createElement('button'); bD.className = 'pill-act danger'; bD.textContent = '删除';
+      bD.addEventListener('click', async () => {
+        if (!(await askConfirm('确定删除插件「' + p.name + '」吗？', '删除', '取消'))) return;
+        await fetch(API + '/plugins/' + encodeURIComponent(p.id), { method: 'DELETE' });
+        syncToolsPluginsTab(); loadTools();
+      });
+      ops.appendChild(sw); ops.appendChild(bD); row.appendChild(ops); dst.appendChild(row);
+    });
+  });
+}
+
+let editingModalSkillId = '';
+if ($('tAddSkillBtn')) $('tAddSkillBtn').addEventListener('click', () => { editingModalSkillId = ''; $('skModalTitle').textContent = '新建技能'; $('skmName').value = ''; $('skmNote').value = ''; $('skmPrompt').value = ''; $('skModal').style.display = 'flex'; });
+if ($('tAddPluginBtn')) $('tAddPluginBtn').addEventListener('click', () => { $('plgmName').value = ''; $('plgmDesc').value = ''; $('plgmContent').value = ''; $('plgmToolId').value = ''; $('plgmUrl').value = ''; $('plgModal').style.display = 'flex'; });
+if ($('roleCenterBtn')) $('roleCenterBtn').addEventListener('click', () => {
+  slideOpen($('roleCenterPage'));
+  loadRoleResources();
+  rolePager.setTab(0, false);
+});
+if ($('roleCenterBackBtn')) $('roleCenterBackBtn').addEventListener('click', () => slideClose($('roleCenterPage')));
+
+// 8) 左侧边栏角色卡展开面板（已复原：系统/提示词插入/世界书 + 会话，保留角色卡全会话总条数统计）
+let rcFoldState = {};
+const _origRenderList = renderList;
+renderList = function() {
+  _origRenderList();
+  if (!expandedAgentId) return;
+  const a = agents.find(x => x.id === expandedAgentId);
+  const sessBox = agentListEl && agentListEl.querySelector('.agent-sessions.open');
+  if (!a || !sessBox) return;
+  const cfg = Object.assign({ useUserProfile: false, useMemory: false, promptInsertIds: [], worldbookIds: [] }, a.cardConfig || {});
+  const panel = document.createElement('div');
+  panel.className = 'rc-quick-cfg';
+
+  const saveCfg = async (patch) => {
+    const next = Object.assign({}, cfg, patch);
+    a.cardConfig = next;
+    try {
+      await fetch(API + '/agents/' + a.id + '/config', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(next)
+      });
+    } catch (e) {}
+    renderList();
+  };
+
+  const mkChk = (label, on, onClick) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'rc-chk-row' + (on ? ' on' : '');
+    b.innerHTML = '<span class="rc-box">' + (on ? '✓' : '') + '</span><span class="rc-lbl">' + escHtml(label) + '</span>';
+    b.addEventListener('click', ev => { ev.stopPropagation(); onClick(); });
+    return b;
+  };
+
+  const mkGroup = (key, title, countOn, builder) => {
+    const k = a.id + ':' + key;
+    const isOpen = !!rcFoldState[k];
+    const g = document.createElement('div');
+    g.className = 'rc-grp' + (isOpen ? ' open' : '');
+    const hd = document.createElement('button');
+    hd.type = 'button';
+    hd.className = 'rc-grp-hd';
+    hd.innerHTML = '<span>' + (isOpen ? '▾ ' : '▸ ') + escHtml(title) + '</span>' +
+      (countOn > 0 ? '<span class="rc-cnt">' + countOn + '</span>' : '');
+    hd.addEventListener('click', ev => {
+      ev.stopPropagation();
+      rcFoldState[k] = !rcFoldState[k];
+      renderList();
+    });
+    const bd = document.createElement('div');
+    bd.className = 'rc-grp-bd';
+    if (isOpen) builder(bd);
+    g.appendChild(hd);
+    g.appendChild(bd);
+    panel.appendChild(g);
+  };
+
+  const sysOn = (cfg.useUserProfile ? 1 : 0) + (cfg.useMemory ? 1 : 0);
+  mkGroup('sys', '系统', sysOn, (bd) => {
+    bd.appendChild(mkChk('用户设定', !!cfg.useUserProfile, () => saveCfg({ useUserProfile: !cfg.useUserProfile })));
+    bd.appendChild(mkChk('记忆库', !!cfg.useMemory, () => saveCfg({ useMemory: !cfg.useMemory })));
+  });
+
+  const selPi = Array.isArray(cfg.promptInsertIds) ? cfg.promptInsertIds : [];
+  mkGroup('pi', '提示词插入', selPi.filter(id => promptInserts.some(p => p.id === id)).length, (bd) => {
+    if (!promptInserts.length) { bd.innerHTML = '<div class="rc-empty">暂无提示词插入</div>'; return; }
+    promptInserts.forEach(pi => {
+      const on = selPi.indexOf(pi.id) >= 0;
+      bd.appendChild(mkChk(pi.name, on, () => {
+        const next = on ? selPi.filter(x => x !== pi.id) : selPi.concat([pi.id]);
+        saveCfg({ promptInsertIds: next });
+      }));
+    });
+  });
+
+  const availWbs = worldbooks.filter(w => w.boundAgentId !== a.id);
+  const selWb = Array.isArray(cfg.worldbookIds) ? cfg.worldbookIds : [];
+  mkGroup('wb', '世界书', selWb.filter(id => availWbs.some(w => w.id === id)).length, (bd) => {
+    if (!availWbs.length) { bd.innerHTML = '<div class="rc-empty">暂无可选世界书</div>'; return; }
+    availWbs.forEach(w => {
+      const on = selWb.indexOf(w.id) >= 0;
+      bd.appendChild(mkChk(w.name, on, () => {
+        const next = on ? selWb.filter(x => x !== w.id) : selWb.concat([w.id]);
+        saveCfg({ worldbookIds: next });
+      }));
+    });
+  });
+
+  const skey = a.id + ':sess';
+  const sessOpen = rcFoldState[skey] !== false;
+  const sessHdr = document.createElement('button');
+  sessHdr.type = 'button';
+  sessHdr.className = 'rc-grp-hd';
+  sessHdr.innerHTML = '<span>' + (sessOpen ? '▾ ' : '▸ ') + '会话</span><span class="rc-cnt">' + ((a.sessions || []).length) + '</span>';
+  sessHdr.addEventListener('click', ev => {
+    ev.stopPropagation();
+    rcFoldState[skey] = !sessOpen;
+    renderList();
+  });
+  const sessItemsWrap = document.createElement('div');
+  sessItemsWrap.style.display = sessOpen ? 'flex' : 'none';
+  sessItemsWrap.style.flexDirection = 'column';
+  sessItemsWrap.style.gap = '4px';
+  while (sessBox.firstChild) sessItemsWrap.appendChild(sessBox.firstChild);
+  sessBox.appendChild(panel);
+  sessBox.appendChild(sessHdr);
+  sessBox.appendChild(sessItemsWrap);
+};
+
+// 统一技能/插件弹窗事件绑定
+if ($('skmCancelBtn')) $('skmCancelBtn').addEventListener('click', () => { $('skModal').style.display = 'none'; });
+if ($('skmSaveBtn')) $('skmSaveBtn').addEventListener('click', async () => {
+  const name = ($('skmName').value || '').trim();
+  const note = ($('skmNote').value || '').trim();
+  const prompt = ($('skmPrompt').value || '').trim();
+  if (!name) { showToast('请填写技能名称'); return; }
+  const url = editingModalSkillId ? (API + '/skills/' + encodeURIComponent(editingModalSkillId)) : (API + '/skills');
+  const r = await fetch(url, { method: editingModalSkillId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, note, prompt }) });
+  if (r.ok) { $('skModal').style.display = 'none'; syncToolsSkillsTab(); loadSkills(); showToast('技能已保存'); }
+  else { const d = await r.json().catch(() => ({})); showToast(d.error || '保存失败'); }
+});
+if ($('plgmType')) $('plgmType').addEventListener('change', () => {
+  const isHttp = $('plgmType').value === 'http_tool';
+  $('plgmHookBox').style.display = isHttp ? 'none' : 'flex';
+  $('plgmHttpBox').style.display = isHttp ? 'flex' : 'none';
+});
+if ($('plgmCancelBtn')) $('plgmCancelBtn').addEventListener('click', () => { $('plgModal').style.display = 'none'; });
+if ($('plgmSaveBtn')) $('plgmSaveBtn').addEventListener('click', async () => {
+  const name = ($('plgmName').value || '').trim();
+  if (!name) { showToast('请填写插件名称'); return; }
+  const type = $('plgmType').value;
+  const payload = {
+    name, type, description: ($('plgmDesc').value || '').trim(), enabled: true,
+    content: ($('plgmContent').value || '').trim(),
+    toolId: ($('plgmToolId').value || '').trim(),
+    httpMethod: $('plgmMethod').value || 'GET',
+    httpUrl: ($('plgmUrl').value || '').trim()
+  };
+  const r = await fetch(API + '/plugins', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  if (r.ok) { $('plgModal').style.display = 'none'; syncToolsPluginsTab(); loadTools(); showToast('插件已创建'); }
+  else { showToast('保存插件失败'); }
+});
+
+// 统一在弹窗外点遮罩关闭
+['wbModal', 'piModal', 'skModal', 'plgModal'].forEach(mid => {
+  if ($(mid)) $(mid).addEventListener('click', ev => { if (ev.target === $(mid)) $(mid).style.display = 'none'; });
+});
+
+loadRoleResources();
+
+
+if ($('wbEnabledSwitch')) $('wbEnabledSwitch').addEventListener('click', () => {
+  wbEnabledOn = !wbEnabledOn;
+  $('wbEnabledSwitch').className = 'switch' + (wbEnabledOn ? ' on' : '');
+});
+if ($('memModal')) $('memModal').addEventListener('click', ev => { if (ev.target === $('memModal')) $('memModal').style.display = 'none'; });
+
+
+// ========== v1.3.5 全面体验精修模块 ==========
+
+
+// 1) 原生优先文件选择（彻底解决 WebView 下导入酒馆卡/世界书/备份点不动）(#4)
+let _binPickSeq = 0;
+function pickBinaryFileCross(accept, onPicked) {
+  if (window.AppBridge && window.AppBridge.pickBinaryFile) {
+    const cbName = '__helperBinPick_' + (++_binPickSeq);
+    window[cbName] = (res) => {
+      try { delete window[cbName]; } catch (e) {}
+      if (!res || res.error) { showToast((res && res.error) || '文件读取失败'); return; }
+      if (res.isPng) {
+        onPicked({ name: res.name || 'card.png', isPng: true, charaJson: res.charaJson || '', avatar: res.avatar || '' });
+        return;
+      }
+      try {
+        const bin = atob(String(res.base64 || '').replace(/\s+/g, ''));
+        const u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        onPicked({ name: res.name || 'file', bytes: u8 });
+      } catch (e) { showToast('文件解码失败'); }
+    };
+    window.AppBridge.pickBinaryFile(cbName);
+    return;
+  }
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = accept || '*/*';
+  inp.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0';
+  document.body.appendChild(inp);
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0];
+    try { inp.remove(); } catch (e) {}
+    if (!f) return;
+    const buf = await f.arrayBuffer();
+    onPicked({ name: f.name || 'file', bytes: new Uint8Array(buf) });
+  };
+  inp.click();
+}
+
+function makeAvatarThumbFromPng(u8) {
+  return new Promise(resolve => {
+    try {
+      const blob = new Blob([u8], { type: 'image/png' });
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const cv = document.createElement('canvas');
+          cv.width = 96; cv.height = 96;
+          const ctx = cv.getContext('2d');
+          const s = Math.min(img.width, img.height);
+          const sx = (img.width - s) / 2, sy = (img.height - s) / 2;
+          ctx.drawImage(img, sx, sy, s, s, 0, 0, 96, 96);
+          URL.revokeObjectURL(url);
+          resolve(cv.toDataURL('image/jpeg', 0.78));
+        } catch (e) { URL.revokeObjectURL(url); resolve(''); }
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(''); };
+      img.src = url;
+    } catch (e) { resolve(''); }
+  });
+}
+
+// 覆盖酒馆卡导入：走原生 pickBinaryFileCross + 提取 96x96 头像 + 记录世界书来源 source='tavern'
+triggerImportTavernCard = function(onDone) {
+  pickBinaryFileCross('.png,.json,image/png,application/json', async (file) => {
+    try {
+      let rawObj = null, avatarData = '';
+      if (file.isPng) {
+        if (!file.charaJson) { showToast('该 PNG 图片中不包含酒馆角色卡数据'); return; }
+        rawObj = JSON.parse(file.charaJson);
+        avatarData = file.avatar || '';
+      } else {
+        const isPngFile = file.name.toLowerCase().endsWith('.png') ||
+          (file.bytes && file.bytes.length > 4 && file.bytes[0] === 137 && file.bytes[1] === 80 && file.bytes[2] === 78 && file.bytes[3] === 71);
+        if (isPngFile) {
+          rawObj = parsePngCharaJson(file.bytes.buffer);
+          avatarData = await makeAvatarThumbFromPng(file.bytes);
+        } else {
+          rawObj = JSON.parse(new TextDecoder('utf-8').decode(file.bytes));
+        }
+      }
+      const card = extractTavernCard(rawObj);
+      if (!card) { showToast('未识别到有效的酒馆角色卡数据'); return; }
+      const r = await fetch(API + '/agents', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: card.name, setting: card.setting, firstMes: card.firstMes || '', avatar: avatarData })
+      });
+      const res = await r.json();
+      const newAg = res.agent || res;
+      if (!r.ok || !newAg || !newAg.id) { showToast(res.error || '导入角色卡失败'); return; }
+      if (card.wbContent) {
+        const wbr = await fetch(API + '/worldbooks', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: card.wbName, keywords: card.wbKeywords, content: card.wbContent,
+            alwaysOn: true, boundAgentId: newAg.id, boundAgentName: card.name, source: 'tavern'
+          })
+        });
+        const wbd = await wbr.json();
+        if (wbr.ok && wbd.worldbook) {
+          await fetch(API + '/agents/' + newAg.id + '/config', {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ boundWorldbookId: wbd.worldbook.id })
+          });
+        }
+      }
+      await loadAgents();
+      await loadRoleResources();
+      selectAgent(newAg.id);
+      showToast('已导入酒馆角色卡「' + card.name + '」' + (card.wbContent ? '（含专属世界书）' : ''));
+      if (onDone) onDone(newAg);
+    } catch (e) { showToast('酒馆卡解析失败：' + (e && e.message ? e.message : e)); }
+  });
+};
+
+// 覆盖世界书 JSON 导入按钮 + 备份文件选择按钮走原生选择器 (#4)
+if ($('wbImportJsonBtn')) {
+  const nb = $('wbImportJsonBtn').cloneNode(true);
+  $('wbImportJsonBtn').parentNode.replaceChild(nb, $('wbImportJsonBtn'));
+  nb.addEventListener('click', () => {
+    pickBinaryFileCross('.json,application/json', async (file) => {
+      try {
+        const obj = JSON.parse(new TextDecoder('utf-8').decode(file.bytes));
+        const entries = obj.entries ? (Array.isArray(obj.entries) ? obj.entries : Object.values(obj.entries)) : [];
+        const lines = [], kws = [];
+        entries.forEach(en => {
+          if (!en || en.enabled === false) return;
+          const c = String(en.content || '').trim(); if (!c) return;
+          const ks = Array.isArray(en.key) ? en.key : (Array.isArray(en.keys) ? en.keys : []);
+          ks.forEach(k => { if (k && kws.indexOf(k) < 0) kws.push(String(k)); });
+          lines.push((en.comment ? ('[' + en.comment + '] ') : '') + c);
+        });
+        if (!lines.length) { showToast('未找到有效世界书条目'); return; }
+        await fetch(API + '/worldbooks', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: obj.name || file.name.replace(/\.json$/i, ''),
+            keywords: kws.slice(0, 30).join(','), content: lines.join('\n\n'),
+            alwaysOn: true, source: 'json'
+          })
+        });
+        loadRoleResources();
+        showToast('世界书已导入');
+      } catch (e) { showToast('解析世界书 JSON 失败'); }
+    });
+  });
+}
+if ($('bkPickFileBtn')) {
+  const nb2 = $('bkPickFileBtn').cloneNode(true);
+  $('bkPickFileBtn').parentNode.replaceChild(nb2, $('bkPickFileBtn'));
+  nb2.addEventListener('click', () => {
+    pickBinaryFileCross('.json,application/json', (file) => {
+      try {
+        $('backupText').value = new TextDecoder('utf-8').decode(file.bytes);
+        if ($('backupTip')) $('backupTip').textContent = '已载入文件：' + file.name + '，点击「确认恢复」即可导入。';
+      } catch (e) { showToast('读取备份文件失败'); }
+    });
+  });
+}
+
+// 2) 恢复备份成功后自动全量刷新所有页面状态 (Critique)
+if ($('bkImportBtn')) $('bkImportBtn').addEventListener('click', () => {
+  setTimeout(() => {
+    loadAgents(); loadChannels(); loadPrefs(); loadSkills(); loadTools(); loadPlugins(); loadMemories(); loadRoleResources();
+  }, 600);
+});
+
+// 3) 侧边栏暗幕遮罩 + 软键盘弹起自动跟底 (Critique)
+function syncSideScrim() {
+  const sc = $('sideScrim');
+  if (!sc || !sidebarEl) return;
+  sc.classList.toggle('show', !sidebarEl.classList.contains('collapsed'));
+}
+if ($('sideScrim')) $('sideScrim').addEventListener('click', () => {
+  if (dragMode) return;
+  if (typeof sdelDisarm === 'function' && sdelDisarm) {
+    sdelDisarm();
+    return;
+  }
+  if (sidebarEl) sidebarEl.classList.add('collapsed');
+  syncSideScrim();
+});
+if (typeof MutationObserver !== 'undefined' && sidebarEl) {
+  new MutationObserver(syncSideScrim).observe(sidebarEl, { attributes: true, attributeFilter: ['class'] });
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', () => {
+    if (chatEl && (chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight) < 180) scrollBottom();
+  });
+}
+
+// 5) 全面未保存内容防误丢二次确认（覆盖全部 8 个编辑弹窗）(#1)
+const _modalSnapshots = {};
+function snapModalValues(mid) {
+  const m = $(mid); if (!m) return;
+  const vals = [];
+  m.querySelectorAll('input, textarea, select').forEach(el => vals.push(el.value || ''));
+  _modalSnapshots[mid] = vals.join('\u0001');
+}
+function isModalDirty(mid) {
+  const m = $(mid); if (!m || m.style.display !== 'flex') return false;
+  if (_modalSnapshots[mid] === undefined) return false;
+  const vals = [];
+  m.querySelectorAll('input, textarea, select').forEach(el => vals.push(el.value || ''));
+  return vals.join('\u0001') !== _modalSnapshots[mid];
+}
+async function tryCloseModalGuarded(mid, closeFn) {
+  if (isModalDirty(mid)) {
+    const ok = await askConfirm('有未保存的内容，确定放弃修改吗？', '放弃', '继续编辑');
+    if (!ok) return false;
+  }
+  delete _modalSnapshots[mid];
+  closeFn();
+  return true;
+}
+['modal', 'wbModal', 'piModal', 'skModal', 'plgModal', 'memModal', 'msgEdit', 'fullInputModal'].forEach(mid => {
+  const el = $(mid);
+  if (!el) return;
+  if (typeof MutationObserver !== 'undefined') {
+    new MutationObserver(() => {
+      if (el.style.display === 'flex') setTimeout(() => snapModalValues(mid), 30);
+    }).observe(el, { attributes: true, attributeFilter: ['style'] });
+  }
+  el.addEventListener('click', ev => {
+    if (ev.target === el) {
+      ev.stopImmediatePropagation();
+      tryCloseModalGuarded(mid, () => { el.style.display = 'none'; });
+    }
+  }, true);
+});
+
+
+// ========== v1.3.6 完整落地模块 ==========
+
+
+// 3) 软键盘弹起自动跟底 (#7)
+window.addEventListener('resize', () => {
+  if (chatEl && (chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight) < 260) {
+    setTimeout(scrollBottom, 60);
+  }
+});
+if (inputEl) {
+  inputEl.addEventListener('focus', () => {
+    setTimeout(scrollBottom, 120);
+    setTimeout(scrollBottom, 340);
+  });
+  // #12：中文输入法实时触发强制发送显示
+  ['keyup', 'compositionupdate', 'compositionend', 'change'].forEach(evName => {
+    inputEl.addEventListener(evName, updateForceSendVisibility);
+  });
+}
+
+// 4) AI 气泡展示角色卡头像 (#6) + 命中世界书提示 (#9) + 过滤历史残留 [本轮工具记录:...] (#1)
+const _origRenderAnsV136 = renderAnswerInto;
+renderAnswerInto = function(bubble, parsed, progress, toolCalls, thinkOpts) {
+  if (parsed && typeof parsed.body === 'string') {
+    parsed = Object.assign({}, parsed, { body: parsed.body.replace(/\n*\[本轮工具记录:[^\]]*\]\s*$/g, '').trim() });
+  }
+  _origRenderAnsV136(bubble, parsed, progress, toolCalls, thinkOpts);
+  if (!bubble || !bubble.classList || !bubble.classList.contains('ai')) return;
+  // 命中世界书提示 (#9)
+  const hits = (typeof showWorldbookHitMode !== 'undefined' && showWorldbookHitMode && thinkOpts && Array.isArray(thinkOpts.hitWorldbooks)) ? thinkOpts.hitWorldbooks : [];
+  if (hits.length && !bubble.querySelector('.wb-hit-badge')) {
+    const hb = document.createElement('div');
+    hb.className = 'wb-hit-badge';
+    hb.textContent = '📖 命中世界书：' + hits.join('、');
+    bubble.insertBefore(hb, bubble.firstChild);
+  }
+  // 对话区角色卡头像 (#6)
+  const curAg = agents.find(x => x.id === currentId);
+  if (curAg && curAg.avatar && !bubble.querySelector('.ai-role-hd')) {
+    const hd = document.createElement('div');
+    hd.className = 'ai-role-hd';
+    hd.innerHTML = '<img class="ai-ava" src="' + curAg.avatar + '" alt="" /><span>' + escHtml(curAg.name || '') + '</span>';
+    bubble.insertBefore(hd, bubble.firstChild);
+  }
+};
+
+// 5) 全面未保存内容二次确认：接管全部取消按钮 + 物理返回键 (#10)
+const _cancelBtnMap = [
+  ['fCancel', 'modal', () => closeModal()],
+  ['wbCancelBtn', 'wbModal', () => { $('wbModal').style.display = 'none'; }],
+  ['piCancelBtn', 'piModal', () => { $('piModal').style.display = 'none'; }],
+  ['skmCancelBtn', 'skModal', () => { $('skModal').style.display = 'none'; }],
+  ['plgmCancelBtn', 'plgModal', () => { $('plgModal').style.display = 'none'; }],
+  ['memCancelBtn', 'memModal', () => { $('memModal').style.display = 'none'; }],
+  ['meCancel', 'msgEdit', () => { $('msgEdit').style.display = 'none'; }]
+];
+_cancelBtnMap.forEach(pair => {
+  const btn = $(pair[0]), mid = pair[1], closeFn = pair[2];
+  if (!btn) return;
+  const clone = btn.cloneNode(true);
+  btn.parentNode.replaceChild(clone, btn);
+  clone.addEventListener('click', ev => {
+    ev.stopPropagation();
+    tryCloseModalGuarded(mid, closeFn);
+  });
+});
+
+
+
+// ========== v1.3.7 精修模块 ==========
+// 1) 原文直接选取复制模式 (#2)
+let _selectingBubble = null;
+function autoSelectAtPoint(bubble, x, y) {
+  if (!bubble || !window.getSelection) return false;
+  try {
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    let range = null;
+    if (x > 0 && y > 0 && document.caretRangeFromPoint) {
+      const cr = document.caretRangeFromPoint(x, y);
+      if (cr && cr.startContainer && bubble.contains(cr.startContainer) && cr.startContainer.nodeType === 3) {
+        const txt = cr.startContainer.nodeValue || '';
+        if (txt.trim().length > 0) {
+          let s = Math.max(0, Math.min(cr.startOffset, txt.length));
+          let e = s;
+          // 智能扩展至当前词/短语边界（英文按单词，中文取 2-6 字，最多不跨句）
+          while (s > 0 && !/[\s，。！？、；：,.!?;:\n]/.test(txt[s - 1]) && (cr.startOffset - s) < 6) s--;
+          while (e < txt.length && !/[\s，。！？、；：,.!?;:\n]/.test(txt[e]) && (e - s) < 10) e++;
+          if (e <= s) { s = Math.max(0, s - 2); e = Math.min(txt.length, s + 4); }
+          if (e > s) {
+            range = document.createRange();
+            range.setStart(cr.startContainer, s);
+            range.setEnd(cr.startContainer, e);
+          }
+        }
+      }
+    }
+    if (!range) {
+      const root = bubble.querySelector('.ans') || bubble;
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+      let tn = null;
+      while ((tn = walker.nextNode())) {
+        if (tn.nodeValue && tn.nodeValue.trim().length > 0) break;
+      }
+      if (tn) {
+        const len = tn.nodeValue.length;
+        range = document.createRange();
+        range.setStart(tn, 0);
+        range.setEnd(tn, Math.min(len, 8));
+      }
+    }
+    if (range) { sel.addRange(range); return true; }
+  } catch (e) {}
+  return false;
+}
+function enterInlineSelectionMode(bubble, x, y) {
+  exitInlineSelectionMode();
+  _selectingBubble = bubble;
+  bubble.classList.add('selecting');
+  if ($('selModeBar')) $('selModeBar').style.display = 'flex';
+  if (window.AppBridge && window.AppBridge.setSelectionMode) window.AppBridge.setSelectionMode(true);
+  setTimeout(() => { autoSelectAtPoint(bubble, x || 0, y || 0); }, 40);
+  showToast('已选中此处文字，拖动两侧手柄即可自由选取复制');
+}
+function exitInlineSelectionMode() {
+  if (_selectingBubble) {
+    _selectingBubble.classList.remove('selecting');
+    _selectingBubble = null;
+  }
+  if ($('selModeBar')) $('selModeBar').style.display = 'none';
+  if (window.getSelection) { try { window.getSelection().removeAllRanges(); } catch (e) {} }
+  if (window.AppBridge && window.AppBridge.setSelectionMode) window.AppBridge.setSelectionMode(false);
+}
+if ($('selModeExitBtn')) $('selModeExitBtn').addEventListener('click', exitInlineSelectionMode);
+
+// 2) 侧边栏设置入口 (#5)
+if ($('sideSettingsBtn')) $('sideSettingsBtn').addEventListener('click', () => {
+  openSettings();
+});
+
+// 3) 个性化新增开关：显示命中世界书（默认关）+ 对话自动压缩上下文（可选轮数）(#11 & #16)
+let showWorldbookHitMode = false;
+let autoCompressMode = false;
+let compressRoundsVal = 15;
+function syncV137Switches() {
+  if ($('wbHitSwitch')) $('wbHitSwitch').className = 'switch' + (showWorldbookHitMode ? ' on' : '');
+  if ($('autoCompressSwitch')) $('autoCompressSwitch').className = 'switch' + (autoCompressMode ? ' on' : '');
+  if ($('compressRoundsRow')) $('compressRoundsRow').style.display = autoCompressMode ? 'flex' : 'none';
+  if ($('compressRoundsInput')) $('compressRoundsInput').value = String(compressRoundsVal || 15);
+  if ($('compressRoundsSeg')) {
+    $('compressRoundsSeg').querySelectorAll('button').forEach(b => {
+      b.className = Number(b.getAttribute('data-r')) === compressRoundsVal ? 'on' : '';
+    });
+  }
+}
+if ($('wbHitSwitch')) $('wbHitSwitch').addEventListener('click', () => {
+  showWorldbookHitMode = !showWorldbookHitMode;
+  syncV137Switches();
+  togglePref('showWorldbookHit', showWorldbookHitMode);
+});
+if ($('autoCompressSwitch')) $('autoCompressSwitch').addEventListener('click', () => {
+  autoCompressMode = !autoCompressMode;
+  syncV137Switches();
+  togglePref('autoCompressOn', autoCompressMode);
+});
+if ($('compressRoundsSeg')) $('compressRoundsSeg').querySelectorAll('button').forEach(b => {
+  b.addEventListener('click', () => {
+    compressRoundsVal = Number(b.getAttribute('data-r')) || 15;
+    syncV137Switches();
+    fetch(API + '/prefs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ compressRounds: compressRoundsVal }) }).catch(() => {});
+  });
+});
+fetch(API + '/prefs').then(r => r.ok ? r.json() : null).then(d => {
+  if (!d) return;
+  showWorldbookHitMode = d.showWorldbookHit === true;
+  autoCompressMode = d.autoCompressOn === true;
+  compressRoundsVal = Number(d.compressRounds || 15);
+  syncV137Switches();
+}).catch(() => {});
+
+// 4) 长期记忆单条精简折叠，点击展开全文 (#12)
+if ($('memList')) {
+  $('memList').addEventListener('click', ev => {
+    const item = ev.target && ev.target.closest ? ev.target.closest('.mem-item') : null;
+    if (!item || (ev.target && ev.target.tagName === 'BUTTON')) return;
+    item.classList.toggle('expanded');
+  });
+}
+
+// 5) 用户设定未保存返回二次确认 (#19)
+let _userSettingSnap = '';
+
+async function tryCloseUserPageGuarded() {
+  const cur = $('userSetting') ? $('userSetting').value : '';
+  if (cur !== _userSettingSnap) {
+    const ok = await askConfirm('用户设定尚未保存，确定放弃修改吗？', '放弃', '继续编辑');
+    if (!ok) return;
+  }
+  closeUserPage();
+}
+if ($('userBackBtn')) {
+  const ub = $('userBackBtn').cloneNode(true);
+  $('userBackBtn').parentNode.replaceChild(ub, $('userBackBtn'));
+  ub.addEventListener('click', tryCloseUserPageGuarded);
+}
+
+
+
+// ========== v1.3.8 完整交互模块 ==========
+
+
+// 3) 选取复制后自动退出选字模式 (#10)
+document.addEventListener('copy', () => {
+  if (_selectingBubble) {
+    setTimeout(() => { exitInlineSelectionMode(); showToast('已复制选中文字'); }, 120);
+  }
+});
+
+// 4) 多选批量删除消息模式 (#11)
+let multiDelMode = false;
+let multiDelSet = new Set();
+function updateMultiDelBar() {
+  if ($('mdStat')) $('mdStat').textContent = '已选 ' + multiDelSet.size + ' 条';
+}
+function enterMultiDeleteMode(initialIdx) {
+  multiDelMode = true;
+  multiDelSet = new Set();
+  if (initialIdx >= 0) multiDelSet.add(initialIdx);
+  document.body.classList.add('multi-del');
+  if ($('row')) $('row').style.display = 'none';
+  if ($('multiDelBar')) $('multiDelBar').style.display = 'flex';
+  if (chatEl) {
+    chatEl.querySelectorAll('.msg').forEach(el => {
+      if (el.classList.contains('err') || el.classList.contains('cancel-note')) return;
+      const idx = messageIndexOf(el);
+      if (idx < 0) return;
+      if (!el.querySelector('.md-chk')) {
+        const chk = document.createElement('span');
+        chk.className = 'md-chk';
+        el.insertBefore(chk, el.firstChild);
+      }
+      const checked = multiDelSet.has(idx);
+      el.classList.toggle('md-on', checked);
+      el.querySelector('.md-chk').textContent = checked ? '✓' : '';
+    });
+  }
+  updateMultiDelBar();
+}
+function exitMultiDeleteMode() {
+  multiDelMode = false;
+  multiDelSet.clear();
+  document.body.classList.remove('multi-del');
+  if ($('row')) $('row').style.display = '';
+  if ($('multiDelBar')) $('multiDelBar').style.display = 'none';
+  if (chatEl) {
+    chatEl.querySelectorAll('.msg').forEach(el => {
+      el.classList.remove('md-on');
+      const chk = el.querySelector('.md-chk');
+      if (chk) chk.remove();
+    });
+  }
+}
+if (chatEl) {
+  chatEl.addEventListener('click', ev => {
+    if (!multiDelMode) return;
+    const msg = ev.target && ev.target.closest ? ev.target.closest('.msg') : null;
+    if (!msg || msg.classList.contains('err') || msg.classList.contains('cancel-note')) return;
+    ev.stopPropagation();
+    const idx = messageIndexOf(msg);
+    if (idx < 0) return;
+    if (multiDelSet.has(idx)) multiDelSet.delete(idx); else multiDelSet.add(idx);
+    const on = multiDelSet.has(idx);
+    msg.classList.toggle('md-on', on);
+    const chk = msg.querySelector('.md-chk');
+    if (chk) chk.textContent = on ? '✓' : '';
+    updateMultiDelBar();
+  }, true);
+}
+if ($('mdCancelBtn')) $('mdCancelBtn').addEventListener('click', exitMultiDeleteMode);
+if ($('mdResetBtn')) $('mdResetBtn').addEventListener('click', () => {
+  if (!chatEl) return;
+  multiDelSet.clear();
+  chatEl.querySelectorAll('.msg').forEach(el => {
+    el.classList.remove('md-on');
+    const chk = el.querySelector('.md-chk');
+    if (chk) chk.textContent = '';
+  });
+  updateMultiDelBar();
+});
+if ($('mdConfirmBtn')) $('mdConfirmBtn').addEventListener('click', async () => {
+  if (!multiDelSet.size) { showToast('请先选择要删除的消息'); return; }
+  const ok = await askConfirm('确定删除已选中的 ' + multiDelSet.size + ' 条消息吗？', '删除', '取消');
+  if (!ok) return;
+  const indices = Array.from(multiDelSet);
+  try {
+    const r = await fetch(API + '/agents/' + currentId + '/messages/batch_delete', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId: currentSessionId, indices })
+    });
+    if (r.ok) {
+      exitMultiDeleteMode();
+      await selectAgent(currentId, currentSessionId);
+      showToast('已删除 ' + indices.length + ' 条消息');
+    }
+  } catch (e) { showToast('批量删除失败'); }
+});
+
+// 5) 软件统一风格胶囊选择器 .seg-pick（彻底替代系统原生 select 下拉框）(#13)
+function syncSegPick(inputId) {
+  const inp = $(inputId);
+  const box = document.querySelector('.seg-pick[data-for="' + inputId + '"]');
+  if (!inp || !box) return;
+  const v = inp.value;
+  box.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.getAttribute('data-v') === v));
+}
+document.querySelectorAll('.seg-pick').forEach(box => {
+  const targetId = box.getAttribute('data-for');
+  box.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const inp = $(targetId); if (!inp) return;
+      inp.value = btn.getAttribute('data-v') || '';
+      syncSegPick(targetId);
+      if (targetId === 'plgmType') {
+        const isHttp = inp.value === 'http_tool';
+        if ($('plgmHookBox')) $('plgmHookBox').style.display = isHttp ? 'none' : 'flex';
+        if ($('plgmHttpBox')) $('plgmHttpBox').style.display = isHttp ? 'flex' : 'none';
+      }
+    });
+  });
+});
+// 打开世界书/插件弹窗时同步胶囊高亮
+['wbModal', 'plgModal'].forEach(mid => {
+  const el = $(mid);
+  if (el && typeof MutationObserver !== 'undefined') {
+    new MutationObserver(() => {
+      if (el.style.display === 'flex') { syncSegPick('wbPosition'); syncSegPick('plgmType'); syncSegPick('plgmMethod'); }
+    }).observe(el, { attributes: true, attributeFilter: ['style'] });
+  }
+});
+
+// 6) 每次点开 用户 / 角色卡 / 工具 / 设置 自动回到顶部 (#14)
+function resetScrollTops(ids) {
+  ids.forEach(id => { const el = $(id); if (el) el.scrollTop = 0; });
+}
+
+if ($('roleCenterBtn')) $('roleCenterBtn').addEventListener('click', () => {
+  resetScrollTops(['rTabCards', 'rTabWorldbooks', 'rTabInserts']);
+});
+
+
+
+
+// ========== v1.3.9：阻断所有全屏弹窗内横向手势透传到背后滑动标签页 (#7) ==========
+document.querySelectorAll('.uni-modal, #modal').forEach(m => {
+  m.addEventListener('touchstart', ev => { ev.stopPropagation(); }, { passive: true });
+  m.addEventListener('touchmove', ev => { ev.stopPropagation(); }, { passive: true });
+});
+
+// ========== v1.4.0 综合升级模块 ==========
+// 1) #9：拖进垃圾桶的清爽删除音效（Web Audio API 纯合成，离线零依赖）
+let _trashAudioCtx = null;
+function unlockTrashAudio() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!_trashAudioCtx) _trashAudioCtx = new AC();
+    if (_trashAudioCtx.state === 'suspended') _trashAudioCtx.resume();
+  } catch (e) {}
+}
+document.addEventListener('touchstart', unlockTrashAudio, { passive: true, once: true });
+document.addEventListener('click', unlockTrashAudio, { passive: true, once: true });
+function playTrashSound() {
+  try {
+    unlockTrashAudio();
+    const ctx = _trashAudioCtx;
+    if (!ctx) return;
+    const now = ctx.currentTime + 0.01;
+    // 清爽悦耳的移动端删除反馈：两段柔和纯音滑落（E5 -> A4）+ 轻柔空气收尾，无刺耳杂音
+    const o1 = ctx.createOscillator();
+    const g1 = ctx.createGain();
+    o1.type = 'sine';
+    o1.frequency.setValueAtTime(620, now);
+    o1.frequency.exponentialRampToValueAtTime(340, now + 0.14);
+    g1.gain.setValueAtTime(0.001, now);
+    g1.gain.linearRampToValueAtTime(0.24, now + 0.015);
+    g1.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    o1.connect(g1); g1.connect(ctx.destination);
+    o1.start(now); o1.stop(now + 0.19);
+
+    const o2 = ctx.createOscillator();
+    const g2 = ctx.createGain();
+    o2.type = 'triangle';
+    o2.frequency.setValueAtTime(380, now + 0.08);
+    o2.frequency.exponentialRampToValueAtTime(175, now + 0.42);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(1200, now + 0.08);
+    lp.frequency.exponentialRampToValueAtTime(360, now + 0.45);
+    g2.gain.setValueAtTime(0.001, now + 0.08);
+    g2.gain.linearRampToValueAtTime(0.18, now + 0.11);
+    g2.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+    o2.connect(lp); lp.connect(g2); g2.connect(ctx.destination);
+    o2.start(now + 0.08); o2.stop(now + 0.50);
+  } catch (e) {}
+}
+
+// 2) #6 & #10：统一「立即压缩上下文」与「存入长期记忆」（双阶段完整提示）
+if ($('compressChatBtn')) $('compressChatBtn').addEventListener('click', () => { closeChatMore(); doCompressSession(); });
+async function doCompressSession() {
+  if (!currentId || busy) return;
+  showToast('正在压缩早期对话上下文…');
+  try {
+    const r = await fetch(API + '/agents/' + currentId + '/compress', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId: currentSessionId })
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) { showToast(d.error || '当前对话太短，暂无需压缩'); return; }
+    await selectAgent(currentId, currentSessionId);
+    showToast('已压缩前 ' + (d.compressedCount || 0) + ' 条早期消息（保留最近 2 轮）');
+  } catch (e) { showToast('压缩失败：' + (e && e.message ? e.message : e)); }
+}
+async function doMemorizeSession() {
+  if (!currentId) return;
+  showToast('正在提炼当前对话存入长期记忆…');
+  try {
+    const r = await fetch(API + '/agents/' + currentId + '/memorize', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId: currentSessionId })
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) { showToast(d.error || '当前会话暂无可提炼内容'); return; }
+    const title = (d.memory && d.memory.title) ? ('：' + d.memory.title) : '';
+    showToast('已提炼并存入长期记忆' + title);
+  } catch (e) { showToast('存入长期记忆失败：' + (e && e.message ? e.message : e)); }
+}
+
+// 3) #4：「超过多少轮开始压缩」禁止输入小数点/符号，仅允许纯整数
+if ($('compressRoundsInput')) {
+  const cri = $('compressRoundsInput');
+  cri.addEventListener('keydown', ev => {
+    if (ev.key === '.' || ev.key === ',' || ev.key === '-' || ev.key === '+' || ev.key === 'e' || ev.key === 'E') {
+      ev.preventDefault();
+    }
+  });
+  cri.addEventListener('input', () => {
+    const cleaned = String(cri.value || '').replace(/\D+/g, '');
+    if (cri.value !== cleaned) cri.value = cleaned;
+  });
+  cri.addEventListener('change', () => {
+    const n = Math.max(2, Math.min(200, parseInt(String(cri.value || '').replace(/\D+/g, ''), 10) || 15));
+    cri.value = String(n);
+    compressRoundsVal = n;
+    fetch(API + '/prefs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ compressRounds: n }) }).catch(() => {});
+  });
+}
+
+// ========== v1.4.4：拖拽完成按钮绑定 ==========
+if ($('dragDoneBtn')) {
+  $('dragDoneBtn').addEventListener('click', ev => {
+    ev.stopPropagation();
+    haptic(8);
+    stopDragMode();
+  });
+}

@@ -533,6 +533,11 @@ public class MainActivity extends Activity {
 
         try {
             gateway = new LocalGateway(settings, store, page, channels, skills, tools);
+            gateway.setAssetProvider(new LocalGateway.AssetProvider() {
+                public byte[] read(String relPath) {
+                    try { return readAsset(relPath); } catch (Exception e) { return null; }
+                }
+            });
             gateway.start();
         } catch (Exception e) {
             Toast.makeText(this, "本地服务启动失败: " + e.getMessage(), Toast.LENGTH_LONG).show();

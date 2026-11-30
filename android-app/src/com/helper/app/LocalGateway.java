@@ -20,6 +20,8 @@ import com.helper.app.core.prompt.SystemPromptEngine;
 import com.helper.app.core.tool.BuiltinToolsBootstrap;
 import com.helper.app.core.tool.ToolOutputGuard;
 import com.helper.app.core.tool.ToolRegistry;
+import com.helper.app.gateway.BackupService;
+import com.helper.app.gateway.SessionSummaryService;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -49,7 +51,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.4.9";
+    public static final String KERNEL_VERSION = "1.5.0";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 内置引擎架构能力手册。 */
@@ -76,7 +78,11 @@ public final class LocalGateway {
     private final Skills skills;
     private final Tools tools;
     private final Store store;
+    public interface AssetProvider { byte[] read(String relPath); }
     private final byte[] page;
+    private AssetProvider assetProvider;
+    private final BackupService backupService;
+    private final SessionSummaryService summaryService;
 
     // Operit 风格核心子系统
     private final ConfigStore configStore;
@@ -140,6 +146,9 @@ public final class LocalGateway {
         this.pluginManager = new PluginManager(dataDir, this.logger);
         this.pluginManager.syncToKernel(this.promptEngine, this.toolRegistry);
 
+        this.backupService = new BackupService(this.store, this.channels, this.skills, this.configStore,
+                this.pluginManager, this.roleResources, this.memoryStore, this.promptEngine, this.toolRegistry, this.logger);
+        this.summaryService = new SessionSummaryService(this.store, this.channels, this.configStore, this.memoryStore);
         this.logger.info("GATEWAY", "Helper kernel initialized: " + KERNEL_VERSION
                 + " (tools=" + this.toolRegistry.count()
                 + ", plugins=" + this.pluginManager.count() + ")");
@@ -149,6 +158,8 @@ public final class LocalGateway {
     public ToolRegistry toolRegistry() { return toolRegistry; }
     public AppLogger logger() { return logger; }
     public void registerPromptHook(PromptHook hook) { promptEngine.registerHook(hook); }
+
+    public void setAssetProvider(AssetProvider p) { this.assetProvider = p; }
 
     public int port() {
         return server == null ? -1 : server.getLocalPort();
@@ -349,6 +360,14 @@ public final class LocalGateway {
         if ("/".equals(path) || "/index.html".equals(path)) {
             if (!"GET".equals(method)) return err(405, "method not allowed");
             return new Response(200, "text/html; charset=utf-8", page);
+        }
+        if ("GET".equals(method) && path.startsWith("/web/") && !path.contains("..")) {
+            byte[] asset = assetProvider == null ? null : assetProvider.read(path.substring(1));
+            if (asset == null) return err(404, "asset not found");
+            String ct = path.endsWith(".css") ? "text/css; charset=utf-8"
+                    : (path.endsWith(".js") ? "application/javascript; charset=utf-8"
+                    : (path.endsWith(".svg") ? "image/svg+xml" : "application/octet-stream"));
+            return new Response(200, ct, asset);
         }
         if ("/health".equals(path)) {
             if (!"GET".equals(method)) return err(405, "method not allowed");
@@ -829,150 +848,22 @@ public final class LocalGateway {
         } catch (Exception ignored) {}
     }
 
-    /** 记忆提炼引擎，完整保留关键事实、人名/数字/偏好、核心决策与未完成事项。 */
     private Response memorizeSession(String aid, String sid) {
-        StringBuilder dialog = new StringBuilder();
-        String fallbackTitle = "对话重点";
-        synchronized (store) {
-            JSONObject s = store.findSession(aid, sid);
-            if (s == null) return err(404, "session not found");
-            fallbackTitle = s.optString("name", "对话重点");
-            JSONArray msgs = s.optJSONArray("messages");
-            if (msgs == null || msgs.length() == 0) return err(400, "当前会话为空，无可提炼内容");
-            int start = Math.max(0, msgs.length() - 16);
-            for (int i = start; i < msgs.length(); i++) {
-                JSONObject m = msgs.optJSONObject(i);
-                if (m == null) continue;
-                String r = "user".equals(m.optString("role", "")) ? "用户" : "助手";
-                String c = stripZeroWidth(m.optString("content", ""))
-                        .replaceAll("(?is)<(think|thinking|reasoning|thought)>[\\s\\S]*?</\\1>", "")
-                        .replace('\n', ' ').trim();
-                if (c.length() > 360) c = c.substring(0, 360) + "…";
-                if (c.length() > 0) dialog.append(r).append("：").append(c).append("\n");
-            }
-        }
-        String rawDialog = dialog.toString().trim();
-        if (rawDialog.length() == 0) return err(400, "暂无可提炼内容");
-
-        String finalTitle = fallbackTitle;
-        String finalContent = "";
-        String finalTags = "核心记忆";
-        try {
-            String chId = configStore.readPrefsJson().optString("lastChannelId", channels == null ? "builtin" : channels.defaultId());
-            JSONObject ch = channels == null ? null : channels.find(chId);
-            if (ch != null && ch.optBoolean("enabled", true) && !"builtin".equals(ch.optString("id", ""))
-                    && ch.optString("baseUrl", "").length() > 0 && ch.optString("model", "").length() > 0) {
-                JSONArray reqMsgs = new JSONArray();
-                reqMsgs.put(new JSONObject().put("role", "system").put("content",
-                        "你是高精度长期记忆提炼专家。请深度分析对话，绝不遗漏任何重要信息，重点提取：\n"
-                        + "1) 用户的明确偏好、习惯、身份或长期设定；\n"
-                        + "2) 关键事实、人名、地名、时间、数值、专有名词、文件路径或配置参数；\n"
-                        + "3) 已达成的核心结论、重要决定与待办事项。\n"
-                        + "去除寒暄与重复过程，只输出严格 JSON："
-                        + "{\"title\":\"不超过12字的精准主题标题\",\"content\":\"分点列出完整要点（用；或换行分隔，保留具体细节，120-260字）\",\"tags\":\"2-3个逗号分隔关键词\"}"));
-                reqMsgs.put(new JSONObject().put("role", "user").put("content", rawDialog));
-                com.helper.app.core.llm.OperitLlmClient.LlmResponse lr =
-                        com.helper.app.core.llm.OperitLlmClient.chatWithTools(
-                                ch.optString("baseUrl", ""), ch.optString("apiKey", ""),
-                                pickChannelModel(ch, configStore.readPrefsJson().optString("lastModel", "")),
-                                reqMsgs, null, "");
-                if (lr != null && lr.ok && lr.content != null) {
-                    String txt = lr.content.trim();
-                    int jb = txt.indexOf('{'), je = txt.lastIndexOf('}');
-                    if (jb >= 0 && je > jb) {
-                        JSONObject parsed = new JSONObject(txt.substring(jb, je + 1));
-                        String pt = parsed.optString("title", "").trim();
-                        String pc = parsed.optString("content", "").trim();
-                        String pg = parsed.optString("tags", "").trim();
-                        if (pt.length() > 0) finalTitle = pt;
-                        if (pc.length() > 0) finalContent = pc;
-                        if (pg.length() > 0) finalTags = pg;
-                    }
-                }
-            }
-        } catch (Exception ignored) {}
-
-        if (finalContent.length() == 0) {
-            finalContent = rawDialog.length() > 220 ? (rawDialog.substring(0, 220) + "…") : rawDialog;
-        }
-        JSONObject saved = memoryStore.saveMemory(finalTitle, finalContent, finalTags);
-        if (saved == null) return err(400, "提炼失败");
-        JSONObject out = new JSONObject();
-        try { out.put("ok", true).put("memory", saved); } catch (JSONException ignored) {}
-        return json(200, out);
+        JSONObject out = summaryService.memorizeSession(aid, sid);
+        int code = out.optInt("_code", 200);
+        out.remove("_code");
+        return json(code, out);
     }
 
-    /** 四段式上下文压缩核心（手动压缩与自动压缩共用，确保关键信息零丢失）。 */
     private String summarizeMessagesWithLlm(JSONArray msgs, int compressCount) {
-        StringBuilder dialog = new StringBuilder();
-        if (msgs != null) {
-            int limit = Math.min(compressCount, msgs.length());
-            for (int i = 0; i < limit; i++) {
-                JSONObject m = msgs.optJSONObject(i);
-                if (m == null) continue;
-                String r = "user".equals(m.optString("role", "")) ? "用户" : "助手";
-                String c = stripZeroWidth(m.optString("content", ""))
-                        .replaceAll("(?is)<(think|thinking|reasoning|thought)>[\\s\\S]*?</\\1>", "")
-                        .replace('\n', ' ').trim();
-                if (c.length() > 360) c = c.substring(0, 360) + "…";
-                if (c.length() > 0) dialog.append(r).append("：").append(c).append("\n");
-            }
-        }
-        String rawDialog = dialog.toString().trim();
-        String summary = "";
-        try {
-            String chId = configStore.readPrefsJson().optString("lastChannelId", channels == null ? "builtin" : channels.defaultId());
-            JSONObject ch = channels == null ? null : channels.find(chId);
-            if (ch != null && ch.optBoolean("enabled", true) && !"builtin".equals(ch.optString("id", ""))
-                    && ch.optString("baseUrl", "").length() > 0 && ch.optString("model", "").length() > 0) {
-                JSONArray reqMsgs = new JSONArray();
-                reqMsgs.put(new JSONObject().put("role", "system").put("content",
-                        "你是高精度对话上下文压缩专家（四段式摘要协议）。请将下方早期对话高保真浓缩为结构化续接摘要，绝不遗漏重要名称、数字、设定、约束条件或结论：\n"
-                        + "1. 【核心目标与背景】当前在做什么、角色或任务背景；\n"
-                        + "2. 【关键事实与偏好】已确认的具体事实、人名/数字/参数、用户偏好与雷区；\n"
-                        + "3. 【重要决策与产物】已确定的方案、结果、修改项或关键进展；\n"
-                        + "4. 【待办与未完成】尚未解决的问题或下一步计划。\n"
-                        + "要求：简洁有力、直接输出上述四段（无内容段可略过），总字数控制在 220-380 字，不要寒暄或客套。"));
-                reqMsgs.put(new JSONObject().put("role", "user").put("content", rawDialog));
-                com.helper.app.core.llm.OperitLlmClient.LlmResponse lr =
-                        com.helper.app.core.llm.OperitLlmClient.chatWithTools(
-                                ch.optString("baseUrl", ""), ch.optString("apiKey", ""),
-                                pickChannelModel(ch, configStore.readPrefsJson().optString("lastModel", "")),
-                                reqMsgs, null, "");
-                if (lr != null && lr.ok && lr.content != null && lr.content.trim().length() > 0) {
-                    summary = lr.content.trim();
-                }
-            }
-        } catch (Exception ignored) {}
-        if (summary.length() == 0) {
-            summary = rawDialog.length() > 320 ? (rawDialog.substring(0, 320) + "…") : rawDialog;
-        }
-        return summary;
+        return summaryService.summarizeMessagesWithLlm(msgs, compressCount);
     }
 
-    /** 立即压缩上下文（与自动压缩共用四段式摘要，保留最近 4 条原消息，并留存原文折叠查看）。 */
     private Response compressSession(String aid, String sid) {
-        JSONArray msgsCopy = new JSONArray();
-        int totalMsgs = 0;
-        int compressCount = 0;
-        synchronized (store) {
-            JSONObject s = store.findSession(aid, sid);
-            if (s == null) return err(404, "session not found");
-            JSONArray msgs = s.optJSONArray("messages");
-            totalMsgs = msgs == null ? 0 : msgs.length();
-            if (totalMsgs < 4) return err(400, "当前对话消息少于 4 条，暂无需压缩");
-            compressCount = Math.max(2, totalMsgs - 4);
-            for (int i = 0; i < compressCount; i++) msgsCopy.put(msgs.opt(i));
-        }
-        String summary = summarizeMessagesWithLlm(msgsCopy, compressCount);
-        synchronized (store) {
-            if (!store.applyCompression(aid, sid, compressCount, summary)) {
-                return err(500, "压缩写入失败");
-            }
-        }
-        try {
-            return json(200, new JSONObject().put("ok", true).put("compressedCount", compressCount).put("summary", summary));
-        } catch (JSONException e) { return err(500, e.getMessage()); }
+        JSONObject out = summaryService.compressSession(aid, sid);
+        int code = out.optInt("_code", 200);
+        out.remove("_code");
+        return json(code, out);
     }
 
     private Response workspaceFilesRoute(String method, Map<String, String> query) {
@@ -1081,93 +972,19 @@ public final class LocalGateway {
 
     private Response backupRoute(String method, byte[] body) {
         if ("GET".equals(method)) {
-            JSONObject out = new JSONObject();
-            try {
-                out.put("format", "helper-operit-backup-v1");
-                out.put("exportedAt", System.currentTimeMillis());
-                out.put("kernelVersion", KERNEL_VERSION);
-                out.put("profile", configStore.readProfile());
-                out.put("prefs", configStore.readPrefsJson());
-                out.put("plugins", pluginManager.listJson());
-                out.put("worldbooks", roleResources.listWorldbooks());
-                out.put("promptInserts", roleResources.listPromptInserts());
-                out.put("memories", memoryStore.listJson());
-                if (channels != null) out.put("channels", channels.channels());
-                if (skills != null) out.put("skills", skills.publicJson());
-                synchronized (store) {
-                    out.put("agents", store.agents());
-                }
-            } catch (JSONException ignored) {}
-            logger.info("CONFIG", "Full backup snapshot exported (including channels & keys)");
-            return json(200, out);
+            return json(200, backupService.exportSnapshot(KERNEL_VERSION));
         }
         if ("POST".equals(method)) {
             JSONObject d = parse(body);
             if (d == null) return err(400, "备份 JSON 格式无效");
-            int restored = 0;
             try {
-                JSONObject prof = d.optJSONObject("profile");
-                if (prof != null) {
-                    configStore.writeProfile(prof.optString("content", ""), prof.optBoolean("enabled", true));
-                    restored++;
-                }
-                JSONObject pr = d.optJSONObject("prefs");
-                if (pr != null) {
-                    configStore.mergeAndWritePrefs(pr);
-                    restored++;
-                }
-                JSONArray ags = d.optJSONArray("agents");
-                if (ags != null && ags.length() > 0) {
-                    synchronized (store) {
-                        restored += store.replaceAgents(ags);
-                    }
-                }
-                JSONArray wbs = d.optJSONArray("worldbooks");
-                JSONArray pis = d.optJSONArray("promptInserts");
-                if (wbs != null || pis != null) {
-                    roleResources.replaceAll(wbs, pis);
-                    restored += (wbs == null ? 0 : wbs.length()) + (pis == null ? 0 : pis.length());
-                }
-                JSONArray plgs = d.optJSONArray("plugins");
-                if (plgs != null) {
-                    restored += pluginManager.replaceAll(plgs);
-                    pluginManager.syncToKernel(promptEngine, toolRegistry);
-                }
-                JSONArray chs = d.optJSONArray("channels");
-                if (chs != null && channels != null) {
-                    channels.importRaw(chs);
-                    restored += chs.length();
-                }
-                JSONArray mems = d.optJSONArray("memories");
-                if (mems != null) {
-                    for (int i = 0; i < mems.length(); i++) {
-                        JSONObject mo = mems.optJSONObject(i);
-                        if (mo != null) {
-                            memoryStore.saveMemory(mo.optString("title", ""), mo.optString("content", ""), mo.optString("tags", ""));
-                            restored++;
-                        }
-                    }
-                }
-                JSONArray sks = d.optJSONArray("skills");
-                if (sks != null && skills != null) {
-                    for (int i = 0; i < sks.length(); i++) {
-                        JSONObject so = sks.optJSONObject(i);
-                        if (so == null) continue;
-                        String nm = so.optString("name", "").trim();
-                        String pmpt = so.optString("prompt", "").trim();
-                        if (nm.length() > 0 && pmpt.length() > 0 && !skills.nameExists(nm, null)) {
-                            skills.create(nm, so.optString("note", ""), pmpt);
-                            restored++;
-                        }
-                    }
-                }
+                int restored = backupService.restoreSnapshot(d);
+                JSONObject res = new JSONObject();
+                try { res.put("ok", true).put("restored", restored); } catch (JSONException ignored) {}
+                return json(200, res);
             } catch (Exception e) {
                 return err(400, "恢复失败: " + e.getMessage());
             }
-            logger.info("CONFIG", "Backup restored items=" + restored);
-            JSONObject res = new JSONObject();
-            try { res.put("ok", true).put("restored", restored); } catch (JSONException ignored) {}
-            return json(200, res);
         }
         return err(405, "method not allowed");
     }

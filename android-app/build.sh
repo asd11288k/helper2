@@ -27,6 +27,7 @@ rm -rf "$OUT"; mkdir -p "$OUT/gen" "$OUT/obj" "$OUT/bin" "$DIST" "$OUT/assets"
 SRC_HTML=../index.html
 [ -f "$SRC_HTML" ] || { echo "缺少前端页面: $SRC_HTML"; exit 1; }
 cp "$SRC_HTML" "$OUT/assets/index.html" || exit 1
+if [ -d ../web ]; then cp -r ../web "$OUT/assets/web" || exit 1; fi
 
 step() { printf '%-12s' "$1"; }
 fail() { echo "FAIL ($1)"; tail -8 "$2.log" 2>/dev/null; exit 1; }
