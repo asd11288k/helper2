@@ -83,7 +83,7 @@ public class MainActivity extends Activity {
         runOnUiThread(new Runnable() {
             public void run() {
                 if (web != null && fillColor != null && !fillColor.isEmpty()) {
-                    web.postDelayed(task, 36);
+                    web.postOnAnimation(task);
                 } else {
                     task.run();
                 }
