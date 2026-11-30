@@ -2196,6 +2196,78 @@
   }
   .load-more-btn:active { background: var(--accent-fill); color: var(--on-fill); }
 
+
+  /* ===== v1.4.5 占位字统一 + 三大浮层弹窗旗舰美化 ===== */
+  /* #4：「请选择提供商」与其它输入框 placeholder 字体颜色完全一致 */
+  .prov-pick-btn.is-placeholder,
+  .prov-pick-btn.is-placeholder #chProviderLabel {
+    color: var(--sub) !important; opacity: .78; font-weight: 400 !important;
+  }
+  /* #5：统一美化 #plusMenu / #channelPicker / #chatMoreMenu 三大浮层 */
+  #plusMenu, #channelPicker, #chatMoreMenu {
+    background: var(--surface, var(--panel)) !important;
+    border: 1px solid var(--line) !important;
+    border-top: 1px solid var(--line) !important;
+    border-radius: 18px !important;
+    box-shadow: 0 16px 40px rgba(15,23,42,.14), 0 2px 8px rgba(15,23,42,.06) !important;
+    padding: 7px !important;
+    animation: modalPop .14s cubic-bezier(.22,1,.36,1);
+  }
+  body.dark #plusMenu, body.dark #channelPicker, body.dark #chatMoreMenu {
+    border-color: rgba(255,255,255,.10) !important;
+    box-shadow: 0 18px 44px rgba(0,0,0,.52) !important;
+  }
+  #plusMenu button, #chatMoreMenu button {
+    display: flex !important; align-items: center !important; gap: 10px !important;
+    width: 100% !important; padding: 10px 12px !important;
+    border-radius: 12px !important; border: none !important;
+    background: transparent !important; color: var(--text) !important;
+    font-size: 13.5px !important; font-weight: 500 !important;
+    text-align: left !important; cursor: pointer;
+    transition: background .12s ease;
+  }
+  #plusMenu button:active, #chatMoreMenu button:active {
+    background: var(--accent-soft) !important; color: var(--accent) !important;
+  }
+  #chatMoreMenu #delAgentBtn { color: var(--danger) !important; }
+  #chatMoreMenu #delAgentBtn:active { background: rgba(239,68,68,.10) !important; color: var(--danger) !important; }
+  #chatMoreMenu .cm-sep { margin: 5px 8px !important; height: 1px !important; background: var(--line) !important; }
+  .pop-ico {
+    width: 20px; height: 20px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: var(--accent); opacity: .92;
+  }
+  #channelPicker {
+    padding: 12px !important; min-width: 256px !important; max-width: min(320px, 88vw) !important;
+  }
+  #channelPicker #effortRow {
+    background: var(--panel2); border-radius: 13px; padding: 10px 11px; margin-bottom: 8px;
+  }
+  #channelPicker .e-title { font-size: 13px !important; font-weight: 600 !important; color: var(--text) !important; }
+  #channelPicker .e-list { gap: 5px !important; margin-top: 8px !important; }
+  #channelPicker .e-list button {
+    border-radius: 9px !important; font-size: 12px !important; font-weight: 600 !important;
+    padding: 6px 4px !important; border: 1px solid var(--line) !important;
+    background: var(--surface, var(--panel)) !important;
+  }
+  #channelPicker .e-list button.on {
+    background: var(--accent-fill) !important; color: var(--on-fill) !important; border-color: transparent !important;
+  }
+  #channelPicker .pk-sep { margin: 8px 0 !important; background: var(--line) !important; }
+  #channelPicker .pk-title { font-size: 11.5px !important; font-weight: 600 !important; color: var(--sub) !important; margin-bottom: 6px !important; padding: 0 2px !important; }
+  #channelPicker .pk-ch {
+    border-radius: 11px !important; padding: 9px 11px !important; margin-bottom: 4px !important;
+    font-size: 13.5px !important; font-weight: 600 !important;
+    border: 1px solid transparent !important; background: var(--panel2) !important;
+  }
+  #channelPicker .pk-ch.on {
+    background: var(--accent-soft) !important; border-color: var(--accent-border) !important; color: var(--accent) !important;
+  }
+  #channelPicker .pk-models { padding: 4px 0 6px 8px !important; }
+  #channelPicker .pk-models button {
+    border-radius: 9px !important; padding: 7px 10px !important; font-size: 12.5px !important;
+  }
+
 </style>
 </head>
 <body>
@@ -2246,12 +2318,12 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
         </button>
         <div id="chatMoreMenu">
-          <button id="compressChatBtn" title="将早期对话浓缩为精炼摘要">🗜 立即压缩上下文</button>
-          <button id="memorizeBtn" title="提炼当前对话存入长期记忆">✨ 存入长期记忆</button>
-          <button id="editAgentBtn">✏️ 编辑角色卡</button>
+          <button id="compressChatBtn" title="将早期对话浓缩为精炼摘要"><span class="pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg></span><span>立即压缩上下文</span></button>
+          <button id="memorizeBtn" title="提炼当前对话存入长期记忆"><span class="pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></span><span>存入长期记忆</span></button>
+          <button id="editAgentBtn"><span class="pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg></span><span>编辑角色卡</span></button>
           <div class="cm-sep"></div>
-          <button id="clearChatBtn">🧹 清除消息</button>
-          <button id="delAgentBtn">🗑 删除会话</button>
+          <button id="clearChatBtn"><span class="pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5H9l-7 7 7 7h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg></span><span>清除消息</span></button>
+          <button id="delAgentBtn"><span class="pop-ico" style="color:var(--danger)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></span><span>删除会话</span></button>
         </div>
       </div>
       <div id="chatSearchBar">
@@ -2285,13 +2357,13 @@
          </div>
          <div id="channelPicker"></div>
 <div id="plusMenu">
-            <button id="pmImage">🖼 图片</button>
-            <button id="pmFile">📄 文件</button>
-            <button id="pmSkill">✦ 技能</button>
-            <button id="pmTool">⚒ 工具</button>
-            <button id="pmPlugin">⬡ 插件</button>
-            <button id="pmPrompt" style="display:none">⧉ 提示词查看器</button>
-            <button id="pmPromptHist" style="display:none">⧉ 提示词查看器（历史）</button>
+            <button id="pmImage"><span class="pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></span><span>图片</span></button>
+            <button id="pmFile"><span class="pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span><span>文件</span></button>
+            <button id="pmSkill"><span class="pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span><span>技能</span></button>
+            <button id="pmTool"><span class="pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-5.6 5.6a1.5 1.5 0 0 0 2.1 2.1l5.6-5.6a4 4 0 0 0 5.4-5.4l-2.3 2.3-2.1-2.1 2.3-2.3z"/></svg></span><span>工具</span></button>
+            <button id="pmPlugin"><span class="pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4.5v11L12 22l-8-4.5v-11L12 2z"/></svg></span><span>插件</span></button>
+            <button id="pmPrompt" style="display:none"><span class="pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></span><span>提示词查看器</span></button>
+            <button id="pmPromptHist" style="display:none"><span class="pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg></span><span>提示词查看器（历史）</span></button>
          </div>
          <div id="atList"></div>
          <div id="barHint" style="display:none!important"></div>
@@ -2426,7 +2498,7 @@
           <div class="tip">简单对话助手</div>
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper2</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
-          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.4.4</span></div>
+          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.4.5</span></div>
           
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
@@ -3348,14 +3420,30 @@ function addMsg(text, cls, opts) {
   scrollBottom();
   return d;
 }
-function retryLastUserMsg() {
-  if (!chatEl || busy) return;
-  const users = chatEl.querySelectorAll('.msg.user');
-  if (!users.length) return;
-  const lastU = users[users.length - 1];
-  const txt = (lastU.textContent || '').replace(/\u200b/g, '').trim();
-  if (!txt) return;
-  if (inputEl) { inputEl.value = txt; send(); }
+async function retryLastUserMsg() {
+  if (!currentId || busy) return;
+  try {
+    const r = await fetch(API + '/agents/' + currentId);
+    const d = await r.json();
+    const ag = d.agent || {};
+    const ss = ag.sessions || [];
+    const curS = ss.find(s => s.id === currentSessionId) || ss[0] || {};
+    const msgs = curS.messages || ag.messages || [];
+    let userIdx = -1;
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      if (msgs[i] && msgs[i].role === 'user') { userIdx = i; break; }
+    }
+    if (userIdx < 0) { showToast('未找到可重试的消息'); return; }
+    const userText = String(msgs[userIdx].content || '').replace(/\u200b/g, '').trim();
+    if (!userText) return;
+    const tr = await fetch(API + '/agents/' + currentId + '/messages/' + userIdx + '/truncate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId: currentSessionId })
+    });
+    if (!tr.ok) { showToast('重试失败'); return; }
+    await selectAgent(currentId, currentSessionId);
+    if (inputEl) { inputEl.value = userText; send(); }
+  } catch (e) { showToast('重试失败'); }
 }
 
 /** v1.1.15 #1/#6：所有气泡（含新对话刚发的消息）都能长按。
@@ -4846,7 +4934,9 @@ function syncProviderBtnLabel(picked) {
   const id = $('chProvider') ? $('chProvider').value : '';
   const p = providers.find(x => x.id === id);
   if ($('chProviderLabel')) $('chProviderLabel').textContent = p ? p.name : '请选择提供商';
-  if ($('chProviderBtn')) $('chProviderBtn').className = 'prov-pick-btn' + ((picked && p) ? ' picked' : '');
+  if ($('chProviderBtn')) {
+    $('chProviderBtn').className = 'prov-pick-btn' + (p ? (picked ? ' picked' : '') : ' is-placeholder');
+  }
 }
 function openProviderModal() {
   const m = $('providerModal'), list = $('providerModalList');
@@ -6099,6 +6189,7 @@ if ($('mmRegen')) $('mmRegen').addEventListener('click', async () => {
     if (userIdx < 0) { showToast('未找到对应的用户提问'); return; }
     const userText = String(msgs[userIdx].content || '').replace(/\u200b/g, '').trim();
     if (!userText) return;
+    if (!(await askConfirm('重新生成将会清空该消息之后的所有对话，确定继续重试吗？', '继续重试', '取消'))) return;
     const tr = await fetch(API + '/agents/' + currentId + '/messages/' + userIdx + '/truncate', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sessionId: currentSessionId })
@@ -6620,15 +6711,25 @@ function clearX(el) { if (el && el.style) { el.style.transform = ''; el.style.tr
 // —— 列表抽屉跟手(width) ——
 function sidebarPreviewW(w) {
   if (!sidebarEl || !sidebarEl.style) return;
+  const clamped = Math.max(0, Math.min(SIDEBAR_W, Math.round(w)));
   sidebarEl.style.transition = 'none';
   sidebarEl.classList.remove('collapsed');
-  sidebarEl.style.width = Math.max(0, Math.min(SIDEBAR_W, w)) + 'px';
+  sidebarEl.style.setProperty('width', clamped + 'px', 'important');
+  const sc = $('sideScrim');
+  if (sc) {
+    sc.classList.toggle('show', clamped > 4);
+    sc.style.setProperty('left', clamped + 'px', 'important');
+  }
 }
 function sidebarSetOpen(open) {
   if (!sidebarEl || !sidebarEl.style) return;
   sidebarEl.style.transition = '';
-  if (open) { sidebarEl.style.width = ''; sidebarEl.classList.remove('collapsed'); }
-  else { sidebarEl.classList.add('collapsed'); sidebarEl.style.width = ''; }
+  sidebarEl.style.removeProperty('width');
+  if (open) { sidebarEl.classList.remove('collapsed'); }
+  else { sidebarEl.classList.add('collapsed'); }
+  const sc = $('sideScrim');
+  if (sc) { sc.style.removeProperty('left'); }
+  syncSideScrim();
 }
 // —— 覆盖页跟手滑出回上层(列表) ——
 function dragPeekPage(el) { el.style.display = 'flex'; if (el.classList) el.classList.remove('slide-r'); setX(el, winW()); } // 进入预览前放右外
