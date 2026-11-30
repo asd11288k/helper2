@@ -53,7 +53,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.5.3";
+    public static final String KERNEL_VERSION = "1.5.4";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 内置引擎架构能力手册。 */
@@ -1374,7 +1374,7 @@ public final class LocalGateway {
             synchronized (store) {
                 JSONObject a;
                 if (store.nameExists(name, rest)) return err(409, "name exists");
-                try { a = store.update(rest, name, data.optString("setting", "").trim()); if (a != null && data.has("firstMes")) store.setFirstMes(rest, data.optString("firstMes", "")); }
+                try { a = store.update(rest, name, data.optString("setting", "").trim()); if (a != null && data.has("firstMes")) store.setFirstMes(rest, data.optString("firstMes", "")); if (a != null && data.has("avatar")) store.setAvatar(rest, data.optString("avatar", "")); }
                 catch (JSONException e) { return err(400, "update failed"); }
                 if (a == null) return err(404, "agent not found");
                 JSONObject o = new JSONObject();

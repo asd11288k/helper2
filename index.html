@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>小助手</title>
-<link rel="stylesheet" href="/web/css/app.css?v=1.5.3">
+<link rel="stylesheet" href="/web/css/app.css?v=1.5.4">
 </head>
 <body>
   <header>
@@ -113,6 +113,13 @@
   <div id="modal">
     <div class="modal-box">
       <h3 id="modalTitle">新建角色卡</h3>
+      <div class="ag-ava-pick-row">
+        <div id="fAvatarPreview" class="ag-ava-prev">助</div>
+        <div style="display:flex;gap:8px;flex:1;min-width:0;align-items:center">
+          <button id="fPickAvatarBtn" type="button" class="btn ghost small">选择头像</button>
+          <button id="fClearAvatarBtn" type="button" class="btn ghost small" style="display:none">清除</button>
+        </div>
+      </div>
       <div class="field">
         <label for="fName">昵称</label>
         <input id="fName" placeholder="给角色卡起个名字">
@@ -240,7 +247,7 @@
           <div class="tip">简单对话助手</div>
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper2</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
-          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.5.3</span></div>
+          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.5.4</span></div>
           
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
@@ -846,8 +853,8 @@
   <div id="trashBtn" aria-hidden="true"><span class="ti"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></span><span class="tl">拖至此处删除</span></div>
   <div id="dragGhost" aria-hidden="true"></div>
 
-<script src="/web/js/core.js?v=1.5.3"></script>
-<script src="/web/js/chat.js?v=1.5.3"></script>
-<script src="/web/js/panels.js?v=1.5.3"></script>
+<script src="/web/js/core.js?v=1.5.4"></script>
+<script src="/web/js/chat.js?v=1.5.4"></script>
+<script src="/web/js/panels.js?v=1.5.4"></script>
 </body>
 </html>

@@ -572,7 +572,7 @@ function renderWorldbookList() {
     const boundAg = w.boundAgentId ? agents.find(a => a.id === w.boundAgentId) : null;
     const srcLabel = (w.source === 'tavern' || w.boundAgentId)
       ? ('角色卡附带：' + (boundAg ? boundAg.name : (w.boundAgentName || '原卡已删')))
-      : (w.source === 'json' ? '导入 JSON' : '自己新建');
+      : (w.source === 'json' ? '导入 JSON' : '用户创建');
     const badge = '<span class="tool-cat">' + escHtml(srcLabel) + '</span><span class="tool-cat">' + (w.alwaysOn ? '常驻' : '关键词') + '</span>';
     row.innerHTML = '<div class="sk-main"><div class="sk-name">' + escHtml(w.name) + badge +
       '</div><div class="sk-meta">' + escHtml(brief(w.content || '', 55)) + '</div></div>';
@@ -1934,10 +1934,10 @@ function openMtModelModal() {
     const isCurCh = memTableChannelId === c.id;
     const chBtn = document.createElement('button');
     chBtn.type = 'button';
-    chBtn.className = 'mt-ch-btn' + (isCurCh ? ' on open' : '');
+    chBtn.className = 'mt-ch-btn' + (isCurCh ? ' on' : '');
     chBtn.innerHTML = '<span>' + escHtml(c.name) + '</span><span class="mt-ch-arrow"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></span>';
     const box = document.createElement('div');
-    box.className = 'mt-ch-models' + (isCurCh ? ' open' : '');
+    box.className = 'mt-ch-models';
     chBtn.addEventListener('click', () => {
       const openNow = box.classList.toggle('open');
       chBtn.classList.toggle('open', openNow);
@@ -2016,4 +2016,84 @@ function maybeAutoExtractMemTables(aid, sid) {
   if (_mtRoundCounter[key] % step !== 0) return;
   // 非阻塞后台静默触发，完全不耽误继续聊天
   runMemTableExtract(aid, sid, false);
+}
+
+
+// ========== v1.5.4：角色卡头像选择 + 误选酒馆卡图片智能检测提醒 ==========
+function detectTavernPngBytes(bytes) {
+  if (!bytes || bytes.length < 24) return false;
+  if (bytes[0] !== 0x89 || bytes[1] !== 0x50 || bytes[2] !== 0x4e || bytes[3] !== 0x47) return false;
+  let off = 8;
+  while (off + 12 <= bytes.length) {
+    const len = ((bytes[off] << 24) | (bytes[off + 1] << 16) | (bytes[off + 2] << 8) | bytes[off + 3]) >>> 0;
+    const type = String.fromCharCode(bytes[off + 4], bytes[off + 5], bytes[off + 6], bytes[off + 7]);
+    if (type === 'tEXt' || type === 'iTXt' || type === 'zTXt') {
+      const start = off + 8;
+      const end = Math.min(bytes.length, start + Math.min(len, 16));
+      let key = '';
+      for (let i = start; i < end && bytes[i] !== 0; i++) key += String.fromCharCode(bytes[i]);
+      if (key.toLowerCase() === 'chara' || key.toLowerCase() === 'ccv3') return true;
+    }
+    if (type === 'IEND') break;
+    off += 12 + len;
+  }
+  return false;
+}
+function compressImageDataUrl(dataUrl, maxPx) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const sz = maxPx || 192;
+        const side = Math.min(img.width, img.height);
+        const sx = Math.floor((img.width - side) / 2);
+        const sy = Math.floor((img.height - side) / 2);
+        const cv = document.createElement('canvas');
+        cv.width = sz; cv.height = sz;
+        const ctx = cv.getContext('2d');
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, sz, sz);
+        resolve(cv.toDataURL('image/jpeg', 0.86));
+      } catch (e) { resolve(dataUrl); }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+if ($('fClearAvatarBtn')) {
+  $('fClearAvatarBtn').addEventListener('click', () => {
+    pendingModalAvatar = '';
+    syncModalAvatarPreview();
+  });
+}
+if ($('fPickAvatarBtn')) {
+  $('fPickAvatarBtn').addEventListener('click', () => {
+    pickBinaryFileCross('image/*', async (res) => {
+      if (!res) return;
+      let isTavern = !!(res.charaJson && String(res.charaJson).trim().length > 2);
+      let rawDataUrl = res.avatarDataUrl || '';
+      if (res.base64) {
+        try {
+          const bin = atob(res.base64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          if (!isTavern && detectTavernPngBytes(bytes)) isTavern = true;
+          if (!rawDataUrl) {
+            const mime = (res.name && /\.png$/i.test(res.name)) ? 'image/png' : 'image/jpeg';
+            rawDataUrl = 'data:' + mime + ';base64,' + res.base64;
+          }
+        } catch (e) {}
+      }
+      if (!rawDataUrl) { showToast('无法读取所选图片'); return; }
+      if (isTavern) {
+        const ok = await askConfirm(
+          '检测到这张图片是「酒馆角色卡」！如需完整导入角色设定与世界书，请使用「导入酒馆卡」；是否仍仅将其图片用作头像？',
+          '仅作头像', '取消'
+        );
+        if (!ok) return;
+      }
+      pendingModalAvatar = await compressImageDataUrl(rawDataUrl, 192);
+      syncModalAvatarPreview();
+      showToast('头像已选择，点击保存生效');
+    });
+  });
 }

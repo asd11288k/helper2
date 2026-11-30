@@ -864,7 +864,21 @@ async function selectAgent(id, sid) {
     setStatus('已连接', 'ok');
   } catch (e) { setStatus('加载智能体失败', 'err'); }
 }
+let pendingModalAvatar = '';
+function syncModalAvatarPreview() {
+  const prev = $('fAvatarPreview'), clr = $('fClearAvatarBtn');
+  if (!prev) return;
+  if (pendingModalAvatar) {
+    prev.innerHTML = '<img src="' + pendingModalAvatar + '" alt="" />';
+    if (clr) clr.style.display = 'inline-flex';
+  } else {
+    const ch = (fNameEl && fNameEl.value.trim()) ? Array.from(fNameEl.value.trim())[0] : '助';
+    prev.textContent = ch;
+    if (clr) clr.style.display = 'none';
+  }
+}
 function openModal(a) {
+  pendingModalAvatar = (a && a.avatar) ? a.avatar : '';
   if (a && a.id) {
     editingId = a.id;
     modalTitleEl.textContent = '编辑角色卡';
@@ -890,6 +904,7 @@ function openModal(a) {
     if ($('fImportTavern')) $('fImportTavern').style.display = '';
     if ($('fBoundWbRow')) $('fBoundWbRow').style.display = 'none';
   }
+  syncModalAvatarPreview();
   $('agFormTip').textContent = '';
   modalEl.style.display = 'flex';
 }
@@ -909,21 +924,28 @@ async function saveAgent() {
   const setting = fSettingEl.value.trim();
   try {
     let r;
+    const payload = {
+      name: name,
+      setting: setting,
+      firstMes: ($('fFirstMes') ? $('fFirstMes').value.trim() : ''),
+      avatar: pendingModalAvatar || ''
+    };
     if (editingId) {
       r = await fetch(API + '/agents/' + editingId, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name, setting: setting, firstMes: ($('fFirstMes') ? $('fFirstMes').value.trim() : '') })
+        body: JSON.stringify(payload)
       });
     } else {
       r = await fetch(API + '/agents', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name, setting: setting, firstMes: ($('fFirstMes') ? $('fFirstMes').value.trim() : '') })
+        body: JSON.stringify(payload)
       });
     }
     const data = await r.json();
     if (data.agent) {
       closeModal();
       await loadAgents();
+      if (typeof renderRoleCardManager === 'function') renderRoleCardManager();
       await selectAgent(data.agent.id);
     } else if (r.status === 409 || data.error === 'name exists') {   // v1.1.22 #3：与技能同款，表单下方提示
       $('agFormTip').textContent = '智能体名已存在，请换一个名字';
