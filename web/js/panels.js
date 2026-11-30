@@ -2044,26 +2044,6 @@ function detectTavernPngBytes(bytes) {
   }
   return false;
 }
-function compressImageDataUrl(dataUrl, maxPx) {
-  return new Promise(resolve => {
-    const img = new Image();
-    img.onload = () => {
-      try {
-        const sz = maxPx || 192;
-        const side = Math.min(img.width, img.height);
-        const sx = Math.floor((img.width - side) / 2);
-        const sy = Math.floor((img.height - side) / 2);
-        const cv = document.createElement('canvas');
-        cv.width = sz; cv.height = sz;
-        const ctx = cv.getContext('2d');
-        ctx.drawImage(img, sx, sy, side, side, 0, 0, sz, sz);
-        resolve(cv.toDataURL('image/jpeg', 0.86));
-      } catch (e) { resolve(dataUrl); }
-    };
-    img.onerror = () => resolve(dataUrl);
-    img.src = dataUrl;
-  });
-}
 if ($('fClearAvatarBtn')) {
   $('fClearAvatarBtn').addEventListener('click', () => {
     pendingModalAvatar = '';
@@ -2161,8 +2141,17 @@ function drawCropStage() {
   const cv = $('avCropCanvas');
   if (!cv || !_cropImg) return;
   clampCropPos();
-  const ctx = cv.getContext('2d');
   const stage = 240;
+  const dpr = Math.min(Math.max(window.devicePixelRatio || 2, 2), 3);
+  const targetPx = Math.round(stage * dpr);
+  if (cv.width !== targetPx || cv.height !== targetPx) {
+    cv.width = targetPx;
+    cv.height = targetPx;
+  }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   ctx.clearRect(0, 0, stage, stage);
   ctx.fillStyle = '#0f172a';
   ctx.fillRect(0, 0, stage, stage);
