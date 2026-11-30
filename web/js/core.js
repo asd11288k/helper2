@@ -1065,12 +1065,12 @@ async function dropDrag(aid) {   // 拖入红色垃圾桶 = 二次确认后才�
 function bindAgentDrag(d, a) {   // 长按拖拽：进入抖动模式时不主动弹出卡片锁定手指，仅在手指真正拖动时才跟手显现
   if (!d || !d.addEventListener) return;
   d.dataset.agentId = a.id;
-  let lpTimer = null, downX = 0, downY = 0, orderDirty = false, ghostShown = false;
+  let lpTimer = null, downX = 0, downY = 0, orderDirty = false, ghostShown = false, wasInTrash = false;
   d.addEventListener('contextmenu', (ev) => { if (ev.preventDefault) ev.preventDefault(); return false; });
   d.addEventListener('selectstart', (ev) => { if (ev.preventDefault) ev.preventDefault(); });
   d.addEventListener('touchstart', (ev) => {
     const t = ev.touches && ev.touches[0]; if (!t) return;
-    downX = t.clientX; downY = t.clientY; orderDirty = false; ghostShown = false;
+    downX = t.clientX; downY = t.clientY; orderDirty = false; ghostShown = false; wasInTrash = false;
     if (dragMode) {
       dragActiveId = a.id; vibrate(10);
     } else {
@@ -1097,6 +1097,8 @@ function bindAgentDrag(d, a) {   // 长按拖拽：进入抖动模式时不主�
       moveGhost(t.clientX, t.clientY);
     }
     const inTrash = overTrash(t.clientX, t.clientY);
+    if (inTrash && !wasInTrash) vibrate(18);
+    wasInTrash = inTrash;
     const tr = $('trashBtn'); if (tr) tr.classList.toggle('armed', inTrash);
     // 非垃圾桶区域时，在侧边栏列表内丝滑实时重排角色卡顺序
     if (!inTrash && agentListEl && t.clientX <= SIDEBAR_W + 30) {

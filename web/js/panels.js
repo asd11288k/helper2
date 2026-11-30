@@ -167,7 +167,7 @@ const swipeEnd = (ev) => {
       }
       if (lay === 'memTable' && sidebarEl) { sidebarEl.classList.add('collapsed'); syncSideScrim(); }
       dragSettleOut(el, true);
-      if (lay !== 'promptOverride' && lay !== 'logs' && lay !== 'wsFiles') sidebarSetOpen(true);
+      if (lay !== 'memTable' && lay !== 'promptOverride' && lay !== 'logs' && lay !== 'wsFiles') sidebarSetOpen(true);
     } else dragSettleOut(el, false);
   }
 };
