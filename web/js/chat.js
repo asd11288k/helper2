@@ -1541,6 +1541,7 @@ function onHardwareBack() {
     else closeUserPage();
     return;
   }
+  if ($('avatarCropModal') && $('avatarCropModal').style.display === 'flex') { $('avatarCropModal').style.display = 'none'; return; }
   if ($('mtCellModal') && $('mtCellModal').style.display === 'flex') { $('mtCellModal').style.display = 'none'; return; }
   if ($('mtTableModal') && $('mtTableModal').style.display === 'flex') { $('mtTableModal').style.display = 'none'; return; }
   if ($('mtModelModal') && $('mtModelModal').style.display === 'flex') { $('mtModelModal').style.display = 'none'; return; }

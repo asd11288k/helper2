@@ -11,7 +11,7 @@ const ALL_MODAL_IDS = [
   'notifyModal', 'imgLightbox', 'fullInputModal', 'providerModal',
   'memModal', 'wbModal', 'piModal', 'skModal', 'plgModal',
   'toolTestModal', 'backupModal', 'wsPreviewModal', 'modal', 'msgEdit',
-  'modelPicker', 'chForm', 'skForm', 'mtCellModal', 'mtTableModal', 'mtModelModal'
+  'modelPicker', 'chForm', 'skForm', 'mtCellModal', 'mtTableModal', 'mtModelModal', 'avatarCropModal'
 ];
 function topmostFloat() {
   for (let i = 0; i < ALL_MODAL_IDS.length; i++) {
@@ -2110,9 +2110,12 @@ if ($('fPickAvatarBtn')) {
         );
         if (!ok) return;
       }
-      pendingModalAvatar = await compressImageDataUrl(rawDataUrl, 192);
-      syncModalAvatarPreview();
-      showToast('头像已选择，点击保存生效');
+      openAvatarCropper(rawDataUrl, (croppedUrl) => {
+        if (!croppedUrl) return;
+        pendingModalAvatar = croppedUrl;
+        syncModalAvatarPreview();
+        showToast('头像已裁剪，点击保存生效');
+      });
     });
   });
 }
@@ -2140,3 +2143,132 @@ if ($('mtResetBtn')) {
     } catch (e) { showToast('恢复失败'); }
   });
 }
+
+
+// ========== v1.5.8：交互式圆形头像布局调整与剪裁引擎 ==========
+let _cropImg = null, _cropScale = 1, _cropBaseScale = 1, _cropX = 0, _cropY = 0, _cropDoneCb = null;
+function clampCropPos() {
+  if (!_cropImg) return;
+  const stage = 240;
+  const drawW = _cropImg.width * _cropBaseScale * _cropScale;
+  const drawH = _cropImg.height * _cropBaseScale * _cropScale;
+  const maxX = Math.max(0, (drawW - stage) / 2);
+  const maxY = Math.max(0, (drawH - stage) / 2);
+  _cropX = Math.max(-maxX, Math.min(maxX, _cropX));
+  _cropY = Math.max(-maxY, Math.min(maxY, _cropY));
+}
+function drawCropStage() {
+  const cv = $('avCropCanvas');
+  if (!cv || !_cropImg) return;
+  clampCropPos();
+  const ctx = cv.getContext('2d');
+  const stage = 240;
+  ctx.clearRect(0, 0, stage, stage);
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, stage, stage);
+  const drawW = _cropImg.width * _cropBaseScale * _cropScale;
+  const drawH = _cropImg.height * _cropBaseScale * _cropScale;
+  const dx = (stage - drawW) / 2 + _cropX;
+  const dy = (stage - drawH) / 2 + _cropY;
+  ctx.drawImage(_cropImg, dx, dy, drawW, drawH);
+  if ($('avZoomRange')) $('avZoomRange').value = _cropScale.toFixed(2);
+  if ($('avZoomVal')) $('avZoomVal').textContent = _cropScale.toFixed(1) + '×';
+}
+function openAvatarCropper(dataUrl, onDone) {
+  const m = $('avatarCropModal');
+  if (!m) { if (onDone) onDone(dataUrl); return; }
+  _cropDoneCb = onDone;
+  const img = new Image();
+  img.onload = () => {
+    _cropImg = img;
+    const minSide = Math.min(img.width || 1, img.height || 1);
+    _cropBaseScale = 240 / minSide;
+    _cropScale = 1;
+    _cropX = 0;
+    _cropY = 0;
+    m.style.display = 'flex';
+    drawCropStage();
+  };
+  img.onerror = () => { showToast('图片加载失败'); };
+  img.src = dataUrl;
+}
+(function initAvatarCropperEvents() {
+  const stage = $('avCropStage');
+  const m = $('avatarCropModal');
+  if (m) {
+    m.addEventListener('touchstart', ev => ev.stopPropagation(), { passive: true });
+    m.addEventListener('touchmove', ev => ev.stopPropagation(), { passive: true });
+  }
+  if ($('avZoomRange')) {
+    $('avZoomRange').addEventListener('input', () => {
+      _cropScale = Math.max(1, Math.min(3, parseFloat($('avZoomRange').value) || 1));
+      drawCropStage();
+    });
+  }
+  if ($('avCropResetBtn')) {
+    $('avCropResetBtn').addEventListener('click', () => {
+      _cropScale = 1; _cropX = 0; _cropY = 0;
+      drawCropStage();
+    });
+  }
+  if ($('avCropCancelBtn')) {
+    $('avCropCancelBtn').addEventListener('click', () => {
+      if ($('avatarCropModal')) $('avatarCropModal').style.display = 'none';
+      _cropDoneCb = null;
+    });
+  }
+  if ($('avCropOkBtn')) {
+    $('avCropOkBtn').addEventListener('click', () => {
+      if (!_cropImg) return;
+      const outSz = 256;
+      const ratio = outSz / 240;
+      const outCv = document.createElement('canvas');
+      outCv.width = outSz; outCv.height = outSz;
+      const ctx = outCv.getContext('2d');
+      ctx.beginPath();
+      ctx.arc(outSz / 2, outSz / 2, outSz / 2, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+      const drawW = _cropImg.width * _cropBaseScale * _cropScale * ratio;
+      const drawH = _cropImg.height * _cropBaseScale * _cropScale * ratio;
+      const dx = (outSz - drawW) / 2 + _cropX * ratio;
+      const dy = (outSz - drawH) / 2 + _cropY * ratio;
+      ctx.drawImage(_cropImg, dx, dy, drawW, drawH);
+      const url = outCv.toDataURL('image/jpeg', 0.88);
+      if ($('avatarCropModal')) $('avatarCropModal').style.display = 'none';
+      const cb = _cropDoneCb; _cropDoneCb = null;
+      if (cb) cb(url);
+    });
+  }
+  if (stage) {
+    let dragging = false, lastX = 0, lastY = 0, pinchDist = 0, pinchStartScale = 1;
+    const dist2 = (t1, t2) => Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+    stage.addEventListener('touchstart', ev => {
+      ev.stopPropagation();
+      if (ev.touches.length === 1) {
+        dragging = true; pinchDist = 0;
+        lastX = ev.touches[0].clientX; lastY = ev.touches[0].clientY;
+      } else if (ev.touches.length >= 2) {
+        dragging = false;
+        pinchDist = dist2(ev.touches[0], ev.touches[1]);
+        pinchStartScale = _cropScale;
+      }
+    }, { passive: true });
+    stage.addEventListener('touchmove', ev => {
+      ev.stopPropagation();
+      if (ev.preventDefault) ev.preventDefault();
+      if (ev.touches.length === 1 && dragging) {
+        const nx = ev.touches[0].clientX, ny = ev.touches[0].clientY;
+        _cropX += (nx - lastX);
+        _cropY += (ny - lastY);
+        lastX = nx; lastY = ny;
+        drawCropStage();
+      } else if (ev.touches.length >= 2 && pinchDist > 0) {
+        const nd = dist2(ev.touches[0], ev.touches[1]);
+        _cropScale = Math.max(1, Math.min(3, pinchStartScale * (nd / pinchDist)));
+        drawCropStage();
+      }
+    }, { passive: false });
+    stage.addEventListener('touchend', () => { dragging = false; pinchDist = 0; }, { passive: true });
+  }
+})();

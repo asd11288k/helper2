@@ -1024,7 +1024,6 @@ function hideGhost() { const g = $('dragGhost'); if (g) { g.classList.remove('sh
 function enterDragMode() {
   if (dragMode) return;
   dragMode = true;
-  if (expandedAgentId) { expandedAgentId = ''; renderList(); }
   document.body.classList.add('dragging');
   const t = $('trashBtn'); if (t) t.classList.add('show');
 }
@@ -1088,6 +1087,7 @@ function bindAgentDrag(d, a) {   // 长按拖拽：进入抖动模式时不主�
       const dx = t.clientX - downX, dy = t.clientY - downY;
       if (dx * dx + dy * dy < 36) return;
       ghostShown = true;
+      if (expandedAgentId) { expandedAgentId = ''; renderList(); }
       const freshEl = agentListEl && agentListEl.querySelector('.agent-item[data-agent-id="' + a.id + '"]');
       if (freshEl) freshEl.classList.add('dragging-src');
       showGhost(a, t.clientX, t.clientY, freshEl || d);

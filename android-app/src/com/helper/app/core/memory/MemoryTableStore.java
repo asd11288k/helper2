@@ -75,6 +75,21 @@ public final class MemoryTableStore {
         save();
     }
 
+    public synchronized void clearAgent(String agentId) {
+        if (agentId == null || agentId.trim().length() == 0) return;
+        String prefix = agentId.trim() + "::";
+        java.util.ArrayList<String> toRemove = new java.util.ArrayList<String>();
+        Iterator<String> it = root.keys();
+        while (it.hasNext()) {
+            String k = it.next();
+            if (k != null && k.startsWith(prefix)) toRemove.add(k);
+        }
+        if (toRemove.size() > 0) {
+            for (int i = 0; i < toRemove.size(); i++) root.remove(toRemove.get(i));
+            save();
+        }
+    }
+
     /** 生成用于注入系统提示词的紧凑 Markdown（仅包含已开启且非空的表格，空表零开销）。 */
     public synchronized String renderMarkdownForPrompt(String agentId, String sessionId) {
         String k = keyOf(agentId, sessionId);

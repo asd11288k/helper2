@@ -53,7 +53,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.5.7";
+    public static final String KERNEL_VERSION = "1.5.8";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 内置引擎架构能力手册。 */
@@ -1394,6 +1394,7 @@ public final class LocalGateway {
         }
         if ("DELETE".equals(method)) {
             synchronized (store) { store.delete(rest); }
+            if (memoryTableStore != null) memoryTableStore.clearAgent(rest);
             return okJson();
         }
         return err(405, "method not allowed");
@@ -1452,6 +1453,7 @@ public final class LocalGateway {
             }
             if ("DELETE".equals(method)) {
                 if (!store.deleteSession(aid, sid)) return err(400, "delete failed");
+                if (memoryTableStore != null) memoryTableStore.clearSession(aid, sid);
                 JSONObject o = new JSONObject();
                 try { o.put("ok", true).put("agent", publicAgent(store.find(aid))); } catch (JSONException ignored) {}
                 return json(200, o);

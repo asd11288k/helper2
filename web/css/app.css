@@ -2494,3 +2494,21 @@
     font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit;
   }
   .mt-reset-btn:active { background: rgba(239,68,68,.10); color: var(--danger); border-color: rgba(239,68,68,.35); }
+
+
+  /* ===== v1.5.8 圆形头像交互式剪裁器 ===== */
+  .av-crop-stage {
+    position: relative; width: 240px; height: 240px; margin: 4px auto;
+    border-radius: 16px; overflow: hidden; background: #0f172a;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  #avCropCanvas { width: 240px; height: 240px; display: block; }
+  .av-crop-ring {
+    position: absolute; inset: 0; pointer-events: none;
+    border-radius: 50%;
+    box-shadow: 0 0 0 999px rgba(15, 23, 42, .52), inset 0 0 0 2px rgba(255, 255, 255, .86);
+  }
+  .av-zoom-row {
+    display: flex; align-items: center; gap: 10px; padding: 4px 2px 0;
+  }
+  #avZoomRange { flex: 1; accent-color: var(--accent); }
