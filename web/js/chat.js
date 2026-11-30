@@ -1541,6 +1541,10 @@ function onHardwareBack() {
     else closeUserPage();
     return;
   }
+  if ($('mtCellModal') && $('mtCellModal').style.display === 'flex') { $('mtCellModal').style.display = 'none'; return; }
+  if ($('mtTableModal') && $('mtTableModal').style.display === 'flex') { $('mtTableModal').style.display = 'none'; return; }
+  if ($('mtModelModal') && $('mtModelModal').style.display === 'flex') { $('mtModelModal').style.display = 'none'; return; }
+  if ($('memTablePage') && $('memTablePage').style.display === 'flex') { slideClose($('memTablePage')); return; }
   if ($('roleCenterPage') && $('roleCenterPage').style.display === 'flex') { slideClose($('roleCenterPage')); return; }
   if ($('logsPage') && $('logsPage').style.display === 'flex') { slideClose($('logsPage')); return; }
   if ($('wsFilesPage') && $('wsFilesPage').style.display === 'flex') { closeWsFilesPage(); return; }

@@ -241,15 +241,23 @@ function closeNotify(confirmed) {
 const SLIDE_MS = 230;
 function slideOpen(el) {
   if (!el) return;
+  el.style.transition = '';
+  el.style.transform = '';
   if (el.classList) { el.classList.remove('slide-out'); el.classList.add('slide-r'); }
   el.style.display = 'flex';
 }
 function slideClose(el) {
   if (!el) return;
-  if (!el.classList) { el.style.display = 'none'; return; }
-  el.classList.remove('slide-r');
-  el.classList.add('slide-out');
-  setTimeout(function () { el.style.display = 'none'; el.classList.remove('slide-out'); }, SLIDE_MS);
+  if (!el.style) { return; }
+  if (el.classList) { el.classList.remove('slide-r'); el.classList.remove('slide-out'); }
+  const W = (document.documentElement && document.documentElement.clientWidth) || window.innerWidth || 360;
+  el.style.transition = 'transform .22s cubic-bezier(.22, 1, .36, 1)';
+  el.style.transform = 'translate3d(' + W + 'px, 0, 0)';
+  setTimeout(function () {
+    el.style.display = 'none';
+    el.style.transition = '';
+    el.style.transform = '';
+  }, SLIDE_MS);
 }
 function scrollBottom() { chatEl.scrollTop = chatEl.scrollHeight; }
 /** #7 解析模型输出里的思考段；返回 { think, body }，兼容多种思考标签。 */
@@ -1417,6 +1425,9 @@ async function send() {
       if (data.autoCompressedCount > 0) {
         showToast('已自动压缩早期 ' + data.autoCompressedCount + ' 条上下文');
         try { await selectAgent(currentId, currentSessionId); } catch (e) {}
+      }
+      if (typeof maybeAutoExtractMemTables === 'function') {
+        maybeAutoExtractMemTables(currentId, currentSessionId);
       }
     }
   } catch (e) {

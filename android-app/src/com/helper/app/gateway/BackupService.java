@@ -6,6 +6,7 @@ import com.helper.app.Store;
 import com.helper.app.core.config.ConfigStore;
 import com.helper.app.core.log.AppLogger;
 import com.helper.app.core.memory.MemoryStore;
+import com.helper.app.core.memory.MemoryTableStore;
 import com.helper.app.core.plugin.PluginManager;
 import com.helper.app.core.prompt.SystemPromptEngine;
 import com.helper.app.core.role.RoleResourceStore;
@@ -23,13 +24,14 @@ public final class BackupService {
     private final PluginManager pluginManager;
     private final RoleResourceStore roleResources;
     private final MemoryStore memoryStore;
+    private final MemoryTableStore memoryTableStore;
     private final SystemPromptEngine promptEngine;
     private final ToolRegistry toolRegistry;
     private final AppLogger logger;
 
     public BackupService(Store store, Channels channels, Skills skills,
                          ConfigStore configStore, PluginManager pluginManager,
-                         RoleResourceStore roleResources, MemoryStore memoryStore,
+                         RoleResourceStore roleResources, MemoryStore memoryStore, MemoryTableStore memoryTableStore,
                          SystemPromptEngine promptEngine, ToolRegistry toolRegistry,
                          AppLogger logger) {
         this.store = store;
@@ -39,6 +41,7 @@ public final class BackupService {
         this.pluginManager = pluginManager;
         this.roleResources = roleResources;
         this.memoryStore = memoryStore;
+        this.memoryTableStore = memoryTableStore;
         this.promptEngine = promptEngine;
         this.toolRegistry = toolRegistry;
         this.logger = logger;
@@ -56,6 +59,7 @@ public final class BackupService {
             out.put("worldbooks", roleResources.listWorldbooks());
             out.put("promptInserts", roleResources.listPromptInserts());
             out.put("memories", memoryStore.listJson());
+            if (memoryTableStore != null) out.put("memoryTables", memoryTableStore.exportAll());
             if (channels != null) out.put("channels", channels.channels());
             if (skills != null) out.put("skills", skills.publicJson());
             synchronized (store) {
@@ -100,6 +104,8 @@ public final class BackupService {
             channels.importRaw(chs);
             restored += chs.length();
         }
+        JSONObject mtObj = d.optJSONObject("memoryTables");
+        if (mtObj != null && memoryTableStore != null) restored += memoryTableStore.replaceAll(mtObj);
         JSONArray mems = d.optJSONArray("memories");
         if (mems != null) {
             for (int i = 0; i < mems.length(); i++) {

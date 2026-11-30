@@ -11,7 +11,7 @@ const ALL_MODAL_IDS = [
   'notifyModal', 'imgLightbox', 'fullInputModal', 'providerModal',
   'memModal', 'wbModal', 'piModal', 'skModal', 'plgModal',
   'toolTestModal', 'backupModal', 'wsPreviewModal', 'modal', 'msgEdit',
-  'modelPicker', 'chForm', 'skForm'
+  'modelPicker', 'chForm', 'skForm', 'mtCellModal', 'mtTableModal', 'mtModelModal'
 ];
 function topmostFloat() {
   for (let i = 0; i < ALL_MODAL_IDS.length; i++) {
@@ -23,6 +23,7 @@ function topmostFloat() {
 function swipeLayer() {
   if (dragMode) return 'drag';
   if (topmostFloat()) return 'float';
+  if (isPageVisible($('memTablePage'))) return 'memTable';
   if (isPageVisible($('userPage'))) return 'user';
   if (isPageVisible($('skillsPage'))) return 'skills';
   if (isPageVisible($('toolsPage'))) return 'tools';
@@ -38,16 +39,16 @@ function swipeLayer() {
 // v1.1.45 #1：curSettingsTab() 已删除——分区定位统一走 settingsIdx()（读 .sec.on，与轨道位移同源）
 // 覆盖页 el 映射
 function layerEl(lay) {
-  return lay === 'user' ? $('userPage') : lay === 'skills' ? skillsPageEl : lay === 'tools' ? $('toolsPage')
+  return lay === 'memTable' ? $('memTablePage') : lay === 'user' ? $('userPage') : lay === 'skills' ? skillsPageEl : lay === 'tools' ? $('toolsPage')
     : lay === 'plugins' ? $('pluginsPage') : lay === 'promptOverride' ? $('promptOverridePage') : lay === 'wsFiles' ? $('wsFilesPage') : lay === 'logs' ? $('logsPage') : lay === 'prompt' ? $('promptPage') : lay === 'settings' ? settingsPageEl : null;
 }
 // —— 跟手平移底层工具 ——
 function winW() { return (document.documentElement && document.documentElement.clientWidth) || (window.innerWidth) || 360; }
-function setX(el, x) { if (!el || !el.style) return; el.style.transition = 'none'; el.style.transform = 'translateX(' + x + 'px)'; }
+function setX(el, x) { if (!el || !el.style) return; el.style.transition = 'none'; el.style.transform = 'translate3d(' + Math.round(x) + 'px, 0, 0)'; }
 function settleX(el, x, done) {
   if (!el || !el.style) { if (done) done(); return; }
-  el.style.transition = 'transform .24s ease'; el.style.transform = 'translateX(' + x + 'px)';
-  if (done) setTimeout(function () { el.style.transition = ''; if (done) done(); }, 250);
+  el.style.transition = 'transform .22s cubic-bezier(.22, 1, .36, 1)'; el.style.transform = 'translate3d(' + Math.round(x) + 'px, 0, 0)';
+  if (done) setTimeout(function () { el.style.transition = ''; if (done) done(); }, 230);
 }
 function clearX(el) { if (el && el.style) { el.style.transform = ''; el.style.transition = ''; } }
 // —— 列表抽屉跟手(width) ——
@@ -90,7 +91,7 @@ let swStartX = 0, swStartY = 0, swActive = false, swLayer = '', swEl = null, swK
 document.addEventListener('touchstart', (ev) => {
   const t = ev.touches && ev.touches[0]; if (!t) return;
   swStartX = t.clientX; swStartY = t.clientY; swActive = false;
-  const _inCode = ev.target && ev.target.closest && ev.target.closest('.md-pre-wrap, pre.md-pre');
+  const _inCode = ev.target && ev.target.closest && ev.target.closest('.md-pre-wrap, pre.md-pre, .mt-table-wrap');
   swLayer = _inCode ? 'float' : swipeLayer();
   swEl = layerEl(swLayer); swKind = '';
   // v1.1.45 #1：记录拖起时轨道基准位移，之后按 1:1 增量跟手（无需临时拼布局，页面本来就物理并排）
@@ -716,16 +717,28 @@ function bindThreeTabPager(opts) {
         locked = Math.abs(dx) > Math.abs(dy) * 1.15 ? 1 : -1;
       }
       if (locked !== 1) return;
-      if (idx === 0 && dx > 0) return;
+      const pageEl = opts.pageId ? $(opts.pageId) : null;
+      if (idx === 0 && dx > 0) {
+        if (pageEl) setX(pageEl, Math.max(0, dx));
+        return;
+      }
       if (idx === 2 && dx < 0) return;
       const tr = $(opts.trackId);
-      if (tr) tr.style.transform = 'translateX(' + (-idx * w + dx) + 'px)';
+      if (tr) tr.style.transform = 'translate3d(' + Math.round(-idx * w + dx) + 'px, 0, 0)';
     }, { passive: true });
     body.addEventListener('touchend', ev => {
       if (locked !== 1) return;
       const t = ev.changedTouches && ev.changedTouches[0]; if (!t) { setTab(idx, true); return; }
       const dx = t.clientX - sx;
-      if (idx === 0 && dx > 54 && opts.onBack) { opts.onBack(); return; }
+      const pageEl = opts.pageId ? $(opts.pageId) : null;
+      if (idx === 0 && dx > 0 && pageEl) {
+        if (dx >= SWIPE_THRESHOLD) {
+          settleX(pageEl, winW(), () => { pageEl.style.display = 'none'; clearX(pageEl); });
+        } else {
+          settleX(pageEl, 0, () => clearX(pageEl));
+        }
+        return;
+      }
       if (dx < -46 && idx < 2) setTab(idx + 1, true);
       else if (dx > 46 && idx > 0) setTab(idx - 1, true);
       else setTab(idx, true);
@@ -735,12 +748,12 @@ function bindThreeTabPager(opts) {
 }
 
 const rolePager = bindThreeTabPager({
-  trackId: 'roleTrack', bodyId: 'roleCenterBody',
+  pageId: 'roleCenterPage', trackId: 'roleTrack', bodyId: 'roleCenterBody',
   btnIds: ['rBtnCards', 'rBtnWorldbooks', 'rBtnInserts'],
   onBack: () => slideClose($('roleCenterPage'))
 });
 const toolsPager = bindThreeTabPager({
-  trackId: 'toolsTrack', bodyId: 'toolsBody',
+  pageId: 'toolsPage', trackId: 'toolsTrack', bodyId: 'toolsBody',
   btnIds: ['tBtnTools', 'tBtnSkills', 'tBtnPlugins'],
   onBack: () => closeTools(),
   onChange: (i) => { if (i === 1) syncToolsSkillsTab(); if (i === 2) syncToolsPluginsTab(); }
@@ -1668,4 +1681,321 @@ if ($('dragDoneBtn')) {
     haptic(8);
     stopDragMode();
   });
+}
+
+
+// ========== v1.5.1：酒馆风格记忆表格完整模块 ==========
+let memTables = [];
+let mtCurIdx = 0;
+let memTableAutoOn = false;
+let memTableRounds = 1;
+let memTableChannelId = '';
+let memTableModel = '';
+let memTableToastOn = false;
+let _mtRoundCounter = {};
+let _mtEditCell = null; // { tIdx, rIdx, cIdx }
+let _mtEditTblIdx = -1; // -1 = new table
+
+function syncMemTablePrefsUI() {
+  if ($('mtAutoSwitch')) $('mtAutoSwitch').className = 'switch' + (memTableAutoOn ? ' on' : '');
+  if ($('mtRoundsInput')) $('mtRoundsInput').value = String(memTableRounds || 1);
+  if ($('memTableToastSwitch')) $('memTableToastSwitch').className = 'switch' + (memTableToastOn ? ' on' : '');
+  if ($('mtModelBtn')) {
+    if (!memTableChannelId) {
+      $('mtModelBtn').textContent = '跟随当前对话模型 ▾';
+    } else {
+      const ch = (channels || []).find(c => c.id === memTableChannelId);
+      const lbl = ch ? (ch.name + (memTableModel ? (' · ' + memTableModel) : '')) : memTableChannelId;
+      $('mtModelBtn').textContent = lbl + ' ▾';
+    }
+  }
+}
+
+fetch(API + '/prefs').then(r => r.ok ? r.json() : null).then(d => {
+  if (!d) return;
+  memTableAutoOn = d.memTableAutoOn === true;
+  memTableRounds = Math.max(1, Number(d.memTableRounds || 1));
+  memTableChannelId = d.memTableChannelId || '';
+  memTableModel = d.memTableModel || '';
+  memTableToastOn = d.memTableToastOn === true;
+  syncMemTablePrefsUI();
+}).catch(() => {});
+
+if ($('memTableToastSwitch')) $('memTableToastSwitch').addEventListener('click', () => {
+  memTableToastOn = !memTableToastOn;
+  syncMemTablePrefsUI();
+  togglePref('memTableToastOn', memTableToastOn);
+});
+if ($('mtAutoSwitch')) $('mtAutoSwitch').addEventListener('click', () => {
+  memTableAutoOn = !memTableAutoOn;
+  syncMemTablePrefsUI();
+  togglePref('memTableAutoOn', memTableAutoOn);
+});
+if ($('mtRoundsInput')) {
+  const ri = $('mtRoundsInput');
+  ri.addEventListener('keydown', ev => { if (['.', ',', '-', '+', 'e', 'E'].indexOf(ev.key) >= 0) ev.preventDefault(); });
+  ri.addEventListener('input', () => { const c = String(ri.value || '').replace(/\D+/g, ''); if (ri.value !== c) ri.value = c; });
+  ri.addEventListener('change', () => {
+    const n = Math.max(1, Math.min(50, parseInt(String(ri.value || '').replace(/\D+/g, ''), 10) || 1));
+    memTableRounds = n; ri.value = String(n);
+    fetch(API + '/prefs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ memTableRounds: n }) }).catch(() => {});
+  });
+}
+
+async function loadMemTables() {
+  if (!currentId) return;
+  try {
+    const r = await fetch(API + '/agents/' + encodeURIComponent(currentId) + '/tables?sessionId=' + encodeURIComponent(currentSessionId || ''));
+    if (!r.ok) return;
+    const d = await r.json();
+    memTables = Array.isArray(d.tables) ? d.tables : [];
+    if (mtCurIdx >= memTables.length) mtCurIdx = Math.max(0, memTables.length - 1);
+    renderMemTables();
+  } catch (e) {}
+}
+
+async function saveMemTables() {
+  if (!currentId) return;
+  try {
+    await fetch(API + '/agents/' + encodeURIComponent(currentId) + '/tables', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId: currentSessionId || '', tables: memTables })
+    });
+  } catch (e) {}
+}
+
+function renderMemTables() {
+  const tabsEl = $('mtTabs'), tblEl = $('mtTable'), empEl = $('mtEmptyTip');
+  if (!tabsEl || !tblEl) return;
+  tabsEl.innerHTML = '';
+  memTables.forEach((t, idx) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mt-tab' + (idx === mtCurIdx ? ' on' : '') + (t.enabled === false ? ' off-tbl' : '');
+    const rCnt = Array.isArray(t.rows) ? t.rows.length : 0;
+    b.textContent = (t.name || '表格') + (rCnt > 0 ? (' (' + rCnt + ')') : '');
+    b.addEventListener('click', () => { mtCurIdx = idx; renderMemTables(); });
+    tabsEl.appendChild(b);
+  });
+  const cur = memTables[mtCurIdx];
+  if (!cur) {
+    if ($('mtCurName')) $('mtCurName').textContent = '暂无表格';
+    tblEl.innerHTML = '';
+    if (empEl) empEl.style.display = 'block';
+    return;
+  }
+  if ($('mtCurName')) $('mtCurName').textContent = cur.name || '表格';
+  if ($('mtCurSwitch')) $('mtCurSwitch').className = 'switch' + (cur.enabled !== false ? ' on' : '');
+  const cols = Array.isArray(cur.columns) ? cur.columns : [];
+  const rows = Array.isArray(cur.rows) ? cur.rows : [];
+  let html = '<thead><tr>';
+  cols.forEach(c => { html += '<th>' + escHtml(c) + '</th>'; });
+  html += '<th class="mt-del-td">操作</th></tr></thead><tbody>';
+  rows.forEach((row, rIdx) => {
+    html += '<tr>';
+    cols.forEach((_, cIdx) => {
+      const val = (Array.isArray(row) && row[cIdx] !== undefined) ? String(row[cIdx]) : '';
+      html += '<td data-r="' + rIdx + '" data-c="' + cIdx + '">' + (val ? escHtml(val) : '<span style="opacity:.38">—</span>') + '</td>';
+    });
+    html += '<td class="mt-del-td"><button type="button" class="mt-row-del" data-del-r="' + rIdx + '" title="删除此行">×</button></td></tr>';
+  });
+  html += '</tbody>';
+  tblEl.innerHTML = html;
+  if (empEl) empEl.style.display = rows.length ? 'none' : 'block';
+
+  tblEl.querySelectorAll('td[data-r]').forEach(td => {
+    td.addEventListener('click', () => {
+      const rIdx = parseInt(td.getAttribute('data-r'), 10);
+      const cIdx = parseInt(td.getAttribute('data-c'), 10);
+      _mtEditCell = { tIdx: mtCurIdx, rIdx, cIdx };
+      const curRow = (cur.rows && cur.rows[rIdx]) || [];
+      if ($('mtCellTitle')) $('mtCellTitle').textContent = (cur.name || '') + ' · ' + (cols[cIdx] || '');
+      if ($('mtCellVal')) $('mtCellVal').value = curRow[cIdx] || '';
+      if ($('mtCellModal')) $('mtCellModal').style.display = 'flex';
+    });
+  });
+  tblEl.querySelectorAll('button[data-del-r]').forEach(btn => {
+    btn.addEventListener('click', ev => {
+      ev.stopPropagation();
+      const rIdx = parseInt(btn.getAttribute('data-del-r'), 10);
+      if (Array.isArray(cur.rows) && rIdx >= 0 && rIdx < cur.rows.length) {
+        cur.rows.splice(rIdx, 1);
+        renderMemTables();
+        saveMemTables();
+      }
+    });
+  });
+}
+
+function openMemTablePage() {
+  if (!currentId) return;
+  closeChatMore();
+  syncMemTablePrefsUI();
+  slideOpen($('memTablePage'));
+  if ($('memTableBody')) $('memTableBody').scrollTop = 0;
+  loadMemTables();
+}
+
+if ($('memTableBtn')) $('memTableBtn').addEventListener('click', openMemTablePage);
+if ($('mtBackBtn')) $('mtBackBtn').addEventListener('click', () => slideClose($('memTablePage')));
+
+if ($('mtCurSwitch')) $('mtCurSwitch').addEventListener('click', () => {
+  const cur = memTables[mtCurIdx]; if (!cur) return;
+  cur.enabled = cur.enabled === false ? true : false;
+  renderMemTables(); saveMemTables();
+});
+
+if ($('mtAddRowBtn')) $('mtAddRowBtn').addEventListener('click', () => {
+  const cur = memTables[mtCurIdx]; if (!cur) return;
+  const cols = Array.isArray(cur.columns) ? cur.columns : [];
+  if (!Array.isArray(cur.rows)) cur.rows = [];
+  cur.rows.push(cols.map(() => ''));
+  renderMemTables(); saveMemTables();
+});
+
+if ($('mtCellCancelBtn')) $('mtCellCancelBtn').addEventListener('click', () => { $('mtCellModal').style.display = 'none'; });
+if ($('mtCellSaveBtn')) $('mtCellSaveBtn').addEventListener('click', () => {
+  if (!_mtEditCell) return;
+  const t = memTables[_mtEditCell.tIdx];
+  if (t && Array.isArray(t.rows) && t.rows[_mtEditCell.rIdx]) {
+    t.rows[_mtEditCell.rIdx][_mtEditCell.cIdx] = ($('mtCellVal').value || '').trim();
+    renderMemTables(); saveMemTables();
+  }
+  $('mtCellModal').style.display = 'none';
+});
+
+if ($('mtAddTableBtn')) $('mtAddTableBtn').addEventListener('click', () => {
+  _mtEditTblIdx = -1;
+  if ($('mtTblModalTitle')) $('mtTblModalTitle').textContent = '新建记忆表';
+  if ($('mtTblName')) $('mtTblName').value = '';
+  if ($('mtTblCols')) $('mtTblCols').value = '名称,状态,备注';
+  if ($('mtTblDelBtn')) $('mtTblDelBtn').style.display = 'none';
+  if ($('mtTableModal')) $('mtTableModal').style.display = 'flex';
+});
+if ($('mtEditTblBtn')) $('mtEditTblBtn').addEventListener('click', () => {
+  const cur = memTables[mtCurIdx]; if (!cur) return;
+  _mtEditTblIdx = mtCurIdx;
+  if ($('mtTblModalTitle')) $('mtTblModalTitle').textContent = '编辑表头';
+  if ($('mtTblName')) $('mtTblName').value = cur.name || '';
+  if ($('mtTblCols')) $('mtTblCols').value = (cur.columns || []).join(',');
+  if ($('mtTblDelBtn')) $('mtTblDelBtn').style.display = 'inline-flex';
+  if ($('mtTableModal')) $('mtTableModal').style.display = 'flex';
+});
+if ($('mtTblCancelBtn')) $('mtTblCancelBtn').addEventListener('click', () => { $('mtTableModal').style.display = 'none'; });
+if ($('mtTblSaveBtn')) $('mtTblSaveBtn').addEventListener('click', () => {
+  const nm = ($('mtTblName').value || '').trim();
+  const cols = ($('mtTblCols').value || '').split(/[,，]/).map(s => s.trim()).filter(Boolean);
+  if (!nm || !cols.length) { showToast('请填写表名和至少一个列名'); return; }
+  if (_mtEditTblIdx < 0) {
+    memTables.push({ id: 't_' + Date.now(), name: nm, enabled: true, columns: cols, rows: [] });
+    mtCurIdx = memTables.length - 1;
+  } else {
+    const cur = memTables[_mtEditTblIdx];
+    if (cur) {
+      cur.name = nm;
+      cur.columns = cols;
+      if (Array.isArray(cur.rows)) {
+        cur.rows = cur.rows.map(r => cols.map((_, ci) => (Array.isArray(r) && r[ci] !== undefined) ? r[ci] : ''));
+      }
+    }
+  }
+  $('mtTableModal').style.display = 'none';
+  renderMemTables(); saveMemTables();
+});
+if ($('mtTblDelBtn')) $('mtTblDelBtn').addEventListener('click', async () => {
+  if (_mtEditTblIdx < 0 || !memTables[_mtEditTblIdx]) return;
+  const ok = await askConfirm('确定删除表格「' + memTables[_mtEditTblIdx].name + '」及其所有数据吗？', '删除', '取消');
+  if (!ok) return;
+  memTables.splice(_mtEditTblIdx, 1);
+  mtCurIdx = Math.max(0, mtCurIdx - 1);
+  $('mtTableModal').style.display = 'none';
+  renderMemTables(); saveMemTables();
+});
+
+// 填表模型选择器
+function openMtModelModal() {
+  const m = $('mtModelModal'), list = $('mtModelList');
+  if (!m || !list) return;
+  list.innerHTML = '';
+  const mkOpt = (title, sub, active, onClick) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'prov-opt' + (active ? ' on' : '');
+    b.innerHTML = '<div style="min-width:0;flex:1"><div class="po-name">' + escHtml(title) + '</div><div class="po-url">' + escHtml(sub) + '</div></div>' + (active ? '<span class="po-chk">✓</span>' : '');
+    b.addEventListener('click', () => { m.style.display = 'none'; onClick(); });
+    list.appendChild(b);
+  };
+  mkOpt('跟随当前对话模型', '默认直接调用本次聊天正在使用的渠道与模型', !memTableChannelId, () => {
+    memTableChannelId = ''; memTableModel = '';
+    syncMemTablePrefsUI();
+    fetch(API + '/prefs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ memTableChannelId: '', memTableModel: '' }) }).catch(() => {});
+  });
+  (channels || []).filter(c => c && c.enabled && !c.locked && c.id !== 'builtin').forEach(c => {
+    const ms = channelModels(c);
+    ms.forEach(mdl => {
+      const isOn = memTableChannelId === c.id && memTableModel === mdl;
+      mkOpt(c.name + ' · ' + mdl, c.baseUrl || '', isOn, () => {
+        memTableChannelId = c.id; memTableModel = mdl;
+        syncMemTablePrefsUI();
+        fetch(API + '/prefs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ memTableChannelId: c.id, memTableModel: mdl }) }).catch(() => {});
+      });
+    });
+  });
+  m.style.display = 'flex';
+}
+if ($('mtModelBtn')) $('mtModelBtn').addEventListener('click', openMtModelModal);
+if ($('mtModelCancelBtn')) $('mtModelCancelBtn').addEventListener('click', () => { $('mtModelModal').style.display = 'none'; });
+
+['mtCellModal', 'mtTableModal', 'mtModelModal'].forEach(mid => {
+  const el = $(mid);
+  if (el) {
+    el.addEventListener('touchstart', ev => ev.stopPropagation(), { passive: true });
+    el.addEventListener('touchmove', ev => ev.stopPropagation(), { passive: true });
+    el.addEventListener('click', ev => { if (ev.target === el) el.style.display = 'none'; });
+  }
+});
+
+// 手动「立即整理」与后台自动填表（A 方案，零阻塞）
+async function runMemTableExtract(aid, sid, manual) {
+  if (!aid) return;
+  if (manual) showToast('正在分析对话整理记忆表格…');
+  try {
+    const r = await fetch(API + '/agents/' + encodeURIComponent(aid) + '/tables/extract', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sessionId: sid || '',
+        channelId: memTableChannelId || selectedChannelId || '',
+        model: memTableModel || selectedModel || ''
+      })
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) {
+      if (manual) showToast(d.error || '整理失败');
+      return;
+    }
+    if (aid === currentId && (sid || '') === (currentSessionId || '') && Array.isArray(d.tables)) {
+      memTables = d.tables;
+      if ($('memTablePage') && $('memTablePage').style.display === 'flex') renderMemTables();
+    }
+    const cnt = Number(d.updatedCount || 0);
+    if (manual) {
+      showToast(cnt > 0 ? ('记忆表格已更新（变更 ' + cnt + ' 项）') : '对话中暂无需要写入表格的新内容');
+    } else if (memTableToastOn && cnt > 0) {
+      showToast('记忆表格已自动更新（' + cnt + ' 项）');
+    }
+  } catch (e) {
+    if (manual) showToast('整理失败：' + (e && e.message ? e.message : e));
+  }
+}
+
+if ($('mtExtractBtn')) $('mtExtractBtn').addEventListener('click', () => runMemTableExtract(currentId, currentSessionId, true));
+
+function maybeAutoExtractMemTables(aid, sid) {
+  if (!memTableAutoOn || !aid) return;
+  const key = aid + '::' + (sid || '');
+  _mtRoundCounter[key] = (_mtRoundCounter[key] || 0) + 1;
+  const step = Math.max(1, Number(memTableRounds || 1));
+  if (_mtRoundCounter[key] % step !== 0) return;
+  // 非阻塞后台静默触发，完全不耽误继续聊天
+  runMemTableExtract(aid, sid, false);
 }

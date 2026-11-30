@@ -10,6 +10,7 @@ import com.helper.app.core.log.AppLogger;
 import com.helper.app.core.log.PromptAuditStore;
 import com.helper.app.core.plugin.PluginDefinition;
 import com.helper.app.core.memory.MemoryStore;
+import com.helper.app.core.memory.MemoryTableStore;
 import com.helper.app.core.role.RoleResourceStore;
 import com.helper.app.core.plugin.PluginManager;
 import com.helper.app.core.prompt.OperitPromptTemplates;
@@ -22,6 +23,7 @@ import com.helper.app.core.tool.ToolOutputGuard;
 import com.helper.app.core.tool.ToolRegistry;
 import com.helper.app.gateway.BackupService;
 import com.helper.app.gateway.SessionSummaryService;
+import com.helper.app.gateway.MemoryTableService;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -51,7 +53,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.5.0";
+    public static final String KERNEL_VERSION = "1.5.1";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 内置引擎架构能力手册。 */
@@ -83,6 +85,8 @@ public final class LocalGateway {
     private AssetProvider assetProvider;
     private final BackupService backupService;
     private final SessionSummaryService summaryService;
+    private final MemoryTableStore memoryTableStore;
+    private final MemoryTableService memoryTableService;
 
     // Operit 风格核心子系统
     private final ConfigStore configStore;
@@ -146,8 +150,10 @@ public final class LocalGateway {
         this.pluginManager = new PluginManager(dataDir, this.logger);
         this.pluginManager.syncToKernel(this.promptEngine, this.toolRegistry);
 
+        this.memoryTableStore = new MemoryTableStore(dataDir);
+        this.memoryTableService = new MemoryTableService(this.store, this.channels, this.configStore, this.memoryTableStore);
         this.backupService = new BackupService(this.store, this.channels, this.skills, this.configStore,
-                this.pluginManager, this.roleResources, this.memoryStore, this.promptEngine, this.toolRegistry, this.logger);
+                this.pluginManager, this.roleResources, this.memoryStore, this.memoryTableStore, this.promptEngine, this.toolRegistry, this.logger);
         this.summaryService = new SessionSummaryService(this.store, this.channels, this.configStore, this.memoryStore);
         this.logger.info("GATEWAY", "Helper kernel initialized: " + KERNEL_VERSION
                 + " (tools=" + this.toolRegistry.count()
@@ -540,6 +546,13 @@ public final class LocalGateway {
             try { return json(ok ? 200 : 400, new JSONObject().put("ok", ok)); }
             catch (JSONException e) { return err(500, e.getMessage()); }
         }
+        if ("GET".equals(method) && path.startsWith("/agents/") && path.endsWith("/tables")) {
+            String aid = path.substring("/agents/".length(), path.length() - "/tables".length());
+            String sid = query == null ? "" : (query.get("sessionId") == null ? "" : query.get("sessionId"));
+            JSONObject o = new JSONObject();
+            try { o.put("tables", memoryTableStore.getTables(aid, sid)); } catch (JSONException ignored) {}
+            return json(200, o);
+        }
         if (path.startsWith("/agents/")) {
             return agentsItemRoute(method, path.substring("/agents/".length()), body);
         }
@@ -726,6 +739,12 @@ public final class LocalGateway {
 
         String attachSummary = attachmentManager.summaryForPrompt(images);
         String recalledMem = memoryStore.recallForPrompt(upPrompt, 3);
+        String tableMd = memoryTableStore.renderMarkdownForPrompt(id, sessionId);
+        if (tableMd.length() > 0) {
+            recalledMem = (recalledMem == null || recalledMem.length() == 0)
+                    ? ("【当前会话记忆表格】\n" + tableMd)
+                    : (recalledMem + "\n\n【当前会话记忆表格】\n" + tableMd);
+        }
         PromptContext pctx = buildPromptContext(
                 id, agentName, setting, sessionId, effectiveChannel, effectiveModel,
                 skillPrompt, attachSummary, recalledMem, effort, paramOn, upPrompt);
@@ -1290,6 +1309,29 @@ public final class LocalGateway {
             JSONObject d = parse(body);
             String sid = d == null ? "" : d.optString("sessionId", "");
             return compressSession(id, sid);
+        }
+        if (rest.endsWith("/tables/extract")) {
+            if (!"POST".equals(method)) return err(405, "method not allowed");
+            String id = rest.substring(0, rest.length() - "/tables/extract".length());
+            JSONObject d = parse(body);
+            String sid = d == null ? "" : d.optString("sessionId", "");
+            String chId = d == null ? "" : d.optString("channelId", "");
+            String mdl = d == null ? "" : d.optString("model", "");
+            JSONObject out = memoryTableService.extractAndApply(id, sid, chId, mdl);
+            int code = out.optInt("_code", 200);
+            out.remove("_code");
+            return json(code, out);
+        }
+        if (rest.endsWith("/tables")) {
+            if (!"PUT".equals(method)) return err(405, "method not allowed");
+            String id = rest.substring(0, rest.length() - "/tables".length());
+            JSONObject d = parse(body);
+            if (d == null) return err(400, "bad json");
+            String sid = d.optString("sessionId", "");
+            JSONArray tbls = d.optJSONArray("tables");
+            if (tbls == null) return err(400, "tables required");
+            memoryTableStore.setTables(id, sid, tbls);
+            return okJson();
         }
         if (rest.endsWith("/chat")) {
             if (!"POST".equals(method)) return err(405, "method not allowed");

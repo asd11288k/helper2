@@ -74,8 +74,8 @@
   #pluginsPage.slide-r, #promptPage.slide-r, #promptOverridePage.slide-r { animation: slideInR .22s ease; }
   #settingsPage.slide-out, #userPage.slide-out, #skillsPage.slide-out, #toolsPage.slide-out,
   #pluginsPage.slide-out, #promptPage.slide-out, #promptOverridePage.slide-out { animation: slideOutR .22s ease forwards; }
-  @keyframes slideInR { from { transform: translateX(30%); opacity: .4 } to { transform: none; opacity: 1 } }
-  @keyframes slideOutR { from { transform: none; opacity: 1 } to { transform: translateX(30%); opacity: .3 } }
+  @keyframes slideInR { from { transform: translate3d(100%, 0, 0); opacity: 1 } to { transform: translate3d(0, 0, 0); opacity: 1 } }
+  @keyframes slideOutR { from { transform: translate3d(0, 0, 0); opacity: 1 } to { transform: translate3d(100%, 0, 0); opacity: 1 } }
   /* v1.1.43 #2：tabToR/tabToL 过渡动画已删除——点底栏按钮秒切，左右滑走手势模块真跟手 translateX，两者都不该有 CSS 动画 */
   #agentList {
     flex: 1; overflow-y: auto; padding: 6px;
@@ -2336,3 +2336,94 @@
     line-height: 1.2 !important;
     border-radius: 7px !important;
   }
+
+
+  /* ===== v1.5.1 四页零残影 GPU 合成 + 酒馆风格记忆表格样式 ===== */
+  #settingsPage, #userPage, #roleCenterPage, #toolsPage, #memTablePage {
+    will-change: transform;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    background: var(--bg) !important;
+  }
+  #memTablePage {
+    position: fixed; inset: 0; z-index: 62; display: none; flex-direction: column;
+  }
+  #memTablePage.slide-r { animation: slideInR .22s cubic-bezier(.22, 1, .36, 1); }
+  #memTableBar {
+    padding: 12px 14px; background: var(--header-bg, var(--accent-fill)); color: var(--header-fg, #fff);
+    display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+  }
+  #memTableBar .st { flex: 1; font-size: 16px; font-weight: 700; text-align: center; }
+  #mtBackBtn, #mtExtractBtn {
+    border: 1px solid var(--header-btn-bd, rgba(255,255,255,.24));
+    background: var(--header-btn-bg, rgba(255,255,255,.16));
+    color: var(--header-fg, #fff); border-radius: 10px;
+    padding: 6px 11px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+  #memTableBody {
+    flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 12px 12px calc(22px + env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .mt-cfg-card { padding: 11px 13px !important; margin-bottom: 0 !important; }
+  .mt-cfg-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .mt-round-wrap { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--sub); }
+  #mtRoundsInput {
+    width: 44px; text-align: center; padding: 4px 6px; border-radius: 8px;
+    border: 1px solid var(--accent-border); background: var(--accent-soft);
+    color: var(--text); font-size: 13px; font-weight: 700; outline: none;
+  }
+  .mt-model-pill {
+    max-width: 68%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    border: 1px solid var(--line); background: var(--panel2); color: var(--text);
+    border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+  .mt-tabs-bar { display: flex; align-items: center; gap: 6px; }
+  .mt-tabs {
+    flex: 1; display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px; scrollbar-width: none;
+  }
+  .mt-tabs::-webkit-scrollbar { display: none; }
+  .mt-tab {
+    flex-shrink: 0; border: 1px solid var(--line); background: var(--surface, var(--panel));
+    color: var(--sub); border-radius: 999px; padding: 6px 12px;
+    font-size: 12.5px; font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+  .mt-tab.on {
+    background: var(--accent-fill); border-color: transparent; color: var(--on-fill);
+  }
+  .mt-tab.off-tbl { opacity: .55; }
+  .mt-add-tbl-btn {
+    flex-shrink: 0; border: 1px dashed var(--accent-border); background: var(--accent-soft);
+    color: var(--accent); border-radius: 999px; padding: 6px 10px;
+    font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+  .mt-sheet-card { padding: 12px !important; margin-bottom: 0 !important; }
+  .mt-sheet-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .mt-cur-name { font-size: 14.5px; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mt-table-wrap {
+    width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;
+    border: 1px solid var(--line); border-radius: 11px; touch-action: pan-x pan-y;
+  }
+  .mt-table {
+    width: 100%; border-collapse: collapse; min-width: 320px; font-size: 12.5px;
+  }
+  .mt-table th {
+    background: var(--panel2); color: var(--sub); font-weight: 700; text-align: left;
+    padding: 8px 10px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .mt-table th:last-child, .mt-table td:last-child { border-right: none; }
+  .mt-table td {
+    padding: 8px 10px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line);
+    color: var(--text); vertical-align: top; min-width: 82px; max-width: 180px;
+    word-break: break-word; line-height: 1.45; cursor: pointer;
+  }
+  .mt-table td:active { background: var(--accent-soft); }
+  .mt-table tr:last-child td { border-bottom: none; }
+  .mt-del-td { width: 34px !important; min-width: 34px !important; text-align: center !important; padding: 6px 4px !important; }
+  .mt-row-del {
+    border: none; background: transparent; color: var(--danger); font-size: 15px;
+    font-weight: 700; cursor: pointer; padding: 2px 6px; border-radius: 6px;
+  }
+  .mt-row-del:active { background: rgba(239,68,68,.12); }
