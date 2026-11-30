@@ -1933,92 +1933,7 @@
   }
   .op-tools-fold.open .op-think-chev { transform: rotate(180deg); color: var(--accent); opacity: 1; }
   .op-tools-bd { border-top: none !important; margin-top: 5px !important; padding-top: 2px !important; }
-  /* #10：输入框右侧面板内模型思考等级下方的双快捷操作按钮（无前缀图标） */
-  .pk-ctx-row {
-    display: flex; gap: 8px; margin-top: 10px; padding-top: 10px;
-    border-top: 1px solid var(--line);
-  }
-  .pk-ctx-btn {
-    flex: 1; height: 34px; border-radius: 10px;
-    border: 1px solid var(--accent-border); background: var(--accent-soft);
-    color: var(--accent); font-size: 12.5px; font-weight: 600;
-    cursor: pointer; font-family: inherit; text-align: center;
-    display: inline-flex; align-items: center; justify-content: center;
-  }
-  .pk-ctx-btn:active { background: var(--accent-fill); color: var(--on-fill); }
-  /* #12：左侧边栏同款右侧边栏（角色卡设置）与左侧暗幕 */
-  #rightSidebar {
-    width: 216px; background: var(--surface, var(--panel));
-    border-left: 1px solid var(--accent-border);
-    box-shadow: -6px 0 24px rgba(15,23,42,.10);
-    display: flex; flex-direction: column; flex-shrink: 0;
-    transition: width 0.18s ease; overflow: hidden;
-    z-index: 30;
-  }
-  body.dark #rightSidebar {
-    background: #101828;
-    box-shadow: -6px 0 24px rgba(0,0,0,.42);
-  }
-  #rightSidebar.collapsed { width: 0 !important; border-left: none !important; box-shadow: none !important; }
-  #rightSideHead {
-    display: flex; align-items: center; gap: 10px;
-    padding: 14px 12px 12px;
-    background: transparent;
-    border-bottom: 1px solid var(--line);
-    flex-shrink: 0;
-  }
-  #rightSideHead .sh-dot {
-    width: 10px; height: 10px; border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 0 4px var(--accent-soft2);
-    flex-shrink: 0;
-  }
-  #rightSideHead .sh-title { font-size: 13.5px; font-weight: 700; color: var(--text); white-space: nowrap; }
-  #rightSideRole {
-    display: flex; align-items: center; gap: 10px;
-    padding: 12px; border-bottom: 1px solid var(--line);
-    flex-shrink: 0;
-  }
-  #rightSideRole .rs-ava {
-    width: 38px; height: 38px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
-    border: 1.5px solid var(--accent-border);
-  }
-  #rightSideRole .rs-ava-txt {
-    width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
-    background: var(--accent-soft); color: var(--accent); border: 1.5px solid var(--accent-border);
-    display: inline-flex; align-items: center; justify-content: center;
-    font-size: 15px; font-weight: 700;
-  }
-  #rightSideRole .rs-name {
-    font-size: 14px; font-weight: 700; color: var(--text);
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0;
-  }
-  #rightSideBody {
-    flex: 1 1 auto; min-height: 0; overflow-y: auto;
-    padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;
-  }
-  #rightSideBody .rc-grp-hd {
-    font-size: 13px !important; padding: 8px 8px !important; color: var(--text) !important;
-    border-radius: 10px !important;
-  }
-  #rightSideBody .rc-chk-row { font-size: 12.5px !important; padding: 6px 6px !important; }
-  #rightClearBtn {
-    width: 100%; display: flex; align-items: center; justify-content: space-between;
-    border: none; background: transparent; color: var(--danger);
-    font-size: 13px; font-weight: 600; padding: 9px 8px; border-radius: 10px;
-    cursor: pointer; font-family: inherit; text-align: left; margin-top: 4px;
-    transition: background .15s, color .15s;
-  }
-  #rightClearBtn:active { background: rgba(239,68,68,.10); }
-  #rightClearBtn.armed {
-    background: #ef4444; color: #ffffff !important;
-    justify-content: center;
-  }
-  #rightSideScrim {
-    display: none; position: absolute; top: 0; bottom: 0; left: 0; right: 216px; z-index: 25;
-    background: rgba(15,23,42,.24);
-  }
-  #rightSideScrim.show { display: block; }
+
   
 
 
@@ -2659,7 +2574,7 @@
           <div class="tip">简单对话助手</div>
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper2</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
-          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.4.8</span></div>
+          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.4.9</span></div>
           
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
@@ -3109,37 +3024,6 @@
     </div>
   </div>
 
-    <div id="detailModal" class="uni-modal">
-    <div class="modal-box">
-      <h3 id="dtTitle">详情</h3>
-      <div id="dtBadge" style="font-size:11.5px;color:var(--accent);text-align:center;margin-top:-6px"></div>
-      <div id="dtBody" style="max-height:52vh;overflow-y:auto;font-size:13px;line-height:1.65;white-space:pre-wrap;word-break:break-word;background:var(--accent-soft);border:1px solid var(--accent-border);border-radius:12px;padding:12px"></div>
-      <div class="frow">
-        <button id="dtCloseBtn" class="btn primary small">关闭</button>
-      </div>
-    </div>
-  </div>
-    <div id="selectCopyModal" class="uni-modal">
-    <div class="modal-box" style="width:92%;max-width:420px">
-      <h3>选取复制</h3>
-      <div class="tip" style="text-align:center;margin-top:-6px">长按下方文字即可拖出两个小手柄自由选取复制</div>
-      <textarea id="scText" readonly rows="10" style="width:100%;user-select:text;-webkit-user-select:text;line-height:1.65;font-size:14px"></textarea>
-      <div class="frow">
-        <button id="scCopyAllBtn" class="btn ghost small">全文复制</button>
-        <button id="scCloseBtn" class="btn primary small">完成</button>
-      </div>
-    </div>
-  </div>
-  <div id="renameSessModal" class="uni-modal">
-    <div class="modal-box">
-      <h3>重命名会话</h3>
-      <div class="field"><label>名称</label><input id="rsName" placeholder="输入新的会话名称" /></div>
-      <div class="frow">
-        <button id="rsCancelBtn" class="btn ghost small">取消</button>
-        <button id="rsSaveBtn" class="btn primary small">保存</button>
-      </div>
-    </div>
-  </div>
   <div id="appToast"></div>
   <div id="imgLightbox"><img id="imgLightboxSrc" alt="" /></div>
   <div id="wsPreviewModal">
@@ -5278,6 +5162,7 @@ if ($('memorizeBtn')) $('memorizeBtn').addEventListener('click', () => { closeCh
 function openTools() {
   slideOpen($('toolsPage'));
   closeChannelPicker(); closePlusMenu(); closeAtList();
+  ['tTabTools', 'tTabSkills', 'tTabPlugins'].forEach(id => { if ($(id)) $(id).scrollTop = 0; });
   if (typeof toolsPager !== 'undefined' && toolsPager && toolsPager.setTab) toolsPager.setTab(0, false);
   loadTools(); loadPlugins(); loadWorkspaceFiles();
 }
@@ -5862,6 +5747,7 @@ async function loadSettings() {
 function openSettings() {
   slideOpen(settingsPageEl);
   closeChannelPicker(); closePlusMenu(); closeAtList();
+  ['tabModels', 'tabPersonal', 'tabAbout'].forEach(id => { if ($(id)) $(id).scrollTop = 0; });
   requestAnimationFrame(() => setTimeout(loadSettingsData, 40));
 }
 function loadSettingsData() { switchTab('Models'); loadChannels(); loadPrefs(); loadAbout(); }   // v1.1.42 #5：跟手进入设置时单独加载数据(不走 slideOpen 的 CSS 动画)
@@ -6053,9 +5939,11 @@ if (typeof chatEl !== 'undefined' && chatEl && chatEl.addEventListener && $('scr
   });
 }
 function openUserPage() {
+  if (typeof _userSettingSnap !== 'undefined') _userSettingSnap = $('userSetting') ? $('userSetting').value : '';
   loadMemories();
   slideOpen($('userPage'));
   closeChannelPicker(); closePlusMenu(); closeAtList();
+  if ($('userBody')) $('userBody').scrollTop = 0;
   loadUserProfile();
 }
 function closeUserPage() { slideClose($('userPage')); }
@@ -6213,23 +6101,32 @@ async function deleteSkill(id) {
 // ---------- ⑥ 手机返回键状态机 ----------
 /** 由 MainActivity.onKeyDown 通过 javascript: 调用：逐级关闭，聊天页才二次确认退出。 */
 function onHardwareBack() {
-  // v1.3.3：全页面系统返回键完整接管（按 z-index 从顶层到底层依次关闭）
+  // v1.4.9：统一收口后的系统返回键状态机（零多层劫持包装）
+  if (typeof multiDelMode !== 'undefined' && multiDelMode) { exitMultiDeleteMode(); return; }
+  if (typeof _selectingBubble !== 'undefined' && _selectingBubble) { exitInlineSelectionMode(); return; }
   if ($('notifyModal') && $('notifyModal').style.display === 'flex') { closeNotify(); return; }
   if ($('imgLightbox') && $('imgLightbox').style.display === 'flex') { $('imgLightbox').style.display = 'none'; return; }
   if ($('fullInputModal') && $('fullInputModal').style.display === 'flex') { closeFullInput(true); return; }
-  if ($('selectCopyModal') && $('selectCopyModal').style.display === 'flex') { $('selectCopyModal').style.display = 'none'; return; }
-  if ($('renameSessModal') && $('renameSessModal').style.display === 'flex') { $('renameSessModal').style.display = 'none'; return; }
-  if ($('detailModal') && $('detailModal').style.display === 'flex') { $('detailModal').style.display = 'none'; return; }
-  if ($('memModal') && $('memModal').style.display === 'flex') { $('memModal').style.display = 'none'; return; }
-  if ($('wbModal') && $('wbModal').style.display === 'flex') { $('wbModal').style.display = 'none'; return; }
-  if ($('piModal') && $('piModal').style.display === 'flex') { $('piModal').style.display = 'none'; return; }
-  if ($('skModal') && $('skModal').style.display === 'flex') { $('skModal').style.display = 'none'; return; }
-  if ($('plgModal') && $('plgModal').style.display === 'flex') { $('plgModal').style.display = 'none'; return; }
-  if ($('toolTestModal') && $('toolTestModal').style.display === 'flex') { $('toolTestModal').style.display = 'none'; return; }
-  if ($('backupModal') && $('backupModal').style.display === 'flex') { $('backupModal').style.display = 'none'; return; }
-  if ($('wsPreviewModal') && $('wsPreviewModal').style.display === 'flex') { $('wsPreviewModal').style.display = 'none'; return; }
   if ($('providerModal') && $('providerModal').style.display === 'flex') { $('providerModal').style.display = 'none'; return; }
-  if ($('modal') && $('modal').style.display === 'flex') { $('modal').style.display = 'none'; return; }
+  const guardedModals = ['memModal', 'wbModal', 'piModal', 'skModal', 'plgModal', 'modal', 'msgEdit'];
+  for (let i = 0; i < guardedModals.length; i++) {
+    const mid = guardedModals[i], el = $(mid);
+    if (el && el.style.display === 'flex') {
+      if (typeof tryCloseModalGuarded === 'function') tryCloseModalGuarded(mid, () => { el.style.display = 'none'; });
+      else el.style.display = 'none';
+      return;
+    }
+  }
+  const plainModals = ['toolTestModal', 'backupModal', 'wsPreviewModal'];
+  for (let i = 0; i < plainModals.length; i++) {
+    const el = $(plainModals[i]);
+    if (el && el.style.display === 'flex') { el.style.display = 'none'; return; }
+  }
+  if ($('userPage') && $('userPage').style.display === 'flex') {
+    if (typeof tryCloseUserPageGuarded === 'function') tryCloseUserPageGuarded();
+    else closeUserPage();
+    return;
+  }
   if ($('roleCenterPage') && $('roleCenterPage').style.display === 'flex') { slideClose($('roleCenterPage')); return; }
   if ($('logsPage') && $('logsPage').style.display === 'flex') { slideClose($('logsPage')); return; }
   if ($('wsFilesPage') && $('wsFilesPage').style.display === 'flex') { closeWsFilesPage(); return; }
@@ -6839,14 +6736,18 @@ loadPlugins();
 const SIDEBAR_W = 216;
 const SWIPE_THRESHOLD = 46;   // 松手吸附阈值(px)
 function isPageVisible(el) { return el && el.style && (el.style.display === 'flex' || el.style.display === 'block'); }
+const ALL_MODAL_IDS = [
+  'notifyModal', 'imgLightbox', 'fullInputModal', 'providerModal',
+  'memModal', 'wbModal', 'piModal', 'skModal', 'plgModal',
+  'toolTestModal', 'backupModal', 'wsPreviewModal', 'modal', 'msgEdit',
+  'modelPicker', 'chForm', 'skForm'
+];
 function topmostFloat() {
-  return (modalEl && modalEl.style.display === 'flex') || isPageVisible($('msgEdit')) ||
-    isPageVisible($('msgMenu')) || isPageVisible($('modelPicker')) || isPageVisible($('chForm')) ||
-    isPageVisible($('skForm')) || isPageVisible($('selectCopyModal')) || isPageVisible($('renameSessModal')) || isPageVisible($('detailModal')) || isPageVisible($('memModal')) || isPageVisible($('wbModal')) || isPageVisible($('piModal')) ||
-    isPageVisible($('skModal')) || isPageVisible($('plgModal')) || isPageVisible($('fullInputModal')) ||
-    isPageVisible($('roleCenterPage')) || isPageVisible($('toolsPage')) ||
-    (channelPicker && channelPicker.style.display === 'block') ||
-    isPageVisible($('notifyModal')) || isPageVisible($('toolTestModal')) || isPageVisible($('backupModal')) || isPageVisible($('wsPreviewModal')) || isPageVisible($('imgLightbox')) || isPageVisible($('wbModal')) || isPageVisible($('piModal')) || isPageVisible($('skModal')) || isPageVisible($('plgModal')) || isPageVisible($('providerModal'));
+  for (let i = 0; i < ALL_MODAL_IDS.length; i++) {
+    if (isPageVisible($(ALL_MODAL_IDS[i]))) return true;
+  }
+  return isPageVisible($('msgMenu')) || isPageVisible($('roleCenterPage')) || isPageVisible($('toolsPage')) ||
+    (channelPicker && channelPicker.style.display === 'block');
 }
 function swipeLayer() {
   if (dragMode) return 'drag';
@@ -7800,14 +7701,7 @@ if ($('memModal')) $('memModal').addEventListener('click', ev => { if (ev.target
 
 
 // ========== v1.3.5 全面体验精修模块 ==========
-function showDetailModal(title, badge, body) {
-  if ($('dtTitle')) $('dtTitle').textContent = title || '详情';
-  if ($('dtBadge')) $('dtBadge').textContent = badge || '';
-  if ($('dtBody')) $('dtBody').textContent = body || '';
-  if ($('detailModal')) $('detailModal').style.display = 'flex';
-}
-if ($('dtCloseBtn')) $('dtCloseBtn').addEventListener('click', () => { $('detailModal').style.display = 'none'; });
-if ($('detailModal')) $('detailModal').addEventListener('click', ev => { if (ev.target === $('detailModal')) $('detailModal').style.display = 'none'; });
+
 
 // 1) 原生优先文件选择（彻底解决 WebView 下导入酒馆卡/世界书/备份点不动）(#4)
 let _binPickSeq = 0;
@@ -8040,38 +7934,7 @@ async function tryCloseModalGuarded(mid, closeFn) {
 
 
 // ========== v1.3.6 完整落地模块 ==========
-// 1) 选取复制弹窗 (#3)
-if ($('scCloseBtn')) $('scCloseBtn').addEventListener('click', () => { $('selectCopyModal').style.display = 'none'; });
-if ($('scCopyAllBtn')) $('scCopyAllBtn').addEventListener('click', () => {
-  if ($('scText')) copyTextSafe($('scText').value, $('scCopyAllBtn'));
-});
-if ($('selectCopyModal')) $('selectCopyModal').addEventListener('click', ev => { if (ev.target === $('selectCopyModal')) $('selectCopyModal').style.display = 'none'; });
 
-// 2) 会话重命名 (#8)
-let _renAid = '', _renSid = '';
-function openRenameSession(aid, sid, curName) {
-  _renAid = aid; _renSid = sid;
-  if ($('rsName')) $('rsName').value = curName || '';
-  if ($('renameSessModal')) $('renameSessModal').style.display = 'flex';
-  setTimeout(() => { if ($('rsName')) $('rsName').focus(); }, 60);
-}
-if ($('rsCancelBtn')) $('rsCancelBtn').addEventListener('click', () => { $('renameSessModal').style.display = 'none'; });
-if ($('rsSaveBtn')) $('rsSaveBtn').addEventListener('click', async () => {
-  const nm = ($('rsName') && $('rsName').value || '').trim();
-  if (!nm || !_renAid || !_renSid) return;
-  try {
-    const r = await fetch(API + '/agents/' + _renAid + '/sessions/' + _renSid, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: nm })
-    });
-    if (r.ok) {
-      $('renameSessModal').style.display = 'none';
-      await loadAgents();
-      renderList();
-      showToast('会话已重命名');
-    }
-  } catch (e) {}
-});
 
 // 3) 软键盘弹起自动跟底 (#7)
 window.addEventListener('resize', () => {
@@ -8136,18 +7999,7 @@ _cancelBtnMap.forEach(pair => {
     tryCloseModalGuarded(mid, closeFn);
   });
 });
-const _origHwBackV136 = onHardwareBack;
-onHardwareBack = function() {
-  const guarded = ['memModal', 'wbModal', 'piModal', 'skModal', 'plgModal', 'modal', 'msgEdit'];
-  for (let i = 0; i < guarded.length; i++) {
-    const mid = guarded[i], el = $(mid);
-    if (el && el.style.display === 'flex') {
-      tryCloseModalGuarded(mid, () => { el.style.display = 'none'; });
-      return;
-    }
-  }
-  _origHwBackV136();
-};
+
 
 
 // ========== v1.3.7 精修模块 ==========
@@ -8229,6 +8081,7 @@ function syncV137Switches() {
   if ($('wbHitSwitch')) $('wbHitSwitch').className = 'switch' + (showWorldbookHitMode ? ' on' : '');
   if ($('autoCompressSwitch')) $('autoCompressSwitch').className = 'switch' + (autoCompressMode ? ' on' : '');
   if ($('compressRoundsRow')) $('compressRoundsRow').style.display = autoCompressMode ? 'flex' : 'none';
+  if ($('compressRoundsInput')) $('compressRoundsInput').value = String(compressRoundsVal || 15);
   if ($('compressRoundsSeg')) {
     $('compressRoundsSeg').querySelectorAll('button').forEach(b => {
       b.className = Number(b.getAttribute('data-r')) === compressRoundsVal ? 'on' : '';
@@ -8271,16 +8124,7 @@ if ($('memList')) {
 
 // 5) 用户设定未保存返回二次确认 (#19)
 let _userSettingSnap = '';
-const _origOpenUser = openUserPage;
-openUserPage = function() {
-  _userSettingSnap = $('userSetting') ? $('userSetting').value : '';
-  _origOpenUser();
-};
-const _origSaveUser = saveUserProfile;
-saveUserProfile = async function() {
-  await _origSaveUser();
-  _userSettingSnap = $('userSetting') ? $('userSetting').value : '';
-};
+
 async function tryCloseUserPageGuarded() {
   const cur = $('userSetting') ? $('userSetting').value : '';
   if (cur !== _userSettingSnap) {
@@ -8294,49 +8138,11 @@ if ($('userBackBtn')) {
   $('userBackBtn').parentNode.replaceChild(ub, $('userBackBtn'));
   ub.addEventListener('click', tryCloseUserPageGuarded);
 }
-const _origHwBackV137 = onHardwareBack;
-onHardwareBack = function() {
-  if (_selectingBubble) { exitInlineSelectionMode(); return; }
-  if ($('userPage') && $('userPage').style.display === 'flex') { tryCloseUserPageGuarded(); return; }
-  _origHwBackV137();
-};
+
 
 
 // ========== v1.3.8 完整交互模块 ==========
-// 1) 自由填写压缩轮数 (#2)
-if ($('compressRoundsInput')) {
-  $('compressRoundsInput').value = String(compressRoundsVal || 15);
-  $('compressRoundsInput').addEventListener('change', () => {
-    let v = parseInt($('compressRoundsInput').value, 10);
-    if (isNaN(v) || v < 2) v = 2;
-    if (v > 200) v = 200;
-    compressRoundsVal = v;
-    $('compressRoundsInput').value = String(v);
-    fetch(API + '/prefs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ compressRounds: v }) }).catch(() => {});
-  });
-}
-const _origSyncV137 = syncV137Switches;
-syncV137Switches = function() {
-  _origSyncV137();
-  if ($('compressRoundsInput')) $('compressRoundsInput').value = String(compressRoundsVal || 15);
-};
 
-// 2) 立即压缩上下文 (#9)
-if ($('compressChatBtn')) $('compressChatBtn').addEventListener('click', async () => {
-  if (!currentId || busy) return;
-  closeChatMore();
-  showToast('正在压缩早期对话上下文…');
-  try {
-    const r = await fetch(API + '/agents/' + currentId + '/compress', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId: currentSessionId })
-    });
-    const d = await r.json();
-    if (!r.ok || !d.ok) { showToast(d.error || '当前对话太短，暂无需压缩'); return; }
-    await selectAgent(currentId, currentSessionId);
-    showToast('已压缩前 ' + (d.compressedCount || 0) + ' 条早期消息');
-  } catch (e) { showToast('压缩失败：' + (e && e.message ? e.message : e)); }
-});
 
 // 3) 选取复制后自动退出选字模式 (#10)
 document.addEventListener('copy', () => {
@@ -8471,22 +8277,12 @@ document.querySelectorAll('.seg-pick').forEach(box => {
 function resetScrollTops(ids) {
   ids.forEach(id => { const el = $(id); if (el) el.scrollTop = 0; });
 }
-const _origOpenUserV138 = openUserPage;
-openUserPage = function() { _origOpenUserV138(); resetScrollTops(['userBody']); };
-const _origOpenToolsV138 = openTools;
-openTools = function() { _origOpenToolsV138(); resetScrollTops(['tTabTools', 'tTabSkills', 'tTabPlugins']); };
-const _origOpenSettingsV138 = openSettings;
-openSettings = function() { _origOpenSettingsV138(); resetScrollTops(['tabModels', 'tabPersonal', 'tabAbout']); };
+
 if ($('roleCenterBtn')) $('roleCenterBtn').addEventListener('click', () => {
   resetScrollTops(['rTabCards', 'rTabWorldbooks', 'rTabInserts']);
 });
 
-// 物理返回键支持退出多选删除模式
-const _origHwBackV138 = onHardwareBack;
-onHardwareBack = function() {
-  if (multiDelMode) { exitMultiDeleteMode(); return; }
-  _origHwBackV138();
-};
+
 
 
 // ========== v1.3.9：阻断所有全屏弹窗内横向手势透传到背后滑动标签页 (#7) ==========
@@ -8544,6 +8340,7 @@ function playTrashSound() {
 }
 
 // 2) #6 & #10：统一「立即压缩上下文」与「存入长期记忆」（双阶段完整提示）
+if ($('compressChatBtn')) $('compressChatBtn').addEventListener('click', () => { closeChatMore(); doCompressSession(); });
 async function doCompressSession() {
   if (!currentId || busy) return;
   showToast('正在压缩早期对话上下文…');
@@ -8591,205 +8388,6 @@ if ($('compressRoundsInput')) {
     compressRoundsVal = n;
     fetch(API + '/prefs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ compressRounds: n }) }).catch(() => {});
   });
-}
-
-// 4) #12：右侧边栏「角色卡设置」（同款抽屉手感、左滑拉出、系统/提示词插入/世界书/两步确认清除消息）
-let rightClearDisarm = null;
-function syncRightSideScrim() {
-  const rs = $('rightSidebar'), sc = $('rightSideScrim');
-  if (!rs || !sc) return;
-  sc.classList.toggle('show', !rs.classList.contains('collapsed'));
-}
-function rightSidebarPreviewW(w) {
-  const rs = $('rightSidebar');
-  if (!rs || !rs.style) return;
-  if (rs.classList.contains('collapsed')) renderRightSidebar();
-  rs.style.transition = 'none';
-  rs.classList.remove('collapsed');
-  rs.style.width = Math.max(0, Math.min(SIDEBAR_W, w)) + 'px';
-  syncRightSideScrim();
-}
-function rightSidebarSetOpen(open) {
-  const rs = $('rightSidebar');
-  if (!rs || !rs.style) return;
-  if (open && sidebarEl && !sidebarEl.classList.contains('collapsed')) {
-    sidebarEl.classList.add('collapsed');
-    syncSideScrim();
-  }
-  rs.style.transition = '';
-  if (open) {
-    renderRightSidebar();
-    rs.style.width = '';
-    rs.classList.remove('collapsed');
-  } else {
-    if (typeof rightClearDisarm === 'function' && rightClearDisarm) rightClearDisarm();
-    rs.classList.add('collapsed');
-    rs.style.width = '';
-  }
-  syncRightSideScrim();
-}
-if ($('rightSideScrim')) {
-  $('rightSideScrim').addEventListener('click', () => {
-    if (typeof rightClearDisarm === 'function' && rightClearDisarm) {
-      rightClearDisarm();
-      return;
-    }
-    rightSidebarSetOpen(false);
-  });
-}
-function renderRightSidebar() {
-  const roleBox = $('rightSideRole'), bodyBox = $('rightSideBody');
-  if (!roleBox || !bodyBox) return;
-  const a = agents.find(x => x.id === currentId);
-  if (!a) {
-    roleBox.innerHTML = '<div class="rs-name" style="color:var(--sub)">未选择角色卡</div>';
-    bodyBox.innerHTML = '';
-    return;
-  }
-  roleBox.innerHTML = '';
-  if (a.avatar) {
-    const img = document.createElement('img');
-    img.className = 'rs-ava'; img.src = a.avatar; img.alt = '';
-    roleBox.appendChild(img);
-  } else {
-    const av = document.createElement('div');
-    av.className = 'rs-ava-txt';
-    av.textContent = (a.name || '助').slice(0, 1);
-    roleBox.appendChild(av);
-  }
-  const nm = document.createElement('div');
-  nm.className = 'rs-name';
-  nm.textContent = a.name || '未命名角色卡';
-  roleBox.appendChild(nm);
-
-  bodyBox.innerHTML = '';
-  rightClearDisarm = null;
-  const cfg = Object.assign({ useUserProfile: false, useMemory: false, promptInsertIds: [], worldbookIds: [] }, a.cardConfig || {});
-
-  const saveCfg = async (patch) => {
-    const next = Object.assign({}, cfg, patch);
-    a.cardConfig = next;
-    try {
-      await fetch(API + '/agents/' + a.id + '/config', {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(next)
-      });
-    } catch (e) {}
-    renderRightSidebar();
-  };
-
-  const mkChk = (label, on, onClick) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'rc-chk-row' + (on ? ' on' : '');
-    b.innerHTML = '<span class="rc-box">' + (on ? '✓' : '') + '</span><span class="rc-lbl">' + escHtml(label) + '</span>';
-    b.addEventListener('click', ev => { ev.stopPropagation(); onClick(); });
-    return b;
-  };
-
-  const mkGroup = (key, title, countOn, builder) => {
-    const k = 'rs:' + a.id + ':' + key;
-    const isOpen = !!rcFoldState[k];
-    const g = document.createElement('div');
-    g.className = 'rc-grp' + (isOpen ? ' open' : '');
-    const hd = document.createElement('button');
-    hd.type = 'button';
-    hd.className = 'rc-grp-hd';
-    hd.innerHTML = '<span>' + (isOpen ? '▾ ' : '▸ ') + escHtml(title) + '</span>' +
-      (countOn > 0 ? '<span class="rc-cnt">' + countOn + '</span>' : '');
-    hd.addEventListener('click', ev => {
-      ev.stopPropagation();
-      rcFoldState[k] = !rcFoldState[k];
-      renderRightSidebar();
-    });
-    const bd = document.createElement('div');
-    bd.className = 'rc-grp-bd';
-    if (isOpen) builder(bd);
-    g.appendChild(hd);
-    g.appendChild(bd);
-    bodyBox.appendChild(g);
-  };
-
-  // 1) 系统
-  const sysOn = (cfg.useUserProfile ? 1 : 0) + (cfg.useMemory ? 1 : 0);
-  mkGroup('sys', '系统', sysOn, (bd) => {
-    bd.appendChild(mkChk('用户设定', !!cfg.useUserProfile, () => saveCfg({ useUserProfile: !cfg.useUserProfile })));
-    bd.appendChild(mkChk('记忆库', !!cfg.useMemory, () => saveCfg({ useMemory: !cfg.useMemory })));
-  });
-
-  // 2) 提示词插入
-  const selPi = Array.isArray(cfg.promptInsertIds) ? cfg.promptInsertIds : [];
-  mkGroup('pi', '提示词插入', selPi.filter(id => promptInserts.some(p => p.id === id)).length, (bd) => {
-    if (!promptInserts.length) {
-      bd.innerHTML = '<div class="rc-empty">暂无提示词插入</div>';
-      return;
-    }
-    promptInserts.forEach(pi => {
-      const on = selPi.indexOf(pi.id) >= 0;
-      bd.appendChild(mkChk(pi.name, on, () => {
-        const next = on ? selPi.filter(x => x !== pi.id) : selPi.concat([pi.id]);
-        saveCfg({ promptInsertIds: next });
-      }));
-    });
-  });
-
-  // 3) 世界书
-  const availWbs = worldbooks.filter(w => w.boundAgentId !== a.id);
-  const selWb = Array.isArray(cfg.worldbookIds) ? cfg.worldbookIds : [];
-  mkGroup('wb', '世界书', selWb.filter(id => availWbs.some(w => w.id === id)).length, (bd) => {
-    if (!availWbs.length) {
-      bd.innerHTML = '<div class="rc-empty">暂无可选世界书</div>';
-      return;
-    }
-    availWbs.forEach(w => {
-      const on = selWb.indexOf(w.id) >= 0;
-      bd.appendChild(mkChk(w.name, on, () => {
-        const next = on ? selWb.filter(x => x !== w.id) : selWb.concat([w.id]);
-        saveCfg({ worldbookIds: next });
-      }));
-    });
-  });
-
-  // 4) 清除消息（红色字体，两步确认 + 震动 + 点击左半屏取消）
-  const clrBtn = document.createElement('button');
-  clrBtn.type = 'button';
-  clrBtn.id = 'rightClearBtn';
-  clrBtn.textContent = '清除消息';
-  let armed = false, timer = null;
-  const disarm = () => {
-    armed = false;
-    if (timer) { clearTimeout(timer); timer = null; }
-    clrBtn.classList.remove('armed');
-    clrBtn.textContent = '清除消息';
-    if (rightClearDisarm === disarm) rightClearDisarm = null;
-  };
-  clrBtn.addEventListener('click', async ev => {
-    ev.stopPropagation();
-    if (!armed) {
-      haptic(10);
-      armed = true;
-      clrBtn.classList.add('armed');
-      clrBtn.textContent = '确认清除当前会话消息？';
-      rightClearDisarm = disarm;
-      timer = setTimeout(disarm, 4500);
-      return;
-    }
-    disarm();
-    if (!currentId) return;
-    try {
-      const r = await fetch(API + '/agents/' + currentId + '/clear', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId: currentSessionId })
-      });
-      if (r.ok) {
-        rightSidebarSetOpen(false);
-        await loadAgents();
-        await selectAgent(currentId, currentSessionId);
-        showToast('已清除当前会话消息');
-      }
-    } catch (e) { showToast('清除失败'); }
-  });
-  bodyBox.appendChild(clrBtn);
 }
 
 // ========== v1.4.4：拖拽完成按钮绑定 ==========
