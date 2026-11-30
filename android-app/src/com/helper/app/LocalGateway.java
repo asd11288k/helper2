@@ -49,7 +49,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.4.0";
+    public static final String KERNEL_VERSION = "1.4.1";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 全面适配 Operit v2.0 内核的架构能力手册。 */
@@ -512,6 +512,14 @@ public final class LocalGateway {
                 }
             }
             return err(405, "method not allowed");
+        }
+        if ("PUT".equals(method) && "/agents/reorder".equals(path)) {
+            JSONObject b = parseJson(body);
+            JSONArray ids = b == null ? null : b.optJSONArray("ids");
+            boolean ok;
+            synchronized (store) { ok = store.reorderAgents(ids); }
+            try { return json(ok ? 200 : 400, new JSONObject().put("ok", ok)); }
+            catch (JSONException e) { return err(500, e.getMessage()); }
         }
         if (path.startsWith("/agents/")) {
             return agentsItemRoute(method, path.substring("/agents/".length()), body);

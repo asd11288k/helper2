@@ -413,6 +413,26 @@ public final class Store {
     }
 
     /** v1.3.9：将前 compressCount 条消息替换为一条可视化压缩摘要节点，并保留 compressedOriginals 供折叠查看原文。 */
+    /** v1.4.1：按指定 ID 顺序持久化重排左侧边栏角色卡列表。 */
+    public synchronized boolean reorderAgents(JSONArray idOrder) {
+        if (idOrder == null || idOrder.length() == 0) return false;
+        java.util.LinkedHashMap<String, JSONObject> map = new java.util.LinkedHashMap<String, JSONObject>();
+        for (int i = 0; i < agents.length(); i++) {
+            JSONObject a = agents.optJSONObject(i);
+            if (a != null) map.put(a.optString("id", ""), a);
+        }
+        JSONArray next = new JSONArray();
+        for (int i = 0; i < idOrder.length(); i++) {
+            String aid = idOrder.optString(i, "");
+            JSONObject a = map.remove(aid);
+            if (a != null) next.put(a);
+        }
+        for (JSONObject rest : map.values()) next.put(rest);
+        agents = next;
+        save();
+        return true;
+    }
+
     public synchronized boolean applyCompression(String agentId, String sessionId, int compressCount, String summaryText) {
         JSONObject s1 = findSession(agentId, sessionId);
         if (s1 == null) return false;
