@@ -53,7 +53,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.5.1";
+    public static final String KERNEL_VERSION = "1.5.2";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 内置引擎架构能力手册。 */
@@ -739,12 +739,6 @@ public final class LocalGateway {
 
         String attachSummary = attachmentManager.summaryForPrompt(images);
         String recalledMem = memoryStore.recallForPrompt(upPrompt, 3);
-        String tableMd = memoryTableStore.renderMarkdownForPrompt(id, sessionId);
-        if (tableMd.length() > 0) {
-            recalledMem = (recalledMem == null || recalledMem.length() == 0)
-                    ? ("【当前会话记忆表格】\n" + tableMd)
-                    : (recalledMem + "\n\n【当前会话记忆表格】\n" + tableMd);
-        }
         PromptContext pctx = buildPromptContext(
                 id, agentName, setting, sessionId, effectiveChannel, effectiveModel,
                 skillPrompt, attachSummary, recalledMem, effort, paramOn, upPrompt);
@@ -1536,7 +1530,15 @@ public final class LocalGateway {
         ctx.agentLoopEnabled = configStore.prefBoolean("agentLoop", true);
         ctx.skillPrompt = skillPrompt == null ? "" : skillPrompt;
         ctx.attachmentSummary = attachmentSummary == null ? "" : attachmentSummary;
-        ctx.recalledMemories = useMem && recalledMemories != null ? recalledMemories : "";
+        String baseMem = useMem && recalledMemories != null ? recalledMemories : "";
+        if (configStore.prefBoolean("memTableEnabled", true) && memoryTableStore != null) {
+            String tableMd = memoryTableStore.renderMarkdownForPrompt(agentId, sessionId);
+            if (tableMd != null && tableMd.length() > 0) {
+                String tblBlock = "【当前会话记忆表格（请严格遵守以下已记录的事实与状态）】\n" + tableMd;
+                baseMem = baseMem.length() == 0 ? tblBlock : (baseMem + "\n\n" + tblBlock);
+            }
+        }
+        ctx.recalledMemories = baseMem;
         ctx.toolsCatalog = toolRegistry.listJson();
         ctx.sandboxDir = workspaceFs.root().getAbsolutePath();
         return ctx;

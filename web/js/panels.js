@@ -91,7 +91,7 @@ let swStartX = 0, swStartY = 0, swActive = false, swLayer = '', swEl = null, swK
 document.addEventListener('touchstart', (ev) => {
   const t = ev.touches && ev.touches[0]; if (!t) return;
   swStartX = t.clientX; swStartY = t.clientY; swActive = false;
-  const _inCode = ev.target && ev.target.closest && ev.target.closest('.md-pre-wrap, pre.md-pre, .mt-table-wrap');
+  const _inCode = ev.target && ev.target.closest && ev.target.closest('.md-pre-wrap, pre.md-pre, .mt-table-wrap, .mt-tabs, .mt-tabs-bar');
   swLayer = _inCode ? 'float' : swipeLayer();
   swEl = layerEl(swLayer); swKind = '';
   // v1.1.45 #1：记录拖起时轨道基准位移，之后按 1:1 增量跟手（无需临时拼布局，页面本来就物理并排）
@@ -1687,7 +1687,7 @@ if ($('dragDoneBtn')) {
 // ========== v1.5.1：酒馆风格记忆表格完整模块 ==========
 let memTables = [];
 let mtCurIdx = 0;
-let memTableAutoOn = false;
+let memTableEnabled = true;
 let memTableRounds = 1;
 let memTableChannelId = '';
 let memTableModel = '';
@@ -1697,7 +1697,7 @@ let _mtEditCell = null; // { tIdx, rIdx, cIdx }
 let _mtEditTblIdx = -1; // -1 = new table
 
 function syncMemTablePrefsUI() {
-  if ($('mtAutoSwitch')) $('mtAutoSwitch').className = 'switch' + (memTableAutoOn ? ' on' : '');
+  if ($('mtMasterSwitch')) $('mtMasterSwitch').className = 'switch' + (memTableEnabled ? ' on' : '');
   if ($('mtRoundsInput')) $('mtRoundsInput').value = String(memTableRounds || 1);
   if ($('memTableToastSwitch')) $('memTableToastSwitch').className = 'switch' + (memTableToastOn ? ' on' : '');
   if ($('mtModelBtn')) {
@@ -1713,7 +1713,7 @@ function syncMemTablePrefsUI() {
 
 fetch(API + '/prefs').then(r => r.ok ? r.json() : null).then(d => {
   if (!d) return;
-  memTableAutoOn = d.memTableAutoOn === true;
+  memTableEnabled = d.memTableEnabled !== false;
   memTableRounds = Math.max(1, Number(d.memTableRounds || 1));
   memTableChannelId = d.memTableChannelId || '';
   memTableModel = d.memTableModel || '';
@@ -1726,10 +1726,10 @@ if ($('memTableToastSwitch')) $('memTableToastSwitch').addEventListener('click',
   syncMemTablePrefsUI();
   togglePref('memTableToastOn', memTableToastOn);
 });
-if ($('mtAutoSwitch')) $('mtAutoSwitch').addEventListener('click', () => {
-  memTableAutoOn = !memTableAutoOn;
+if ($('mtMasterSwitch')) $('mtMasterSwitch').addEventListener('click', () => {
+  memTableEnabled = !memTableEnabled;
   syncMemTablePrefsUI();
-  togglePref('memTableAutoOn', memTableAutoOn);
+  togglePref('memTableEnabled', memTableEnabled);
 });
 if ($('mtRoundsInput')) {
   const ri = $('mtRoundsInput');
@@ -1991,7 +1991,7 @@ async function runMemTableExtract(aid, sid, manual) {
 if ($('mtExtractBtn')) $('mtExtractBtn').addEventListener('click', () => runMemTableExtract(currentId, currentSessionId, true));
 
 function maybeAutoExtractMemTables(aid, sid) {
-  if (!memTableAutoOn || !aid) return;
+  if (!memTableEnabled || !aid) return;
   const key = aid + '::' + (sid || '');
   _mtRoundCounter[key] = (_mtRoundCounter[key] || 0) + 1;
   const step = Math.max(1, Number(memTableRounds || 1));
