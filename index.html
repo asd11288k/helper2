@@ -3403,7 +3403,7 @@ function renderList() {
     const cnt = document.createElement('div');
     cnt.className = 'acount';
     const _totalCnt = (Array.isArray(a.sessions) && a.sessions.length) ? a.sessions.reduce((s, x) => s + (Number(x.count) || 0), 0) : (a.count || 0);
-    cnt.textContent = brief(a.setting, 16) + (a.setting ? ' · ' : '') + _totalCnt + ' 条';
+    cnt.textContent = _totalCnt + ' 条';
     d.title = a.setting || '';
     if (a.avatar) {
       d.classList.add('has-ava');
@@ -3713,7 +3713,7 @@ function showGhost(a, x, y, srcEl) {
   g.className = 'show' + (a.avatar ? ' has-ava' : '') + (a.id === currentId ? ' active' : '');
   const nm = document.createElement('div'); nm.className = 'aname'; nm.textContent = brief(a.name, 12);
   const ct = document.createElement('div'); ct.className = 'acount';
-  ct.textContent = brief(a.setting, 16) + (a.setting ? ' · ' : '') + _totalCnt + ' 条';
+  ct.textContent = _totalCnt + ' 条';
   if (a.avatar) {
     const ava = document.createElement('img'); ava.className = 'ag-ava-sm'; ava.src = a.avatar; ava.alt = '';
     const tw = document.createElement('div');

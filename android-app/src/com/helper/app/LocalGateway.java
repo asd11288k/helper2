@@ -514,7 +514,7 @@ public final class LocalGateway {
             return err(405, "method not allowed");
         }
         if ("PUT".equals(method) && "/agents/reorder".equals(path)) {
-            JSONObject b = parseJson(body);
+            JSONObject b = parse(body);
             JSONArray ids = b == null ? null : b.optJSONArray("ids");
             boolean ok;
             synchronized (store) { ok = store.reorderAgents(ids); }
