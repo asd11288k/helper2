@@ -2103,6 +2103,99 @@
   .prov-opt .po-url { font-size: 11px; color: var(--sub); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .prov-opt .po-chk { font-size: 14px; font-weight: 800; color: var(--accent); flex-shrink: 0; }
 
+
+  /* ===== v1.4.4 UI交互精修 + 长会话分页性能优化 ===== */
+  /* 一-1：拖拽模式顶部「完成」小胶囊按钮 */
+  #dragDoneBtn {
+    display: none; align-items: center; justify-content: center; flex-shrink: 0;
+    border: none; border-radius: 999px; padding: 5px 11px;
+    background: var(--accent-fill); color: var(--on-fill);
+    font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit;
+    box-shadow: 0 2px 8px var(--accent-glow);
+  }
+  body.dragging #dragDoneBtn { display: inline-flex; }
+  /* 一-2：错误气泡一键重试按钮 */
+  .err-retry-btn {
+    display: inline-flex; align-items: center; gap: 3px;
+    margin-left: 8px; padding: 2px 9px; border-radius: 999px;
+    border: 1px solid rgba(239,68,68,.38); background: rgba(239,68,68,.09);
+    color: #ef4444; font-size: 11.5px; font-weight: 600; cursor: pointer; font-family: inherit;
+    vertical-align: middle;
+  }
+  .err-retry-btn:active { background: #ef4444; color: #fff; }
+  /* 一-3：长按消息菜单改为横向紧凑气泡工具条 */
+  #msgMenu {
+    flex-direction: row !important; align-items: center !important; gap: 2px !important;
+    padding: 5px 6px !important; border-radius: 16px !important;
+    width: auto !important; min-width: 0 !important;
+    border-top: 1px solid var(--accent-border) !important;
+  }
+  #msgMenu button {
+    display: inline-flex !important; flex-direction: column !important;
+    align-items: center !important; justify-content: center !important; gap: 3px !important;
+    width: auto !important; min-width: 48px !important; padding: 6px 7px !important;
+    border-radius: 11px !important; font-size: 11px !important; font-weight: 600 !important;
+    white-space: nowrap !important; text-align: center !important;
+  }
+  #msgMenu button svg { opacity: .88; flex-shrink: 0; }
+  #msgMenu button.mm-del { color: var(--danger) !important; }
+  /* 一-4：代码块顶部语言标签栏 + 独立横向滚动不触发侧边栏 */
+  .md-pre-wrap {
+    position: relative; margin: 8px 0; border-radius: 12px;
+    overflow: hidden; border: 1px solid var(--line); background: var(--panel2);
+    touch-action: pan-x pan-y;
+  }
+  .md-pre-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 5px 10px; background: rgba(15,23,42,.04);
+    border-bottom: 1px solid var(--line);
+  }
+  body.dark .md-pre-bar { background: rgba(255,255,255,.04); }
+  .md-lang {
+    font-size: 11px; font-weight: 600; color: var(--sub);
+    text-transform: lowercase; letter-spacing: .3px;
+  }
+  .md-pre-bar .md-copy-btn {
+    position: static !important; margin: 0 !important;
+    padding: 2px 8px !important; font-size: 11px !important; border-radius: 6px !important;
+    border: 1px solid var(--line) !important; background: var(--surface, var(--panel)) !important;
+    color: var(--sub) !important;
+  }
+  .md-pre-wrap .md-pre {
+    margin: 0 !important; border: none !important; border-radius: 0 !important;
+    padding: 10px 12px !important; overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  /* 一-5：美化垃圾桶悬浮胶囊与二次确认弹窗 */
+  #trashBtn {
+    top: calc(10px + env(safe-area-inset-top)) !important; right: 12px !important;
+    padding: 9px 14px !important; border-radius: 999px !important;
+    background: var(--surface, var(--panel)) !important;
+    color: #ef4444 !important; border: 1.5px solid rgba(239,68,68,.35) !important;
+    box-shadow: 0 10px 28px rgba(239,68,68,.18), 0 2px 8px rgba(15,23,42,.08) !important;
+    font-size: 13px !important; font-weight: 600 !important; gap: 6px !important;
+  }
+  #trashBtn .ti { display: inline-flex; align-items: center; justify-content: center; font-size: 0 !important; }
+  #trashBtn.armed {
+    background: #ef4444 !important; color: #ffffff !important; border-color: #ef4444 !important;
+    box-shadow: 0 12px 32px rgba(239,68,68,.38) !important; transform: scale(1.08) !important;
+  }
+  #notifyModal .notify-box {
+    border-radius: 22px !important; padding: 22px 20px 18px !important;
+    width: min(312px, 86vw) !important; gap: 18px !important;
+    border: 1px solid var(--accent-border) !important;
+    box-shadow: 0 20px 54px rgba(15,23,42,.24) !important;
+  }
+  #notifyModal .notify-msg { font-size: 14.5px !important; font-weight: 500; line-height: 1.6 !important; }
+  /* 二：长会话顶部「加载更早消息」胶囊 */
+  .load-more-btn {
+    align-self: center; margin: 2px 0 6px; padding: 6px 14px;
+    border-radius: 999px; border: 1px solid var(--accent-border);
+    background: var(--accent-soft); color: var(--accent);
+    font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+  .load-more-btn:active { background: var(--accent-fill); color: var(--on-fill); }
+
 </style>
 </head>
 <body>
@@ -2123,10 +2216,11 @@
     <aside id="sidebar" class="collapsed">
       <div id="sideHead">
         <div class="sh-dot"></div>
-        <div class="sh-info">
+        <div class="sh-info" style="flex:1;min-width:0">
           <div class="sh-title">对话与角色卡</div>
-          <div class="sh-sub">长按角色卡可拖拽删除</div>
+          <div class="sh-sub">长按角色卡可拖拽排序或删除</div>
         </div>
+        <button id="dragDoneBtn" type="button">完成</button>
       </div>
       <div id="agentList"></div>
       <div id="sideFoot">
@@ -2332,7 +2426,7 @@
           <div class="tip">简单对话助手</div>
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper2</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
-          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.4.3</span></div>
+          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.4.4</span></div>
           
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
@@ -2679,11 +2773,11 @@
 
   <!-- #10：长按历史消息菜单（复制 / 编辑 / 删除） -->
   <div id="msgMenu">
-    <button id="mmSelectCopy">选取复制</button>
-    <button id="mmCopyAll">全文复制</button>
-    <button id="mmEdit">编辑</button>
-    <button id="mmRegen">重新生成</button>
-    <button id="mmDel" class="mm-del">删除</button>
+    <button id="mmSelectCopy"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14"/><path d="M5 12h14"/><path d="M5 20h9"/></svg><span>选取</span></button>
+    <button id="mmCopyAll"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>复制</span></button>
+    <button id="mmEdit"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg><span>编辑</span></button>
+    <button id="mmRegen"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span>重试</span></button>
+    <button id="mmDel" class="mm-del"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg><span>删除</span></button>
   </div>
   
   <!-- v1.3.0：输入框全屏编辑器 -->
@@ -2882,7 +2976,7 @@
   </div>
 
   <!-- v1.1.39 #3：长按拖拽删除智能体——右上角显眼垃圾桶 + 跟手幽灵浮层 -->
-  <div id="trashBtn" aria-hidden="true"><span class="ti">🗑</span><span class="tl">拖到此处删除</span></div>
+  <div id="trashBtn" aria-hidden="true"><span class="ti"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></span><span class="tl">拖至此处删除</span></div>
   <div id="dragGhost" aria-hidden="true"></div>
 
 <script>
@@ -3235,20 +3329,44 @@ function brief(text, limit) {
 function addMsg(text, cls, opts) {
   const d = document.createElement('div');
   d.className = 'msg ' + cls;
-  setBubbleText(d, text);   // v1.1.20 #3：含激活 token 时黄色高亮
-  // v1.1.15 #1：气泡右上角 ✕ 已去掉，删除统一走长按菜单。
-  // #6：所有气泡（新对话发出的、历史重渲染的）都绑定长按，索引在打开菜单时动态计算。
+  setBubbleText(d, text);
+  if (cls === 'err') {
+    const rb = document.createElement('button');
+    rb.type = 'button';
+    rb.className = 'err-retry-btn';
+    rb.textContent = '↻ 重试';
+    rb.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (busy) return;
+      d.remove();
+      retryLastUserMsg();
+    });
+    d.appendChild(rb);
+  }
   bindLongPress(d);
   chatEl.appendChild(d);
   scrollBottom();
   return d;
+}
+function retryLastUserMsg() {
+  if (!chatEl || busy) return;
+  const users = chatEl.querySelectorAll('.msg.user');
+  if (!users.length) return;
+  const lastU = users[users.length - 1];
+  const txt = (lastU.textContent || '').replace(/\u200b/g, '').trim();
+  if (!txt) return;
+  if (inputEl) { inputEl.value = txt; send(); }
 }
 
 /** v1.1.15 #1/#6：所有气泡（含新对话刚发的消息）都能长按。
  *  消息下标按当前聊天区里的可编辑气泡顺序动态计算，对应持久化 messages 的下标，
  *  避免「只有 selectAgent 重渲染过才有 mid」导致新对话长按失效。 */
 function messageIndexOf(bubble) {
-  let idx = -1;
+  if (bubble && bubble.dataset && bubble.dataset.msgIdx !== undefined) {
+    const parsedIdx = parseInt(bubble.dataset.msgIdx, 10);
+    if (!isNaN(parsedIdx)) return parsedIdx;
+  }
+  let idx = (window._chatPageOffset || 0) - 1;
   for (let i = 0; i < chatEl.children.length; i++) {
     const c = chatEl.children[i];
     const cn = String(c.className);
@@ -3288,13 +3406,15 @@ function clearLongPress() { if (longPressTimer) { clearTimeout(longPressTimer); 
 /** #10 长按菜单：复制 / 编辑 / 删除（删除二次确认，编辑与删除直接改持久化上下文）。 */
 function openMsgMenu(bubble, idx, x, y) {
   clearLongPress();
-  vibrate();   // v1.1.39 #3：长按弹菜单同步震动（复用同一震动 helper）
+  vibrate();
   msgMenuIdx = idx; msgMenuBubble = bubble; window._msgMenuX = x || 0; window._msgMenuY = y || 0;
   const menu = $('msgMenu');
-  menu.style.display = 'block';
-  const w = 160, h = 132;
-  menu.style.left = Math.max(8, Math.min((window.innerWidth || 360) - w - 8, (x || 20) - 20)) + 'px';
-  menu.style.top = Math.max(8, (y || 120) - h) + 'px';
+  menu.style.display = 'flex';
+  const mw = menu.offsetWidth || 280;
+  const mh = menu.offsetHeight || 56;
+  const vw = window.innerWidth || 360;
+  menu.style.left = Math.max(8, Math.min(vw - mw - 8, (x || vw / 2) - mw / 2)) + 'px';
+  menu.style.top = Math.max(12, (y || 120) - mh - 14) + 'px';
   if (document.addEventListener && !menu._outside) {
     menu._outside = (ev) => {
       if (menu.contains && menu.contains(ev.target)) return;
@@ -3326,7 +3446,7 @@ function renderSafeMarkdown(raw) {
   const links = [];
   let tmp = s.replace(/```([a-zA-Z0-9_+-]*)\n?([\s\S]*?)```/g, function(_, lang, code) {
     const idx = blocks.length;
-    blocks.push(code);
+    blocks.push({ lang: (lang || '').trim() || 'code', code: code });
     return '@@CODEBLOCK_' + idx + '@@';
   });
   let out = escHtml(tmp);
@@ -3356,7 +3476,8 @@ function renderSafeMarkdown(raw) {
   out = out.replace(/^#{1,3}\s+(.+)$/gm, '<div class="md-h">$1</div>');
   out = out.replace(/^&gt;\s?(.*)$/gm, '<div class="md-bq">$1</div>');
   for (let i = 0; i < blocks.length; i++) {
-    const codeHtml = '<div class="md-pre-wrap"><button class="md-copy-btn" data-cb="' + i + '">复制</button><pre class="md-pre">' + escHtml(blocks[i]) + '</pre></div>';
+    const blk = blocks[i];
+    const codeHtml = '<div class="md-pre-wrap"><div class="md-pre-bar"><span class="md-lang">' + escHtml(blk.lang) + '</span><button class="md-copy-btn" data-cb="' + i + '">复制</button></div><pre class="md-pre">' + escHtml(blk.code) + '</pre></div>';
     out = out.replace('@@CODEBLOCK_' + i + '@@', codeHtml);
   }
   return { html: out, blocks: blocks };
@@ -3372,7 +3493,7 @@ function setBubbleText(d, text) {
         const idx = parseInt(btn.getAttribute('data-cb'), 10);
         btn.addEventListener('click', ev => {
           ev.stopPropagation();
-          copyTextSafe(r.blocks[idx] || '', btn);
+          copyTextSafe((r.blocks[idx] && r.blocks[idx].code !== undefined) ? r.blocks[idx].code : (r.blocks[idx] || ''), btn);
         });
       });
       d.querySelectorAll('a.md-link').forEach(a => {
@@ -3581,10 +3702,20 @@ async function selectAgent(id, sid) {
     agentSettingEl.textContent = brief(a.setting, 60) || '无设定';
     agentSettingEl.title = a.setting || '';
     chatEl.innerHTML = '';
-    (msgs || []).forEach((m, mIdx) => {
-      let d;
+    const allMsgs = msgs || [];
+    const PAGE_SIZE = 30;
+    let renderStart = Math.max(0, allMsgs.length - PAGE_SIZE);
+    window._chatPageOffset = renderStart;
+
+    const buildMsgNodes = (m, mIdx) => {
+      const frag = document.createDocumentFragment();
+      let d = null;
       if (m.role === 'user') {
-        d = addMsg(m.content || '', 'user');
+        d = document.createElement('div');
+        d.className = 'msg user';
+        setBubbleText(d, m.content || '');
+        bindLongPress(d);
+        frag.appendChild(d);
       } else {
         const rawStr = String(m.content || '');
         if (m.compressed || rawStr.indexOf('【上下文已压缩') === 0) {
@@ -3594,18 +3725,9 @@ async function selectAgent(id, sid) {
           const titleLine = nlIdx > 0 ? rawStr.slice(0, nlIdx).replace(/[【】]/g, '') : '上下文已压缩';
           const bodyTxt = nlIdx > 0 ? rawStr.slice(nlIdx + 1).trim() : rawStr;
           const origArr = Array.isArray(m.compressedOriginals) ? m.compressedOriginals : [];
-          let origHtml = '';
-          if (origArr.length) {
-            let itemsHtml = '';
-            origArr.forEach(om => {
-              const rLbl = (om && om.role === 'user') ? '用户' : '助手';
-              const oc = String((om && om.content) || '').replace(/<(think|thinking|reasoning|thought)>[\s\S]*?<\/\1>/gi, '').trim();
-              if (oc) itemsHtml += '<div class="comp-orig-item"><span class="comp-orig-role">' + rLbl + '：</span>' + escHtml(oc) + '</div>';
-            });
-            if (itemsHtml) {
-              origHtml = '<div class="comp-orig-wrap"><div class="comp-orig-hd"><span>查看被压缩原文（' + origArr.length + ' 条）</span><span class="comp-orig-chev"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span></div><div class="comp-orig-list">' + itemsHtml + '</div></div>';
-            }
-          }
+          const origHtml = origArr.length
+            ? ('<div class="comp-orig-wrap"><div class="comp-orig-hd"><span>查看被压缩原文（' + origArr.length + ' 条）</span><span class="comp-orig-chev"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span></div><div class="comp-orig-list"></div></div>')
+            : '';
           cDiv.innerHTML = '<div class="comp-hd"><span>🗜 ' + escHtml(titleLine) + '</span><span class="comp-tog">查看摘要 ▾</span></div><div class="comp-bd"><div>' + escHtml(bodyTxt) + '</div>' + origHtml + '</div>';
           cDiv.querySelector('.comp-hd').addEventListener('click', () => {
             const prevTop = chatEl ? chatEl.scrollTop : 0;
@@ -3615,16 +3737,30 @@ async function selectAgent(id, sid) {
           });
           const origHd = cDiv.querySelector('.comp-orig-hd');
           if (origHd) {
+            let origBuilt = false;
             origHd.addEventListener('click', ev => {
               ev.stopPropagation();
               const prevTop = chatEl ? chatEl.scrollTop : 0;
               const wrap = cDiv.querySelector('.comp-orig-wrap');
+              if (!origBuilt) {
+                origBuilt = true;
+                const listEl = cDiv.querySelector('.comp-orig-list');
+                if (listEl) {
+                  let itemsHtml = '';
+                  origArr.forEach(om => {
+                    const rLbl = (om && om.role === 'user') ? '用户' : '助手';
+                    const oc = String((om && om.content) || '').replace(/<(think|thinking|reasoning|thought)>[\s\S]*?<\/\1>/gi, '').trim();
+                    if (oc) itemsHtml += '<div class="comp-orig-item"><span class="comp-orig-role">' + rLbl + '：</span>' + escHtml(oc) + '</div>';
+                  });
+                  listEl.innerHTML = itemsHtml || '<div class="comp-orig-item">（无原文内容）</div>';
+                }
+              }
               if (wrap) wrap.classList.toggle('open');
               if (chatEl) chatEl.scrollTop = prevTop;
             });
           }
-          chatEl.appendChild(cDiv);
-          return;
+          frag.appendChild(cDiv);
+          return frag;
         }
         const cleanRaw = rawStr.replace(/\n*（系统记录：[\s\S]*$/, '').trim();
         const wasCanceled = !!m.interrupted || String(m.content || '').indexOf('（系统记录：') >= 0;
@@ -3632,29 +3768,55 @@ async function selectAgent(id, sid) {
           d = document.createElement('div');
           d.className = 'msg ai';
           bindLongPress(d);
-          chatEl.appendChild(d);
           renderAnswerInto(d, parseAnswer(cleanRaw), undefined, m.toolCalls || []);
+          frag.appendChild(d);
         }
         if (wasCanceled) {
           const cn = document.createElement('div');
           cn.className = 'msg cancel-note';
           cn.textContent = '已取消生成';
-          chatEl.appendChild(cn);
+          frag.appendChild(cn);
         }
       }
       if (d && d.dataset) d.dataset.msgIdx = String(mIdx);
-      // v1.1.18 #3：历史会话重建「回复耗时」标注——后端已把本轮耗时持久化进
-      // 该条消息的 elapsedMs，切换会话不再丢失（受 timingMode 控制，文本与实时同款）。
-      if (m.role !== 'user' && m.elapsedMs > 0) {
-        // v1.1.28 #2：meta 常驻并存 elapsedMs（不受开关过滤创建），按 timingMode 决定显隐，
-        // 这样开关实时刷新与重进会话行为一致；整数秒（不再 .1）。
+      if (d && m.role !== 'user' && m.elapsedMs > 0) {
         const meta = document.createElement('div');
         meta.className = 'msg-meta';
         meta.setAttribute('data-ms', String(m.elapsedMs));
         meta.textContent = timingMode ? fmtReplyMeta(m.elapsedMs) : '';
-        chatEl.insertBefore(meta, d.nextSibling);
+        frag.appendChild(meta);
       }
-    });
+      return frag;
+    };
+
+    const mountLoadMore = () => {
+      const oldBtn = chatEl.querySelector('.load-more-btn');
+      if (oldBtn) oldBtn.remove();
+      if (renderStart <= 0) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'load-more-btn';
+      btn.textContent = '加载更早消息（还有 ' + renderStart + ' 条）';
+      btn.addEventListener('click', () => {
+        const prevH = chatEl.scrollHeight;
+        const nextStart = Math.max(0, renderStart - PAGE_SIZE);
+        const batch = document.createDocumentFragment();
+        for (let k = nextStart; k < renderStart; k++) batch.appendChild(buildMsgNodes(allMsgs[k], k));
+        renderStart = nextStart;
+        window._chatPageOffset = renderStart;
+        btn.remove();
+        chatEl.insertBefore(batch, chatEl.firstChild);
+        mountLoadMore();
+        chatEl.scrollTop += (chatEl.scrollHeight - prevH);
+      });
+      chatEl.insertBefore(btn, chatEl.firstChild);
+    };
+
+    const initFrag = document.createDocumentFragment();
+    for (let k = renderStart; k < allMsgs.length; k++) initFrag.appendChild(buildMsgNodes(allMsgs[k], k));
+    chatEl.appendChild(initFrag);
+    mountLoadMore();
+    scrollBottom();
     chatPanelEl.style.display = 'flex';
     emptyEl.style.display = 'none';
     setStatus('已连接', 'ok');
@@ -6482,7 +6644,9 @@ function dragSettleOut(el, goOut) {   // 覆盖页：goOut=滑出关闭 / 否则
 let swStartX = 0, swStartY = 0, swActive = false, swLayer = '', swEl = null, swKind = '', swBasePx = 0;
 document.addEventListener('touchstart', (ev) => {
   const t = ev.touches && ev.touches[0]; if (!t) return;
-  swStartX = t.clientX; swStartY = t.clientY; swActive = false; swLayer = swipeLayer();
+  swStartX = t.clientX; swStartY = t.clientY; swActive = false;
+  const _inCode = ev.target && ev.target.closest && ev.target.closest('.md-pre-wrap, pre.md-pre');
+  swLayer = _inCode ? 'float' : swipeLayer();
   swEl = layerEl(swLayer); swKind = '';
   // v1.1.45 #1：记录拖起时轨道基准位移，之后按 1:1 增量跟手（无需临时拼布局，页面本来就物理并排）
   swBasePx = (swLayer === 'settings') ? (-settingsIdx() * settingsW()) : 0;
@@ -8351,6 +8515,15 @@ function renderRightSidebar() {
     } catch (e) { showToast('清除失败'); }
   });
   bodyBox.appendChild(clrBtn);
+}
+
+// ========== v1.4.4：拖拽完成按钮绑定 ==========
+if ($('dragDoneBtn')) {
+  $('dragDoneBtn').addEventListener('click', ev => {
+    ev.stopPropagation();
+    haptic(8);
+    stopDragMode();
+  });
 }
 </script>
 </body>

@@ -23,6 +23,7 @@ public final class Store {
     public Store(File file) {
         this.file = file;
         this.agents = load();
+        hydrateAvatars();
         migrateSessions();
         // 首次启动（或损坏文件降级为空）时内置默认智能体
         if (agents.length() == 0) {
@@ -556,12 +557,64 @@ public final class Store {
     }
 
     /** 落盘。调用方在修改 messages 后需显式调用（对齐网页版每次聊天后写回）。 */
+    private File avatarDir() {
+        File parent = file.getParentFile();
+        return new File(parent != null ? parent : new File("."), "avatars");
+    }
+
+    private void hydrateAvatars() {
+        if (agents == null) return;
+        File dir = avatarDir();
+        for (int i = 0; i < agents.length(); i++) {
+            JSONObject a = agents.optJSONObject(i);
+            if (a == null) continue;
+            String av = a.optString("avatar", "");
+            String af = a.optString("avatarFile", "");
+            if (av.length() == 0 && af.length() > 0) {
+                File f = new File(dir, af);
+                if (f.exists() && f.isFile()) {
+                    try { a.put("avatar", new String(readAll(f), UTF8)); } catch (Exception ignored) {}
+                }
+            }
+        }
+    }
+
+    private JSONArray buildSlimAgentsForDisk() {
+        JSONArray out = new JSONArray();
+        File dir = avatarDir();
+        for (int i = 0; i < agents.length(); i++) {
+            JSONObject a = agents.optJSONObject(i);
+            if (a == null) continue;
+            try {
+                JSONObject copy = new JSONObject(a.toString());
+                String aid = copy.optString("id", "a" + i).replaceAll("[^A-Za-z0-9_-]", "_");
+                String av = copy.optString("avatar", "");
+                if (av.startsWith("data:image/") && av.length() > 256) {
+                    if (!dir.exists()) dir.mkdirs();
+                    String fname = aid + ".img";
+                    File f = new File(dir, fname);
+                    if (!f.exists() || f.length() != av.getBytes(UTF8).length) {
+                        Writer aw = new OutputStreamWriter(new FileOutputStream(f), UTF8);
+                        aw.write(av);
+                        aw.close();
+                    }
+                    copy.remove("avatar");
+                    copy.put("avatarFile", fname);
+                }
+                out.put(copy);
+            } catch (Exception e) {
+                out.put(a);
+            }
+        }
+        return out;
+    }
+
     public void save() {
         try {
             File parent = file.getParentFile();
             if (parent != null) parent.mkdirs();
             File tmp = new File(file.getAbsolutePath() + ".tmp");
-            String text = new JSONObject().put("agents", agents).toString();
+            String text = new JSONObject().put("agents", buildSlimAgentsForDisk()).toString();
             Writer w = new OutputStreamWriter(new FileOutputStream(tmp), UTF8);
             w.write(text);
             w.close();
