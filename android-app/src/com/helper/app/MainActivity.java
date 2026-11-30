@@ -328,11 +328,13 @@ public class MainActivity extends Activity {
                             // v1.3.6：大体积酒馆 PNG 卡直接在原生 Java 解析 tEXt(chara/ccv3) 与 96x96 头像，彻底解决 8MB 限制与 JS 栈溢出
                             String charaJson = extractPngCharaJson(raw);
                             String avatarUrl = makePngAvatarDataUrl(raw);
+                            String fullImg = makeFullImageDataUrl(raw);
                             org.json.JSONObject o = new org.json.JSONObject()
                                     .put("name", name)
                                     .put("isPng", true)
                                     .put("charaJson", charaJson == null ? "" : charaJson)
-                                    .put("avatar", avatarUrl == null ? "" : avatarUrl);
+                                    .put("avatar", avatarUrl == null ? "" : avatarUrl)
+                                    .put("fullImage", fullImg == null ? "" : fullImg);
                             jsArgs = o.toString();
                         } else {
                             String b64 = android.util.Base64.encodeToString(raw, android.util.Base64.NO_WRAP);
@@ -707,6 +709,30 @@ public class MainActivity extends Activity {
     }
 
     /** v1.3.6：将酒馆 PNG 卡裁剪缩放为 96x96 轻巧 JPEG 头像 DataURL。 */
+    /** v1.5.9：保留原始比例与高清画质供头像剪裁器显示原图（仅对超大图做等比上限保护，绝不预裁切）。 */
+    private static String makeFullImageDataUrl(byte[] raw) {
+        if (raw == null || raw.length == 0) return "";
+        try {
+            if (raw.length <= 2 * 1024 * 1024) {
+                return "data:image/png;base64," + android.util.Base64.encodeToString(raw, android.util.Base64.NO_WRAP);
+            }
+            android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.length);
+            if (bmp == null) return "";
+            int w = bmp.getWidth(), h = bmp.getHeight();
+            int maxDim = Math.max(w, h);
+            android.graphics.Bitmap scaled = bmp;
+            if (maxDim > 1440) {
+                float r = 1440f / (float) maxDim;
+                scaled = android.graphics.Bitmap.createScaledBitmap(bmp, Math.max(1, Math.round(w * r)), Math.max(1, Math.round(h * r)), true);
+                if (scaled != bmp) bmp.recycle();
+            }
+            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+            scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, baos);
+            scaled.recycle();
+            return "data:image/jpeg;base64," + android.util.Base64.encodeToString(baos.toByteArray(), android.util.Base64.NO_WRAP);
+        } catch (Throwable ignored) { return ""; }
+    }
+
     private static String makePngAvatarDataUrl(byte[] raw) {
         try {
             android.graphics.BitmapFactory.Options opts = new android.graphics.BitmapFactory.Options();

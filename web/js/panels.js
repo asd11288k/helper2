@@ -997,7 +997,7 @@ function pickBinaryFileCross(accept, onPicked) {
       try { delete window[cbName]; } catch (e) {}
       if (!res || res.error) { showToast((res && res.error) || '文件读取失败'); return; }
       if (res.isPng) {
-        onPicked({ name: res.name || 'card.png', isPng: true, charaJson: res.charaJson || '', avatar: res.avatar || '' });
+        onPicked({ name: res.name || 'card.png', isPng: true, charaJson: res.charaJson || '', avatar: res.avatar || '', fullImage: res.fullImage || '' });
         return;
       }
       try {
@@ -2089,7 +2089,7 @@ if ($('fPickAvatarBtn')) {
     pickBinaryFileCross('image/*', async (res) => {
       if (!res) return;
       let isTavern = !!(res.charaJson && String(res.charaJson).trim().length > 2);
-      let rawDataUrl = res.avatar || res.avatarDataUrl || '';
+      let rawDataUrl = res.fullImage || res.avatar || res.avatarDataUrl || '';
       if (res.bytes && res.bytes.length) {
         if (!isTavern && detectTavernPngBytes(res.bytes)) isTavern = true;
         if (!rawDataUrl) rawDataUrl = await bytesToDataUrl(res.bytes, res.name);
@@ -2220,21 +2220,21 @@ function openAvatarCropper(dataUrl, onDone) {
   if ($('avCropOkBtn')) {
     $('avCropOkBtn').addEventListener('click', () => {
       if (!_cropImg) return;
-      const outSz = 256;
+      // 按原图实际像素分辨率输出剪裁区域（最高 1024×1024 高清原图画质，绝不强压糊图）
+      const nativeSide = Math.round(240 / (_cropBaseScale * _cropScale));
+      const outSz = Math.min(1024, Math.max(256, nativeSide));
       const ratio = outSz / 240;
       const outCv = document.createElement('canvas');
       outCv.width = outSz; outCv.height = outSz;
       const ctx = outCv.getContext('2d');
-      ctx.beginPath();
-      ctx.arc(outSz / 2, outSz / 2, outSz / 2, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       const drawW = _cropImg.width * _cropBaseScale * _cropScale * ratio;
       const drawH = _cropImg.height * _cropBaseScale * _cropScale * ratio;
       const dx = (outSz - drawW) / 2 + _cropX * ratio;
       const dy = (outSz - drawH) / 2 + _cropY * ratio;
       ctx.drawImage(_cropImg, dx, dy, drawW, drawH);
-      const url = outCv.toDataURL('image/jpeg', 0.88);
+      const url = outCv.toDataURL('image/jpeg', 0.95);
       if ($('avatarCropModal')) $('avatarCropModal').style.display = 'none';
       const cb = _cropDoneCb; _cropDoneCb = null;
       if (cb) cb(url);

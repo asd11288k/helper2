@@ -1087,7 +1087,7 @@ function bindAgentDrag(d, a) {   // 长按拖拽：进入抖动模式时不主�
       const dx = t.clientX - downX, dy = t.clientY - downY;
       if (dx * dx + dy * dy < 36) return;
       ghostShown = true;
-      if (expandedAgentId) { expandedAgentId = ''; renderList(); }
+      if (expandedAgentId === a.id) { expandedAgentId = ''; renderList(); }
       const freshEl = agentListEl && agentListEl.querySelector('.agent-item[data-agent-id="' + a.id + '"]');
       if (freshEl) freshEl.classList.add('dragging-src');
       showGhost(a, t.clientX, t.clientY, freshEl || d);
@@ -1117,6 +1117,11 @@ function bindAgentDrag(d, a) {   // 长按拖拽：进入抖动模式时不主�
           if ((srcIdx < tgtIdx && t.clientY > midY) || (srcIdx > tgtIdx && t.clientY < midY)) {
             const moved = agents.splice(srcIdx, 1)[0];
             agents.splice(tgtIdx, 0, moved);
+            if (expandedAgentId === tgtId) {
+              expandedAgentId = '';
+              const openSess = agentListEl.querySelector('.agent-sessions.open');
+              if (openSess) openSess.remove();
+            }
             if (srcEl) {
               if (srcIdx < tgtIdx) agentListEl.insertBefore(srcEl, it.nextSibling);
               else agentListEl.insertBefore(srcEl, it);
