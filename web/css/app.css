@@ -2427,3 +2427,28 @@
     font-weight: 700; cursor: pointer; padding: 2px 6px; border-radius: 6px;
   }
   .mt-row-del:active { background: rgba(239,68,68,.12); }
+
+
+  /* ===== v1.5.3 记忆表格分栏布局 + 可折叠渠道模型选择器 ===== */
+  .mt-tabs-section { display: flex; flex-direction: column; gap: 7px; width: 100%; min-width: 0; }
+  .mt-tabs-top { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; }
+  .mt-tabs-lbl { font-size: 12px; font-weight: 700; color: var(--sub); }
+  .mt-ch-btn {
+    display: flex; align-items: center; justify-content: space-between; width: 100%;
+    padding: 10px 12px; border-radius: 11px; border: 1px solid var(--line);
+    background: var(--panel2); color: var(--text); font-size: 13.5px; font-weight: 600;
+    cursor: pointer; font-family: inherit; text-align: left;
+  }
+  .mt-ch-btn.on { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+  .mt-ch-arrow { display: inline-flex; align-items: center; justify-content: center; color: var(--sub); transition: transform .16s ease; }
+  .mt-ch-btn.open .mt-ch-arrow { transform: rotate(90deg); }
+  .mt-ch-models { display: none; flex-direction: column; gap: 3px; padding: 4px 0 4px 10px; }
+  .mt-ch-models.open { display: flex; }
+  .mt-ch-model {
+    display: flex; align-items: center; justify-content: space-between; width: 100%;
+    padding: 8px 11px; border-radius: 9px; border: 1px solid transparent;
+    background: transparent; color: var(--text); font-size: 12.5px; font-weight: 500;
+    cursor: pointer; font-family: inherit; text-align: left;
+  }
+  .mt-ch-model:active { background: var(--accent-soft); }
+  .mt-ch-model.on { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); font-weight: 700; }

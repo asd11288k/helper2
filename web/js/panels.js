@@ -91,7 +91,7 @@ let swStartX = 0, swStartY = 0, swActive = false, swLayer = '', swEl = null, swK
 document.addEventListener('touchstart', (ev) => {
   const t = ev.touches && ev.touches[0]; if (!t) return;
   swStartX = t.clientX; swStartY = t.clientY; swActive = false;
-  const _inCode = ev.target && ev.target.closest && ev.target.closest('.md-pre-wrap, pre.md-pre, .mt-table-wrap, .mt-tabs, .mt-tabs-bar');
+  const _inCode = ev.target && ev.target.closest && ev.target.closest('.md-pre-wrap, pre.md-pre, .mt-table-wrap, .mt-tabs, .mt-tabs-bar, .mt-tabs-section');
   swLayer = _inCode ? 'float' : swipeLayer();
   swEl = layerEl(swLayer); swKind = '';
   // v1.1.45 #1：记录拖起时轨道基准位移，之后按 1:1 增量跟手（无需临时拼布局，页面本来就物理并排）
@@ -1359,13 +1359,13 @@ if ($('sideSettingsBtn')) $('sideSettingsBtn').addEventListener('click', () => {
 
 // 3) 个性化新增开关：显示命中世界书（默认关）+ 对话自动压缩上下文（可选轮数）(#11 & #16)
 let showWorldbookHitMode = false;
-let autoCompressMode = false;
-let compressRoundsVal = 15;
+let autoCompressMode = true;
+let compressRoundsVal = 20;
 function syncV137Switches() {
   if ($('wbHitSwitch')) $('wbHitSwitch').className = 'switch' + (showWorldbookHitMode ? ' on' : '');
   if ($('autoCompressSwitch')) $('autoCompressSwitch').className = 'switch' + (autoCompressMode ? ' on' : '');
   if ($('compressRoundsRow')) $('compressRoundsRow').style.display = autoCompressMode ? 'flex' : 'none';
-  if ($('compressRoundsInput')) $('compressRoundsInput').value = String(compressRoundsVal || 15);
+  if ($('compressRoundsInput')) $('compressRoundsInput').value = String(compressRoundsVal || 20);
   if ($('compressRoundsSeg')) {
     $('compressRoundsSeg').querySelectorAll('button').forEach(b => {
       b.className = Number(b.getAttribute('data-r')) === compressRoundsVal ? 'on' : '';
@@ -1392,8 +1392,8 @@ if ($('compressRoundsSeg')) $('compressRoundsSeg').querySelectorAll('button').fo
 fetch(API + '/prefs').then(r => r.ok ? r.json() : null).then(d => {
   if (!d) return;
   showWorldbookHitMode = d.showWorldbookHit === true;
-  autoCompressMode = d.autoCompressOn === true;
-  compressRoundsVal = Number(d.compressRounds || 15);
+  autoCompressMode = d.autoCompressOn !== false;
+  compressRoundsVal = Number(d.compressRounds || 20);
   syncV137Switches();
 }).catch(() => {});
 
@@ -1667,7 +1667,7 @@ if ($('compressRoundsInput')) {
     if (cri.value !== cleaned) cri.value = cleaned;
   });
   cri.addEventListener('change', () => {
-    const n = Math.max(2, Math.min(200, parseInt(String(cri.value || '').replace(/\D+/g, ''), 10) || 15));
+    const n = Math.max(2, Math.min(200, parseInt(String(cri.value || '').replace(/\D+/g, ''), 10) || 20));
     cri.value = String(n);
     compressRoundsVal = n;
     fetch(API + '/prefs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ compressRounds: n }) }).catch(() => {});
@@ -1687,7 +1687,7 @@ if ($('dragDoneBtn')) {
 // ========== v1.5.1：酒馆风格记忆表格完整模块 ==========
 let memTables = [];
 let mtCurIdx = 0;
-let memTableEnabled = true;
+let memTableEnabled = false;
 let memTableRounds = 1;
 let memTableChannelId = '';
 let memTableModel = '';
@@ -1713,7 +1713,7 @@ function syncMemTablePrefsUI() {
 
 fetch(API + '/prefs').then(r => r.ok ? r.json() : null).then(d => {
   if (!d) return;
-  memTableEnabled = d.memTableEnabled !== false;
+  memTableEnabled = d.memTableEnabled === true;
   memTableRounds = Math.max(1, Number(d.memTableRounds || 1));
   memTableChannelId = d.memTableChannelId || '';
   memTableModel = d.memTableModel || '';
@@ -1912,34 +1912,52 @@ if ($('mtTblDelBtn')) $('mtTblDelBtn').addEventListener('click', async () => {
   renderMemTables(); saveMemTables();
 });
 
-// 填表模型选择器
+// 填表模型选择器（与输入框右侧渠道弹窗同款可展开/收起样式）
 function openMtModelModal() {
   const m = $('mtModelModal'), list = $('mtModelList');
   if (!m || !list) return;
   list.innerHTML = '';
-  const mkOpt = (title, sub, active, onClick) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'prov-opt' + (active ? ' on' : '');
-    b.innerHTML = '<div style="min-width:0;flex:1"><div class="po-name">' + escHtml(title) + '</div><div class="po-url">' + escHtml(sub) + '</div></div>' + (active ? '<span class="po-chk">✓</span>' : '');
-    b.addEventListener('click', () => { m.style.display = 'none'; onClick(); });
-    list.appendChild(b);
-  };
-  mkOpt('跟随当前对话模型', '默认直接调用本次聊天正在使用的渠道与模型', !memTableChannelId, () => {
+  const followBtn = document.createElement('button');
+  followBtn.type = 'button';
+  followBtn.className = 'mt-ch-btn' + (!memTableChannelId ? ' on' : '');
+  followBtn.innerHTML = '<span>跟随当前对话模型</span>' + (!memTableChannelId ? '<span style="color:var(--accent);font-weight:800">✓</span>' : '');
+  followBtn.addEventListener('click', () => {
+    m.style.display = 'none';
     memTableChannelId = ''; memTableModel = '';
     syncMemTablePrefsUI();
     fetch(API + '/prefs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ memTableChannelId: '', memTableModel: '' }) }).catch(() => {});
   });
+  list.appendChild(followBtn);
+
   (channels || []).filter(c => c && c.enabled && !c.locked && c.id !== 'builtin').forEach(c => {
     const ms = channelModels(c);
+    const isCurCh = memTableChannelId === c.id;
+    const chBtn = document.createElement('button');
+    chBtn.type = 'button';
+    chBtn.className = 'mt-ch-btn' + (isCurCh ? ' on open' : '');
+    chBtn.innerHTML = '<span>' + escHtml(c.name) + '</span><span class="mt-ch-arrow"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></span>';
+    const box = document.createElement('div');
+    box.className = 'mt-ch-models' + (isCurCh ? ' open' : '');
+    chBtn.addEventListener('click', () => {
+      const openNow = box.classList.toggle('open');
+      chBtn.classList.toggle('open', openNow);
+    });
     ms.forEach(mdl => {
-      const isOn = memTableChannelId === c.id && memTableModel === mdl;
-      mkOpt(c.name + ' · ' + mdl, c.baseUrl || '', isOn, () => {
+      const isOn = isCurCh && memTableModel === mdl;
+      const mb = document.createElement('button');
+      mb.type = 'button';
+      mb.className = 'mt-ch-model' + (isOn ? ' on' : '');
+      mb.innerHTML = '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">' + escHtml(mdl) + '</span>' + (isOn ? '<span style="color:var(--accent);font-weight:800;margin-left:6px">✓</span>' : '');
+      mb.addEventListener('click', () => {
+        m.style.display = 'none';
         memTableChannelId = c.id; memTableModel = mdl;
         syncMemTablePrefsUI();
         fetch(API + '/prefs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ memTableChannelId: c.id, memTableModel: mdl }) }).catch(() => {});
       });
+      box.appendChild(mb);
     });
+    list.appendChild(chBtn);
+    list.appendChild(box);
   });
   m.style.display = 'flex';
 }

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>小助手</title>
-<link rel="stylesheet" href="/web/css/app.css?v=1.5.2">
+<link rel="stylesheet" href="/web/css/app.css?v=1.5.3">
 </head>
 <body>
   <header>
@@ -219,13 +219,13 @@
           <div class="opt-row">
             <div><div style="font-size:14px;font-weight:600">对话自动压缩上下文</div>
               <div class="tip">超过设定轮数后自动浓缩早期对话为摘要，节省 Token 且防止长聊失忆。</div></div>
-            <div id="autoCompressSwitch" class="switch" role="switch" aria-label="对话自动压缩上下文"></div>
+            <div id="autoCompressSwitch" class="switch on" role="switch" aria-label="对话自动压缩上下文"></div>
           </div>
-          <div id="compressRoundsRow" class="opt-row" style="display:none;padding-top:6px;border-top:none;margin-top:0;flex-direction:column;align-items:stretch;gap:4px">
+          <div id="compressRoundsRow" class="opt-row" style="display:flex;padding-top:6px;border-top:none;margin-top:0;flex-direction:column;align-items:stretch;gap:4px">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
               <div style="font-size:13px;color:var(--sub)">超过多少轮开始压缩</div>
               <div style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0">
-                <input id="compressRoundsInput" type="text" inputmode="numeric" pattern="[0-9]*" value="15" style="width:68px;text-align:center;padding:6px 8px;border-radius:10px;border:1px solid var(--accent-border);background:var(--accent-soft);color:var(--text);font-size:13.5px;font-weight:600" />
+                <input id="compressRoundsInput" type="text" inputmode="numeric" pattern="[0-9]*" value="20" style="width:68px;text-align:center;padding:6px 8px;border-radius:10px;border:1px solid var(--accent-border);background:var(--accent-soft);color:var(--text);font-size:13.5px;font-weight:600" />
                 <span style="font-size:13px;color:var(--sub)">轮</span>
               </div>
             </div>
@@ -240,7 +240,7 @@
           <div class="tip">简单对话助手</div>
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper2</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
-          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.5.2</span></div>
+          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.5.3</span></div>
           
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
@@ -702,7 +702,7 @@
         <div class="mt-cfg-row">
           <div style="display:flex;align-items:center;gap:8px">
             <span style="font-size:13.5px;font-weight:600">启用记忆表格</span>
-            <div id="mtMasterSwitch" class="switch on" role="switch" aria-label="启用记忆表格"></div>
+            <div id="mtMasterSwitch" class="switch" role="switch" aria-label="启用记忆表格"></div>
           </div>
           <div class="mt-round-wrap">
             <span>每</span>
@@ -715,9 +715,12 @@
           <button id="mtModelBtn" type="button" class="mt-model-pill">跟随当前对话模型 ▾</button>
         </div>
       </div>
-      <div class="mt-tabs-bar">
+      <div class="mt-tabs-section">
+        <div class="mt-tabs-top">
+          <span class="mt-tabs-lbl">全部表格</span>
+          <button id="mtAddTableBtn" type="button" class="mt-add-tbl-btn">＋ 新建表</button>
+        </div>
         <div id="mtTabs" class="mt-tabs"></div>
-        <button id="mtAddTableBtn" type="button" class="mt-add-tbl-btn">＋ 新建表</button>
       </div>
       <div class="card mt-sheet-card">
         <div class="mt-sheet-hd">
@@ -843,8 +846,8 @@
   <div id="trashBtn" aria-hidden="true"><span class="ti"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></span><span class="tl">拖至此处删除</span></div>
   <div id="dragGhost" aria-hidden="true"></div>
 
-<script src="/web/js/core.js?v=1.5.2"></script>
-<script src="/web/js/chat.js?v=1.5.2"></script>
-<script src="/web/js/panels.js?v=1.5.2"></script>
+<script src="/web/js/core.js?v=1.5.3"></script>
+<script src="/web/js/chat.js?v=1.5.3"></script>
+<script src="/web/js/panels.js?v=1.5.3"></script>
 </body>
 </html>

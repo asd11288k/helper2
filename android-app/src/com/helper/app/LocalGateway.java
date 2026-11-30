@@ -53,7 +53,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.5.2";
+    public static final String KERNEL_VERSION = "1.5.3";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 内置引擎架构能力手册。 */
@@ -696,8 +696,8 @@ public final class LocalGateway {
         }
 
         int autoCompressedCount = 0;
-        if (configStore.prefBoolean("autoCompressOn", false)) {
-            int thresholdRounds = Math.max(2, configStore.readPrefsJson().optInt("compressRounds", 12));
+        if (configStore.prefBoolean("autoCompressOn", true)) {
+            int thresholdRounds = Math.max(2, configStore.readPrefsJson().optInt("compressRounds", 20));
             JSONArray curMsgs = snapshot.optJSONArray("messages");
             int curLen = curMsgs == null ? 0 : curMsgs.length();
             if (curLen >= thresholdRounds * 2 && curLen >= 6) {
@@ -1531,7 +1531,7 @@ public final class LocalGateway {
         ctx.skillPrompt = skillPrompt == null ? "" : skillPrompt;
         ctx.attachmentSummary = attachmentSummary == null ? "" : attachmentSummary;
         String baseMem = useMem && recalledMemories != null ? recalledMemories : "";
-        if (configStore.prefBoolean("memTableEnabled", true) && memoryTableStore != null) {
+        if (configStore.prefBoolean("memTableEnabled", false) && memoryTableStore != null) {
             String tableMd = memoryTableStore.renderMarkdownForPrompt(agentId, sessionId);
             if (tableMd != null && tableMd.length() > 0) {
                 String tblBlock = "【当前会话记忆表格（请严格遵守以下已记录的事实与状态）】\n" + tableMd;
