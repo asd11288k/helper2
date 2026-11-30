@@ -2268,6 +2268,120 @@
     border-radius: 9px !important; padding: 7px 10px !important; font-size: 12.5px !important;
   }
 
+
+  /* ===== v1.4.6 零残影 GPU 覆盖抽屉 + 占位字对齐 + 渠道弹窗重设计 ===== */
+  /* #1：统一所有表单输入框 placeholder 与「请选择提供商」颜色完全一致（不再过淡） */
+  .field input::placeholder, .field textarea::placeholder {
+    color: #8c95a3 !important; opacity: 1 !important; font-weight: 400 !important;
+  }
+  body.dark .field input::placeholder, body.dark .field textarea::placeholder {
+    color: #7c8594 !important; opacity: 1 !important; font-weight: 400 !important;
+  }
+  .prov-pick-btn.is-placeholder,
+  .prov-pick-btn.is-placeholder #chProviderLabel {
+    color: #8c95a3 !important; opacity: 1 !important; font-weight: 400 !important; font-size: 14px !important;
+  }
+  body.dark .prov-pick-btn.is-placeholder,
+  body.dark .prov-pick-btn.is-placeholder #chProviderLabel {
+    color: #7c8594 !important; opacity: 1 !important; font-weight: 400 !important; font-size: 14px !important;
+  }
+  /* #2：左侧边栏改为纯 GPU translate3d 覆盖式抽屉，拉动时右侧聊天区零挤压、零上下窜、零残影 */
+  #sidebar {
+    position: absolute !important; top: 0 !important; bottom: 0 !important; left: 0 !important;
+    width: 216px !important; z-index: 35 !important;
+    transform: translate3d(0, 0, 0);
+    transition: transform .22s cubic-bezier(.22, 1, .36, 1) !important;
+    will-change: transform;
+  }
+  #sidebar.collapsed {
+    width: 216px !important;
+    transform: translate3d(-100%, 0, 0) !important;
+    box-shadow: none !important;
+    border-right: none !important;
+    pointer-events: none !important;
+  }
+  #sideScrim {
+    position: absolute !important; inset: 0 !important; left: 0 !important; right: 0 !important;
+    z-index: 30 !important; background: rgba(15, 23, 42, .28) !important;
+    transition: opacity .2s ease;
+  }
+  /* #3：渠道与模型弹窗（#channelPicker）旗舰级卡片重设计 */
+  #channelPicker {
+    padding: 12px 12px 10px !important;
+    width: min(306px, 88vw) !important;
+    max-height: 58vh !important; overflow-y: auto !important;
+    border-radius: 20px !important;
+    background: var(--surface, var(--panel)) !important;
+    border: 1px solid var(--line) !important;
+    box-shadow: 0 20px 48px rgba(15, 23, 42, .16), 0 4px 12px rgba(15, 23, 42, .06) !important;
+  }
+  body.dark #channelPicker {
+    box-shadow: 0 22px 52px rgba(0, 0, 0, .58) !important;
+  }
+  #channelPicker #effortRow {
+    background: var(--panel2) !important;
+    border: 1px solid var(--line) !important;
+    border-radius: 14px !important;
+    padding: 10px 11px !important;
+    margin-bottom: 10px !important;
+  }
+  #channelPicker .e-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  #channelPicker .e-title { font-size: 13px !important; font-weight: 600 !important; color: var(--text) !important; }
+  #channelPicker .e-list {
+    display: flex !important; gap: 4px !important; padding: 3px !important;
+    background: rgba(15, 23, 42, .05) !important; border-radius: 11px !important;
+  }
+  body.dark #channelPicker .e-list { background: rgba(255, 255, 255, .06) !important; }
+  #channelPicker .e-list button {
+    flex: 1 !important; border: none !important; background: transparent !important;
+    color: var(--sub) !important; border-radius: 8px !important;
+    padding: 6px 2px !important; font-size: 12px !important; font-weight: 600 !important;
+    box-shadow: none !important; transition: background .15s, color .15s;
+  }
+  #channelPicker .e-list button.on {
+    background: var(--surface, var(--panel)) !important;
+    color: var(--accent) !important;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, .10) !important;
+  }
+  #channelPicker .e-list button.off { opacity: .42 !important; }
+  #channelPicker .pk-sep { display: none !important; }
+  #channelPicker .pk-title {
+    font-size: 11.5px !important; font-weight: 700 !important; color: var(--sub) !important;
+    letter-spacing: .3px; margin: 2px 2px 7px !important;
+  }
+  #channelPicker .pk-ch {
+    display: flex !important; align-items: center !important; justify-content: space-between !important;
+    width: 100% !important; padding: 10px 12px !important; margin-bottom: 5px !important;
+    border-radius: 12px !important; border: 1px solid var(--line) !important;
+    background: var(--panel2) !important; color: var(--text) !important;
+    font-size: 13.5px !important; font-weight: 600 !important; text-align: left !important;
+    transition: background .14s, border-color .14s;
+  }
+  #channelPicker .pk-ch.on {
+    background: var(--accent-soft) !important; border-color: var(--accent-border) !important;
+    color: var(--accent) !important;
+  }
+  #channelPicker .pk-ch .arrow {
+    float: none !important; display: inline-flex !important; align-items: center; justify-content: center;
+    color: var(--sub) !important; opacity: .75; transition: transform .16s ease;
+  }
+  #channelPicker .pk-models {
+    padding: 2px 0 6px 10px !important; display: none; flex-direction: column; gap: 3px;
+  }
+  #channelPicker .pk-models.open { display: flex !important; }
+  #channelPicker .pk-models button {
+    display: flex !important; align-items: center !important; justify-content: space-between !important;
+    width: 100% !important; text-align: left !important;
+    padding: 8px 11px !important; border-radius: 10px !important;
+    border: 1px solid transparent !important; background: transparent !important;
+    color: var(--text) !important; font-size: 12.5px !important; font-weight: 500 !important;
+  }
+  #channelPicker .pk-models button:active { background: var(--accent-soft) !important; }
+  #channelPicker .pk-models button.on {
+    background: var(--accent-soft) !important; border-color: var(--accent-border) !important;
+    color: var(--accent) !important; font-weight: 700 !important;
+  }
+
 </style>
 </head>
 <body>
@@ -2498,7 +2612,7 @@
           <div class="tip">简单对话助手</div>
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper2</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
-          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.4.5</span></div>
+          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.4.6</span></div>
           
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
@@ -4643,7 +4757,7 @@ function openChannelPicker() {
   // 分割线下方的分区标题
   const title = document.createElement('div');
   title.className = 'pk-title';
-  title.textContent = '选择渠道与模型（点渠道名展开/收起）';
+  title.textContent = '渠道与模型';
   channelPicker.appendChild(title);
   const list = channels.filter(c => c.enabled || c.locked);
   list.forEach(c => {
@@ -4651,7 +4765,7 @@ function openChannelPicker() {
     btn.className = 'pk-ch' + (c.id === selectedChannelId ? ' on' : '');
     const arrow = document.createElement('span');
     arrow.className = 'arrow';
-    arrow.textContent = '▸';
+    arrow.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>';
     btn.appendChild(document.createTextNode(c.name + ' '));
     btn.appendChild(arrow);
     // 补充需求：内置模型无模型可展开 → 点它直接选中，不展开
@@ -4662,7 +4776,7 @@ function openChannelPicker() {
       const box = channelPicker.querySelector('[data-models-for="' + c.id + '"]');
       if (box) {
         const open = box.classList.toggle('open');
-        arrow.textContent = open ? '▾' : '▸';
+        arrow.style.transform = open ? 'rotate(90deg)' : '';
       }
     });
     channelPicker.appendChild(btn);
@@ -4671,8 +4785,9 @@ function openChannelPicker() {
     wrap.setAttribute('data-models-for', c.id);
     channelModels(c).forEach(m => {
       const mb = document.createElement('button');
-      mb.className = 'pk-model' + (c.id === selectedChannelId && m === currentModelLabel() ? ' on' : '');
-      mb.textContent = '· ' + m;
+      const isSelModel = (c.id === selectedChannelId && m === currentModelLabel());
+      mb.className = 'pk-model' + (isSelModel ? ' on' : '');
+      mb.innerHTML = '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">' + escHtml(m) + '</span>' + (isSelModel ? '<span style="color:var(--accent);font-weight:800;margin-left:6px">✓</span>' : '');
       mb.addEventListener('click', () => { chooseChannel(c.id, m); closeChannelPicker(); });
       wrap.appendChild(mb);
     });
@@ -6712,23 +6827,25 @@ function clearX(el) { if (el && el.style) { el.style.transform = ''; el.style.tr
 function sidebarPreviewW(w) {
   if (!sidebarEl || !sidebarEl.style) return;
   const clamped = Math.max(0, Math.min(SIDEBAR_W, Math.round(w)));
+  const tx = clamped - SIDEBAR_W;
   sidebarEl.style.transition = 'none';
   sidebarEl.classList.remove('collapsed');
-  sidebarEl.style.setProperty('width', clamped + 'px', 'important');
+  sidebarEl.style.setProperty('transform', 'translate3d(' + tx + 'px, 0, 0)', 'important');
   const sc = $('sideScrim');
   if (sc) {
-    sc.classList.toggle('show', clamped > 4);
-    sc.style.setProperty('left', clamped + 'px', 'important');
+    sc.classList.toggle('show', clamped > 2);
+    sc.style.transition = 'none';
+    sc.style.opacity = String((clamped / SIDEBAR_W).toFixed(3));
   }
 }
 function sidebarSetOpen(open) {
   if (!sidebarEl || !sidebarEl.style) return;
   sidebarEl.style.transition = '';
-  sidebarEl.style.removeProperty('width');
+  sidebarEl.style.removeProperty('transform');
   if (open) { sidebarEl.classList.remove('collapsed'); }
   else { sidebarEl.classList.add('collapsed'); }
   const sc = $('sideScrim');
-  if (sc) { sc.style.removeProperty('left'); }
+  if (sc) { sc.style.transition = ''; sc.style.opacity = ''; }
   syncSideScrim();
 }
 // —— 覆盖页跟手滑出回上层(列表) ——
@@ -6753,6 +6870,7 @@ document.addEventListener('touchstart', (ev) => {
   swBasePx = (swLayer === 'settings') ? (-settingsIdx() * settingsW()) : 0;
 }, { passive: true });
 document.addEventListener('touchmove', (ev) => {
+  if (dragMode || dragActiveId) { swActive = false; return; }
   const t = ev.touches && ev.touches[0]; if (!t) return;
   const dx = t.clientX - swStartX, dy = t.clientY - swStartY;
   if (!swActive) {
@@ -6790,6 +6908,7 @@ document.addEventListener('touchmove', (ev) => {
   if (ev.preventDefault) ev.preventDefault();
 }, { passive: false });
 const swipeEnd = (ev) => {
+  if (dragMode || dragActiveId) { swActive = false; return; }
   if (!swActive) return;
   const t = (ev.changedTouches && ev.changedTouches[0]) || null;
   const dx = (t ? t.clientX : swStartX) - swStartX;
