@@ -56,7 +56,7 @@ public class MainActivity extends Activity {
     private void applyTheme(final String theme, final String fillColor) {
         if (Build.VERSION.SDK_INT < 21) return;
         final boolean dark = "dark".equals(theme);
-        runOnUiThread(new Runnable() {
+        final Runnable task = new Runnable() {
             public void run() {
                 Window w = getWindow();
                 int bar;
@@ -66,19 +66,27 @@ public class MainActivity extends Activity {
                 catch (Exception e) { bar = dark ? Color.parseColor("#1f2329") : Color.WHITE; }
                 w.setStatusBarColor(bar);
                 w.setNavigationBarColor(bar);
-                MainActivity.this.lastBarColor = bar;   // v1.1.42 #1：记录基准色供 setStatusbarDim 还原
-                // 状态栏图标用深色当且仅当填充足够亮（浅色主题的亮黄/亮绿等）
-                boolean lightIcons = dark; // 深色黑底 → 浅色图标
+                MainActivity.this.lastBarColor = bar;
+                boolean lightIcons = dark;
                 if (fillColor != null && !fillColor.isEmpty()) {
                     double lum = (0.299 * Color.red(bar) + 0.587 * Color.green(bar) + 0.114 * Color.blue(bar));
-                    lightIcons = lum < 150;  // 暗底用浅色图标，亮底用深色图标
+                    lightIcons = lum < 150;
                 }
                 int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE;
                 if (!lightIcons) {
                     if (Build.VERSION.SDK_INT >= 23) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-                    if (Build.VERSION.SDK_INT >= 26) flags |= 0x10; // SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                    if (Build.VERSION.SDK_INT >= 26) flags |= 0x10;
                 }
                 w.getDecorView().setSystemUiVisibility(flags);
+            }
+        };
+        runOnUiThread(new Runnable() {
+            public void run() {
+                if (web != null && fillColor != null && !fillColor.isEmpty()) {
+                    web.postDelayed(task, 36);
+                } else {
+                    task.run();
+                }
             }
         });
     }

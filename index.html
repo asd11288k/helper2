@@ -1820,6 +1820,85 @@
     border-bottom: 1px solid var(--accent-border) !important;
   }
 
+
+  /* ===== v1.3.9 极致体验精修 ===== */
+  /* #1：彻底清除残留隐藏按钮占位，让用户/角色卡/工具/设置真正紧贴屏幕最底部 */
+  #skillBtn, #pluginBtn {
+    display: none !important; width: 0 !important; height: 0 !important;
+    min-height: 0 !important; margin: 0 !important; padding: 0 !important;
+    border: none !important; overflow: hidden !important; pointer-events: none !important;
+  }
+  #sidebar { padding-bottom: 0 !important; }
+  #agentList { flex: 1 1 auto !important; min-height: 0 !important; }
+  #sideFoot {
+    flex-shrink: 0 !important; margin-top: auto !important;
+    padding: 6px 8px calc(4px + env(safe-area-inset-bottom)) !important;
+    gap: 1px !important;
+  }
+  /* #5：对话页顶栏下方角色卡条采用侧边栏「对话与角色卡」同款纯净白/surface */
+  #chatHeader {
+    background: var(--surface, var(--panel)) !important;
+    border-bottom: 1px solid var(--line) !important;
+  }
+  /* #7：彻底阻断世界书/所有弹窗横向溢出与手势透传 */
+  .uni-modal, #modal {
+    overflow: hidden !important;
+    touch-action: pan-y !important;
+    overscroll-behavior: contain;
+  }
+  .uni-modal .modal-box, #modal .modal-box {
+    max-width: calc(100vw - 32px) !important;
+    overflow-x: hidden !important;
+    touch-action: pan-y !important;
+  }
+  /* #11：上下文压缩记录内的「查看被压缩原文」二级折叠区 */
+  .comp-orig-wrap {
+    margin-top: 8px; padding-top: 6px;
+    border-top: 1px dashed var(--accent-border);
+  }
+  .comp-orig-hd {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11.5px; font-weight: 600; color: var(--accent);
+    cursor: pointer; user-select: none; padding: 2px 0;
+  }
+  .comp-orig-chev {
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: transform .18s ease; opacity: .85;
+  }
+  .comp-orig-wrap.open .comp-orig-chev { transform: rotate(180deg); }
+  .comp-orig-list {
+    display: none; margin-top: 6px; max-height: 220px; overflow-y: auto;
+    padding: 6px 8px; border-radius: 8px;
+    background: var(--surface, var(--panel)); border: 1px solid var(--line);
+    font-size: 11.5px; color: var(--sub); line-height: 1.55;
+  }
+  .comp-orig-wrap.open .comp-orig-list { display: block; }
+  .comp-orig-item { padding: 4px 0; border-bottom: 1px solid var(--line); white-space: pre-wrap; word-break: break-word; }
+  .comp-orig-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .comp-orig-role { font-weight: 700; color: var(--text); margin-right: 4px; }
+  /* #12：禁用滚动锚定，展开思考过程严格向下展开不往上顶 */
+  #chat, #chat *, .msg, .op-think-fold, .think.op-think-card, .comp-card {
+    overflow-anchor: none !important;
+  }
+  /* #13：极简 Operit 风格思考过程展开/收起按钮（紧凑图标+平滑旋转箭头） */
+  .op-think-hd, .op-think-head {
+    display: inline-flex !important; align-items: center !important; justify-content: flex-start !important;
+    gap: 6px !important; width: auto !important;
+    padding: 3px 9px 3px 8px !important; border-radius: 999px !important;
+    background: var(--panel2) !important;
+    font-size: 12px !important; font-weight: 600 !important; color: var(--sub) !important;
+    cursor: pointer; user-select: none;
+  }
+  .op-think-hd:active, .op-think-head:active { background: var(--accent-soft) !important; color: var(--accent) !important; }
+  .op-think-l { display: inline-flex; align-items: center; gap: 5px; }
+  .op-think-chev {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 14px; height: 14px; color: var(--sub); opacity: .78;
+    transition: transform .18s ease, color .15s ease;
+  }
+  .think.op-think-card.open .op-think-chev,
+  .op-think-fold.open .op-think-chev { transform: rotate(180deg); color: var(--accent); opacity: 1; }
+
 </style>
 </head>
 <body>
@@ -1892,7 +1971,7 @@
        <div id="bar">
          <button id="forceSendBtn" type="button">⚡ 强制发送</button>
          <div id="attachBar"></div>
-         <div id="multiDelBar"><span id="mdStat">已选 0 条</span><div style="display:flex;gap:8px"><button id="mdAllBtn" class="btn ghost small" type="button">全选</button><button id="mdCancelBtn" class="btn ghost small" type="button">取消</button><button id="mdConfirmBtn" class="btn small" type="button" style="background:#ef4444;color:#fff">删除选中</button></div></div>
+         <div id="multiDelBar"><span id="mdStat">已选 0 条</span><div style="display:flex;gap:8px"><button id="mdResetBtn" class="btn ghost small" type="button">重置</button><button id="mdCancelBtn" class="btn ghost small" type="button">取消</button><button id="mdConfirmBtn" class="btn small" type="button" style="background:#ef4444;color:#fff">删除选中</button></div></div>
          <div id="row">
             <button id="plusBtn" title="添加附件" aria-label="添加附件"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
             <!-- v1.1.20 #3：透明 textarea + 底层黄色高亮镜像层（A 方案）。
@@ -2045,7 +2124,7 @@
           <div class="tip">简单对话助手</div>
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper2</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
-          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.3.8</span></div>
+          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.3.9</span></div>
           
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
@@ -2882,15 +2961,15 @@ function renderAnswerInto(bubble, parsed, progress, toolCalls, thinkOpts) {
     thinkBox.innerHTML = '';
     const thHead = document.createElement('div');
     thHead.className = 'op-think-hd';
-    thHead.innerHTML = '<span class="op-think-l"><span class="op-think-ico">✦</span><span>' + escHtml(labelTxt) + '</span></span><span class="op-think-tog">' + (wasOpen ? '收起 ▴' : '展开 ▾') + '</span>';
+    thHead.innerHTML = '<span class="op-think-l"><span class="op-think-ico">✦</span><span>' + escHtml(labelTxt) + '</span></span><span class="op-think-chev"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>';
     const thBody = document.createElement('div');
     thBody.className = 'op-think-bd';
     thBody.textContent = parsed.think;
     thHead.addEventListener('click', ev => {
       ev.stopPropagation();
-      const openNow = thinkBox.classList.toggle('open');
-      const tog = thHead.querySelector('.op-think-tog');
-      if (tog) tog.textContent = openNow ? '收起 ▴' : '展开 ▾';
+      const prevTop = chatEl ? chatEl.scrollTop : 0;
+      thinkBox.classList.toggle('open');
+      if (chatEl) chatEl.scrollTop = prevTop;
     });
     thinkBox.appendChild(thHead);
     thinkBox.appendChild(thBody);
@@ -3013,7 +3092,7 @@ function clearLongPress() { if (longPressTimer) { clearTimeout(longPressTimer); 
 function openMsgMenu(bubble, idx, x, y) {
   clearLongPress();
   vibrate();   // v1.1.39 #3：长按弹菜单同步震动（复用同一震动 helper）
-  msgMenuIdx = idx; msgMenuBubble = bubble;
+  msgMenuIdx = idx; msgMenuBubble = bubble; window._msgMenuX = x || 0; window._msgMenuY = y || 0;
   const menu = $('msgMenu');
   menu.style.display = 'block';
   const w = 160, h = 132;
@@ -3316,11 +3395,36 @@ async function selectAgent(id, sid) {
           const nlIdx = rawStr.indexOf('\n');
           const titleLine = nlIdx > 0 ? rawStr.slice(0, nlIdx).replace(/[【】]/g, '') : '上下文已压缩';
           const bodyTxt = nlIdx > 0 ? rawStr.slice(nlIdx + 1).trim() : rawStr;
-          cDiv.innerHTML = '<div class="comp-hd"><span>🗜 ' + escHtml(titleLine) + '</span><span class="comp-tog">查看摘要 ▾</span></div><div class="comp-bd">' + escHtml(bodyTxt) + '</div>';
+          const origArr = Array.isArray(m.compressedOriginals) ? m.compressedOriginals : [];
+          let origHtml = '';
+          if (origArr.length) {
+            let itemsHtml = '';
+            origArr.forEach(om => {
+              const rLbl = (om && om.role === 'user') ? '用户' : '助手';
+              const oc = String((om && om.content) || '').replace(/<(think|thinking|reasoning|thought)>[\s\S]*?<\/\1>/gi, '').trim();
+              if (oc) itemsHtml += '<div class="comp-orig-item"><span class="comp-orig-role">' + rLbl + '：</span>' + escHtml(oc) + '</div>';
+            });
+            if (itemsHtml) {
+              origHtml = '<div class="comp-orig-wrap"><div class="comp-orig-hd"><span>查看被压缩原文（' + origArr.length + ' 条）</span><span class="comp-orig-chev"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span></div><div class="comp-orig-list">' + itemsHtml + '</div></div>';
+            }
+          }
+          cDiv.innerHTML = '<div class="comp-hd"><span>🗜 ' + escHtml(titleLine) + '</span><span class="comp-tog">查看摘要 ▾</span></div><div class="comp-bd"><div>' + escHtml(bodyTxt) + '</div>' + origHtml + '</div>';
           cDiv.querySelector('.comp-hd').addEventListener('click', () => {
+            const prevTop = chatEl ? chatEl.scrollTop : 0;
             const o = cDiv.classList.toggle('open');
             cDiv.querySelector('.comp-tog').textContent = o ? '收起 ▴' : '查看摘要 ▾';
+            if (chatEl) chatEl.scrollTop = prevTop;
           });
+          const origHd = cDiv.querySelector('.comp-orig-hd');
+          if (origHd) {
+            origHd.addEventListener('click', ev => {
+              ev.stopPropagation();
+              const prevTop = chatEl ? chatEl.scrollTop : 0;
+              const wrap = cDiv.querySelector('.comp-orig-wrap');
+              if (wrap) wrap.classList.toggle('open');
+              if (chatEl) chatEl.scrollTop = prevTop;
+            });
+          }
           chatEl.appendChild(cDiv);
           return;
         }
@@ -3629,7 +3733,7 @@ async function send() {
     let usedRealStream = false;
     let streamThinkOpen = false;
     let streamThinkMs = 0;
-    if (streamMode && typeof TextDecoder !== 'undefined') {
+    if (typeof TextDecoder !== 'undefined') {
       try {
         const sr = await fetch(API + '/agents/' + currentId + '/chat_stream', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -3647,12 +3751,12 @@ async function send() {
           const thinkFold = document.createElement('div');
           thinkFold.className = 'op-think-fold thinking';
           thinkFold.style.display = 'none';
-          thinkFold.innerHTML = '<div class="op-think-head"><span class="op-think-l"><span class="sse-dot"></span><span class="op-think-title">正在思考…</span></span><span class="op-think-tog">展开 ▾</span></div><div class="op-think-body"></div>';
+          thinkFold.innerHTML = '<div class="op-think-head"><span class="op-think-l"><span class="sse-dot"></span><span class="op-think-title">正在思考…</span></span><span class="op-think-chev"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span></div><div class="op-think-body"></div>';
           thinkFold.querySelector('.op-think-head').addEventListener('click', ev => {
             ev.stopPropagation();
-            const isOpen = thinkFold.classList.toggle('open');
-            const tg = thinkFold.querySelector('.op-think-tog');
-            if (tg) tg.textContent = isOpen ? '收起 ▴' : '展开 ▾';
+            const prevTop = chatEl ? chatEl.scrollTop : 0;
+            thinkFold.classList.toggle('open');
+            if (chatEl) chatEl.scrollTop = prevTop;
           });
           const thinkTitleEl = thinkFold.querySelector('.op-think-title');
           const thinkBodyEl = thinkFold.querySelector('.op-think-body');
@@ -3731,10 +3835,15 @@ async function send() {
               } else if (curEv === 'think' && evObj.text) {
                 if (!thinkStartMs) thinkStartMs = Date.now();
                 isModelOutputting = true; accThink += evObj.text; activeStreamThink = accThink; activeStreamBubble = typing; updateForceSendVisibility();
-                thinkFold.style.display = 'block';
-                thinkBodyEl.textContent = accThink;
-                statusLine.style.display = 'none';
-                if (thinkTitleEl) thinkTitleEl.textContent = '正在思考… ' + ((Date.now() - thinkStartMs) / 1000).toFixed(1) + 's';
+                if (streamMode) {
+                  thinkFold.style.display = 'block';
+                  thinkBodyEl.textContent = accThink;
+                  statusLine.style.display = 'none';
+                  if (thinkTitleEl) thinkTitleEl.textContent = '正在思考… ' + ((Date.now() - thinkStartMs) / 1000).toFixed(1) + 's';
+                } else {
+                  statusLine.style.display = 'inline-flex';
+                  stTxt.textContent = '正在思考… ' + ((Date.now() - thinkStartMs) / 1000).toFixed(1) + 's';
+                }
                 smartScroll();
               } else if (curEv === 'delta' && evObj.text) {
                 if (thinkStartMs && !thinkEndMs) {
@@ -3745,11 +3854,16 @@ async function send() {
                   if (thinkTitleEl) thinkTitleEl.textContent = '思考过程';
                 }
                 isModelOutputting = true; accText += evObj.text; activeStreamPartial = accText; activeStreamBubble = typing; updateForceSendVisibility();
-                if (typing.classList.contains('streaming-bare')) {
-                  typing.classList.remove('streaming-bare');
+                if (streamMode) {
+                  if (typing.classList.contains('streaming-bare')) {
+                    typing.classList.remove('streaming-bare');
+                  }
+                  statusLine.style.display = 'none';
+                  if (!rafId) rafId = requestAnimationFrame(pumpChars);
+                } else {
+                  statusLine.style.display = 'inline-flex';
+                  stTxt.textContent = '正在生成回复…';
                 }
-                statusLine.style.display = 'none';
-                if (!rafId) rafId = requestAnimationFrame(pumpChars);
               } else if (curEv === 'done') {
                 data = evObj;
               } else if (curEv === 'error') {
@@ -3829,6 +3943,10 @@ async function send() {
       if (data.agent) {
         agents = agents.map(x => x.id === data.agent.id ? data.agent : x);
         renderList();
+      }
+      if (data.autoCompressedCount > 0) {
+        showToast('已自动压缩早期 ' + data.autoCompressedCount + ' 条上下文');
+        try { await selectAgent(currentId, currentSessionId); } catch (e) {}
       }
     }
   } catch (e) {
@@ -5008,7 +5126,8 @@ async function loadSettings() {
 }
 function openSettings() {
   slideOpen(settingsPageEl);
-  loadSettingsData();
+  closeChannelPicker(); closePlusMenu(); closeAtList();
+  requestAnimationFrame(() => setTimeout(loadSettingsData, 40));
 }
 function loadSettingsData() { switchTab('Models'); loadChannels(); loadPrefs(); loadAbout(); }   // v1.1.42 #5：跟手进入设置时单独加载数据(不走 slideOpen 的 CSS 动画)
 function closeSettings() { slideClose(settingsPageEl); setTimeout(() => switchTab('Models', false), 240); }
@@ -5025,9 +5144,16 @@ async function loadPrefs() {
     const r = await fetch(API + '/prefs', { method: 'GET' });
     if (!r.ok) { applyTheme('light'); return; }
     const d = await r.json();
-    applyTheme(d.theme || 'light');
-    // v1.1.30 #1：主题色（字符串预设键，空/未知 → 默认蓝）。需在 applyTheme 后，依赖 currentTheme
-    currentAccent = accentPreset(d.accentColor || '').id;
+    const nextTheme = (d.theme === 'dark') ? 'dark' : 'light';
+    const nextAccent = accentPreset(d.accentColor || '').id;
+    if (nextTheme !== currentTheme || nextAccent !== currentAccent) {
+      currentAccent = nextAccent;
+      applyTheme(nextTheme);
+    } else {
+      $('themeLightBtn').className = currentTheme === 'light' ? 'on' : '';
+      $('themeDarkBtn').className = currentTheme === 'dark' ? 'on' : '';
+      renderAccentChoices();
+    }
     applyAccent(currentAccent);
     renderAccentChoices();
     // #8 个性化开关默认全开（老 prefs 里显式写 false 才关）
@@ -5463,8 +5589,9 @@ $('userProfileSwitch').addEventListener('click', () => {
 if ($('mmCopyAll')) $('mmCopyAll').addEventListener('click', () => { copyMsgText(msgMenuText()); closeMsgMenu(); });
 if ($('mmSelectCopy')) $('mmSelectCopy').addEventListener('click', () => {
   const targetBubble = msgMenuBubble;
+  const px = window._msgMenuX || 0, py = window._msgMenuY || 0;
   closeMsgMenu();
-  if (targetBubble) enterInlineSelectionMode(targetBubble);
+  if (targetBubble) enterInlineSelectionMode(targetBubble, px, py);
 });
 $('mmEdit').addEventListener('click', () => {
   $('meText').value = msgMenuText();
@@ -5974,7 +6101,7 @@ function topmostFloat() {
     isPageVisible($('skModal')) || isPageVisible($('plgModal')) || isPageVisible($('fullInputModal')) ||
     isPageVisible($('roleCenterPage')) || isPageVisible($('toolsPage')) ||
     (channelPicker && channelPicker.style.display === 'block') ||
-    isPageVisible($('notifyModal')) || isPageVisible($('toolTestModal')) || isPageVisible($('backupModal')) || isPageVisible($('wsPreviewModal')) || isPageVisible($('imgLightbox'));
+    isPageVisible($('notifyModal')) || isPageVisible($('toolTestModal')) || isPageVisible($('backupModal')) || isPageVisible($('wsPreviewModal')) || isPageVisible($('imgLightbox')) || isPageVisible($('wbModal')) || isPageVisible($('piModal')) || isPageVisible($('skModal')) || isPageVisible($('plgModal'));
 }
 function swipeLayer() {
   if (dragMode) return 'drag';
@@ -7278,13 +7405,57 @@ onHardwareBack = function() {
 // ========== v1.3.7 精修模块 ==========
 // 1) 原文直接选取复制模式 (#2)
 let _selectingBubble = null;
-function enterInlineSelectionMode(bubble) {
+function autoSelectAtPoint(bubble, x, y) {
+  if (!bubble || !window.getSelection) return false;
+  try {
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    let range = null;
+    if (x > 0 && y > 0 && document.caretRangeFromPoint) {
+      const cr = document.caretRangeFromPoint(x, y);
+      if (cr && cr.startContainer && bubble.contains(cr.startContainer) && cr.startContainer.nodeType === 3) {
+        const txt = cr.startContainer.nodeValue || '';
+        if (txt.trim().length > 0) {
+          let s = Math.max(0, Math.min(cr.startOffset, txt.length));
+          let e = s;
+          // 智能扩展至当前词/短语边界（英文按单词，中文取 2-6 字，最多不跨句）
+          while (s > 0 && !/[\s，。！？、；：,.!?;:\n]/.test(txt[s - 1]) && (cr.startOffset - s) < 6) s--;
+          while (e < txt.length && !/[\s，。！？、；：,.!?;:\n]/.test(txt[e]) && (e - s) < 10) e++;
+          if (e <= s) { s = Math.max(0, s - 2); e = Math.min(txt.length, s + 4); }
+          if (e > s) {
+            range = document.createRange();
+            range.setStart(cr.startContainer, s);
+            range.setEnd(cr.startContainer, e);
+          }
+        }
+      }
+    }
+    if (!range) {
+      const root = bubble.querySelector('.ans') || bubble;
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+      let tn = null;
+      while ((tn = walker.nextNode())) {
+        if (tn.nodeValue && tn.nodeValue.trim().length > 0) break;
+      }
+      if (tn) {
+        const len = tn.nodeValue.length;
+        range = document.createRange();
+        range.setStart(tn, 0);
+        range.setEnd(tn, Math.min(len, 8));
+      }
+    }
+    if (range) { sel.addRange(range); return true; }
+  } catch (e) {}
+  return false;
+}
+function enterInlineSelectionMode(bubble, x, y) {
   exitInlineSelectionMode();
   _selectingBubble = bubble;
   bubble.classList.add('selecting');
   if ($('selModeBar')) $('selModeBar').style.display = 'flex';
   if (window.AppBridge && window.AppBridge.setSelectionMode) window.AppBridge.setSelectionMode(true);
-  showToast('已开启原文自由选字，拖动即可选取复制');
+  setTimeout(() => { autoSelectAtPoint(bubble, x || 0, y || 0); }, 40);
+  showToast('已选中此处文字，拖动两侧手柄即可自由选取复制');
 }
 function exitInlineSelectionMode() {
   if (_selectingBubble) {
@@ -7299,9 +7470,11 @@ if ($('selModeExitBtn')) $('selModeExitBtn').addEventListener('click', exitInlin
 
 // 2) 侧边栏设置入口 (#5)
 if ($('sideSettingsBtn')) $('sideSettingsBtn').addEventListener('click', () => {
-  if (sidebarEl) sidebarEl.classList.add('collapsed');
-  syncSideScrim();
   openSettings();
+  setTimeout(() => {
+    if (sidebarEl) sidebarEl.classList.add('collapsed');
+    syncSideScrim();
+  }, 220);
 });
 
 // 3) 个性化新增开关：显示命中世界书（默认关）+ 对话自动压缩上下文（可选轮数）(#11 & #16)
@@ -7489,17 +7662,13 @@ if (chatEl) {
   }, true);
 }
 if ($('mdCancelBtn')) $('mdCancelBtn').addEventListener('click', exitMultiDeleteMode);
-if ($('mdAllBtn')) $('mdAllBtn').addEventListener('click', () => {
+if ($('mdResetBtn')) $('mdResetBtn').addEventListener('click', () => {
   if (!chatEl) return;
-  const all = Array.from(chatEl.querySelectorAll('.msg')).filter(el => !el.classList.contains('err') && !el.classList.contains('cancel-note') && messageIndexOf(el) >= 0);
-  const allSelected = all.length > 0 && all.every(el => multiDelSet.has(messageIndexOf(el)));
   multiDelSet.clear();
-  all.forEach(el => {
-    const idx = messageIndexOf(el);
-    if (!allSelected) multiDelSet.add(idx);
-    el.classList.toggle('md-on', !allSelected);
+  chatEl.querySelectorAll('.msg').forEach(el => {
+    el.classList.remove('md-on');
     const chk = el.querySelector('.md-chk');
-    if (chk) chk.textContent = !allSelected ? '✓' : '';
+    if (chk) chk.textContent = '';
   });
   updateMultiDelBar();
 });
@@ -7575,6 +7744,12 @@ onHardwareBack = function() {
   _origHwBackV138();
 };
 
+
+// ========== v1.3.9：阻断所有全屏弹窗内横向手势透传到背后滑动标签页 (#7) ==========
+document.querySelectorAll('.uni-modal, #modal').forEach(m => {
+  m.addEventListener('touchstart', ev => { ev.stopPropagation(); }, { passive: true });
+  m.addEventListener('touchmove', ev => { ev.stopPropagation(); }, { passive: true });
+});
 </script>
 </body>
 </html>

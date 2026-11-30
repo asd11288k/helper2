@@ -49,7 +49,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.3.8";
+    public static final String KERNEL_VERSION = "1.3.9";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 全面适配 Operit v2.0 内核的架构能力手册。 */
@@ -653,13 +653,41 @@ public final class LocalGateway {
                 snapshot.put("setting", a.optString("setting", ""));
                 snapshot.put("name", a.optString("name", "小助手"));
             } catch (JSONException ignored) {}
+        }
+
+        int autoCompressedCount = 0;
+        if (configStore.prefBoolean("autoCompressOn", false)) {
+            int thresholdRounds = Math.max(2, configStore.readPrefsJson().optInt("compressRounds", 12));
+            JSONArray curMsgs = snapshot.optJSONArray("messages");
+            int curLen = curMsgs == null ? 0 : curMsgs.length();
+            if (curLen >= thresholdRounds * 2 && curLen >= 6) {
+                int cCount = Math.max(2, curLen - 4);
+                try { writeSseEvent(os, "status", new JSONObject().put("text", "正在自动压缩早期上下文…")); } catch (JSONException ignored) {}
+                String autoSummary = summarizeMessagesWithLlm(curMsgs, cCount);
+                boolean applied = false;
+                synchronized (store) {
+                    applied = store.applyCompression(id, sessionId, cCount, autoSummary);
+                    if (applied) {
+                        JSONObject sAfter = store.findSession(id, sessionId);
+                        JSONArray mAfter = sAfter == null ? null : sAfter.optJSONArray("messages");
+                        if (mAfter != null) {
+                            JSONArray freshCopy = new JSONArray();
+                            for (int i = 0; i < mAfter.length(); i++) freshCopy.put(mAfter.opt(i));
+                            try { snapshot.put("messages", freshCopy); } catch (JSONException ignored) {}
+                        }
+                    }
+                }
+                if (applied) autoCompressedCount = cCount;
+            }
+        }
+        synchronized (store) {
             store.appendMessage(id, sessionId, "user", prompt);
         }
 
         String setting = snapshot.optString("setting", "");
         String agentName = snapshot.optString("name", "小助手");
         final String upPrompt = stripZeroWidth(prompt);
-        final JSONArray hist = ContextManager.prepareHistory(snapshot.optJSONArray("messages"), ContextManager.DEFAULT_MAX_HISTORY_CHARS, configStore.prefBoolean("autoCompressOn", false) ? configStore.readPrefsJson().optInt("compressRounds", 12) : 0);
+        final JSONArray hist = ContextManager.prepareHistory(snapshot.optJSONArray("messages"), ContextManager.DEFAULT_MAX_HISTORY_CHARS, 0);
 
         String effectiveChannel = (channelId.length() == 0) ? (channels == null ? "builtin" : channels.defaultId()) : channelId;
         String effectiveModel = model;
@@ -772,6 +800,7 @@ public final class LocalGateway {
             }
             if (toolTrace.length() > 0) done.put("toolCalls", toolTrace);
             if (this.lastHitWorldbooks != null && this.lastHitWorldbooks.length() > 0) done.put("hitWorldbooks", this.lastHitWorldbooks);
+            if (autoCompressedCount > 0) done.put("autoCompressedCount", autoCompressedCount);
         } catch (JSONException ignored) {}
         writeSseEvent(os, "done", done);
     }
@@ -792,6 +821,7 @@ public final class LocalGateway {
         } catch (Exception ignored) {}
     }
 
+    /** v1.3.9：对齐 Operit 记忆提炼引擎，完整保留关键事实、人名/数字/偏好、核心决策与未完成事项。 */
     private Response memorizeSession(String aid, String sid) {
         StringBuilder dialog = new StringBuilder();
         String fallbackTitle = "对话重点";
@@ -801,7 +831,7 @@ public final class LocalGateway {
             fallbackTitle = s.optString("name", "对话重点");
             JSONArray msgs = s.optJSONArray("messages");
             if (msgs == null || msgs.length() == 0) return err(400, "当前会话为空，无可提炼内容");
-            int start = Math.max(0, msgs.length() - 10);
+            int start = Math.max(0, msgs.length() - 16);
             for (int i = start; i < msgs.length(); i++) {
                 JSONObject m = msgs.optJSONObject(i);
                 if (m == null) continue;
@@ -809,7 +839,7 @@ public final class LocalGateway {
                 String c = stripZeroWidth(m.optString("content", ""))
                         .replaceAll("(?is)<(think|thinking|reasoning|thought)>[\\s\\S]*?</\\1>", "")
                         .replace('\n', ' ').trim();
-                if (c.length() > 180) c = c.substring(0, 180) + "…";
+                if (c.length() > 360) c = c.substring(0, 360) + "…";
                 if (c.length() > 0) dialog.append(r).append("：").append(c).append("\n");
             }
         }
@@ -818,8 +848,7 @@ public final class LocalGateway {
 
         String finalTitle = fallbackTitle;
         String finalContent = "";
-        String finalTags = "核心提炼";
-        // 优先调用当前默认/上次使用的 OpenAI 渠道提炼精简重点记忆
+        String finalTags = "核心记忆";
         try {
             String chId = configStore.readPrefsJson().optString("lastChannelId", channels == null ? "builtin" : channels.defaultId());
             JSONObject ch = channels == null ? null : channels.find(chId);
@@ -827,8 +856,12 @@ public final class LocalGateway {
                     && ch.optString("baseUrl", "").length() > 0 && ch.optString("model", "").length() > 0) {
                 JSONArray reqMsgs = new JSONArray();
                 reqMsgs.put(new JSONObject().put("role", "system").put("content",
-                        "你是长期记忆提炼助手。请从下面对话中只提炼值得长期记住的关键事实、用户偏好或重要结论，去除寒暄废话。"
-                        + "严格返回 JSON：{\"title\":\"不超过10字的精炼标题\",\"content\":\"1-3条简短要点，总字数不超过100字\",\"tags\":\"1-2个逗号分隔标签\"}"));
+                        "你是高精度长期记忆提炼专家（Operit 记忆架构）。请深度分析对话，绝不遗漏任何重要信息，重点提取：\n"
+                        + "1) 用户的明确偏好、习惯、身份或长期设定；\n"
+                        + "2) 关键事实、人名、地名、时间、数值、专有名词、文件路径或配置参数；\n"
+                        + "3) 已达成的核心结论、重要决定与待办事项。\n"
+                        + "去除寒暄与重复过程，只输出严格 JSON："
+                        + "{\"title\":\"不超过12字的精准主题标题\",\"content\":\"分点列出完整要点（用；或换行分隔，保留具体细节，120-260字）\",\"tags\":\"2-3个逗号分隔关键词\"}"));
                 reqMsgs.put(new JSONObject().put("role", "user").put("content", rawDialog));
                 com.helper.app.core.llm.OperitLlmClient.LlmResponse lr =
                         com.helper.app.core.llm.OperitLlmClient.chatWithTools(
@@ -852,7 +885,7 @@ public final class LocalGateway {
         } catch (Exception ignored) {}
 
         if (finalContent.length() == 0) {
-            finalContent = rawDialog.length() > 140 ? (rawDialog.substring(0, 140) + "…") : rawDialog;
+            finalContent = rawDialog.length() > 220 ? (rawDialog.substring(0, 220) + "…") : rawDialog;
         }
         JSONObject saved = memoryStore.saveMemory(finalTitle, finalContent, finalTags);
         if (saved == null) return err(400, "提炼失败");
@@ -861,27 +894,19 @@ public final class LocalGateway {
         return json(200, out);
     }
 
-
-    /** v1.3.8：立即压缩上下文（对齐 Operit SUMMARY_PROMPT 四段式摘要，保留最近 4 条原消息，其余浓缩为可视化压缩节点）。 */
-    private Response compressSession(String aid, String sid) {
+    /** v1.3.9：Operit 四段式上下文压缩核心（手动压缩与自动压缩共用，确保关键信息零丢失）。 */
+    private String summarizeMessagesWithLlm(JSONArray msgs, int compressCount) {
         StringBuilder dialog = new StringBuilder();
-        int totalMsgs = 0;
-        int compressCount = 0;
-        synchronized (store) {
-            JSONObject s = store.findSession(aid, sid);
-            if (s == null) return err(404, "session not found");
-            JSONArray msgs = s.optJSONArray("messages");
-            totalMsgs = msgs == null ? 0 : msgs.length();
-            if (totalMsgs < 4) return err(400, "当前对话消息少于 4 条，暂无需压缩");
-            compressCount = Math.max(2, totalMsgs - 4);
-            for (int i = 0; i < compressCount; i++) {
+        if (msgs != null) {
+            int limit = Math.min(compressCount, msgs.length());
+            for (int i = 0; i < limit; i++) {
                 JSONObject m = msgs.optJSONObject(i);
                 if (m == null) continue;
                 String r = "user".equals(m.optString("role", "")) ? "用户" : "助手";
                 String c = stripZeroWidth(m.optString("content", ""))
                         .replaceAll("(?is)<(think|thinking|reasoning|thought)>[\\s\\S]*?</\\1>", "")
                         .replace('\n', ' ').trim();
-                if (c.length() > 200) c = c.substring(0, 200) + "…";
+                if (c.length() > 360) c = c.substring(0, 360) + "…";
                 if (c.length() > 0) dialog.append(r).append("：").append(c).append("\n");
             }
         }
@@ -894,7 +919,12 @@ public final class LocalGateway {
                     && ch.optString("baseUrl", "").length() > 0 && ch.optString("model", "").length() > 0) {
                 JSONArray reqMsgs = new JSONArray();
                 reqMsgs.put(new JSONObject().put("role", "system").put("content",
-                        "请将以下早期对话压缩为精炼的结构化记忆摘要（不超过 220 字），分点保留：1.核心目标与背景 2.已确认的事实与结论 3.未完成事项。不要寒暄。"));
+                        "你是高精度对话上下文压缩专家（对齐 Operit 四段式摘要协议）。请将下方早期对话高保真浓缩为结构化续接摘要，绝不遗漏重要名称、数字、设定、约束条件或结论：\n"
+                        + "1. 【核心目标与背景】当前在做什么、角色或任务背景；\n"
+                        + "2. 【关键事实与偏好】已确认的具体事实、人名/数字/参数、用户偏好与雷区；\n"
+                        + "3. 【重要决策与产物】已确定的方案、结果、修改项或关键进展；\n"
+                        + "4. 【待办与未完成】尚未解决的问题或下一步计划。\n"
+                        + "要求：简洁有力、直接输出上述四段（无内容段可略过），总字数控制在 220-380 字，不要寒暄或客套。"));
                 reqMsgs.put(new JSONObject().put("role", "user").put("content", rawDialog));
                 com.helper.app.core.llm.OperitLlmClient.LlmResponse lr =
                         com.helper.app.core.llm.OperitLlmClient.chatWithTools(
@@ -907,8 +937,26 @@ public final class LocalGateway {
             }
         } catch (Exception ignored) {}
         if (summary.length() == 0) {
-            summary = rawDialog.length() > 260 ? (rawDialog.substring(0, 260) + "…") : rawDialog;
+            summary = rawDialog.length() > 320 ? (rawDialog.substring(0, 320) + "…") : rawDialog;
         }
+        return summary;
+    }
+
+    /** v1.3.9：立即压缩上下文（与自动压缩共用 Operit 四段式摘要，保留最近 4 条原消息，并留存原文折叠查看）。 */
+    private Response compressSession(String aid, String sid) {
+        JSONArray msgsCopy = new JSONArray();
+        int totalMsgs = 0;
+        int compressCount = 0;
+        synchronized (store) {
+            JSONObject s = store.findSession(aid, sid);
+            if (s == null) return err(404, "session not found");
+            JSONArray msgs = s.optJSONArray("messages");
+            totalMsgs = msgs == null ? 0 : msgs.length();
+            if (totalMsgs < 4) return err(400, "当前对话消息少于 4 条，暂无需压缩");
+            compressCount = Math.max(2, totalMsgs - 4);
+            for (int i = 0; i < compressCount; i++) msgsCopy.put(msgs.opt(i));
+        }
+        String summary = summarizeMessagesWithLlm(msgsCopy, compressCount);
         synchronized (store) {
             if (!store.applyCompression(aid, sid, compressCount, summary)) {
                 return err(500, "压缩写入失败");

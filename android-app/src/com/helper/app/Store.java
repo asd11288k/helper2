@@ -412,19 +412,40 @@ public final class Store {
         } catch (JSONException e) { return 0; }
     }
 
-    /** v1.3.8：将前 compressCount 条消息替换为一条可视化压缩摘要节点，保留最近消息不变。 */
+    /** v1.3.9：将前 compressCount 条消息替换为一条可视化压缩摘要节点，并保留 compressedOriginals 供折叠查看原文。 */
     public synchronized boolean applyCompression(String agentId, String sessionId, int compressCount, String summaryText) {
         JSONObject s1 = findSession(agentId, sessionId);
         if (s1 == null) return false;
         JSONArray ms = s1.optJSONArray("messages");
         if (ms == null || compressCount <= 0 || compressCount > ms.length()) return false;
         try {
+            JSONArray originals = new JSONArray();
+            int origTotal = 0;
+            for (int i = 0; i < compressCount; i++) {
+                JSONObject om = ms.optJSONObject(i);
+                if (om == null) continue;
+                JSONArray prevOrig = om.optJSONArray("compressedOriginals");
+                if (om.optBoolean("compressed", false) && prevOrig != null && prevOrig.length() > 0) {
+                    for (int j = 0; j < prevOrig.length(); j++) {
+                        JSONObject pm = prevOrig.optJSONObject(j);
+                        if (pm != null) { originals.put(pm); origTotal++; }
+                    }
+                } else {
+                    String oc = om.optString("content", "");
+                    originals.put(new JSONObject()
+                            .put("role", om.optString("role", "user"))
+                            .put("content", oc));
+                    origTotal++;
+                }
+            }
+            int displayCount = origTotal > 0 ? origTotal : compressCount;
             JSONArray next = new JSONArray();
             JSONObject node = new JSONObject()
                     .put("role", "assistant")
-                    .put("content", "【上下文已压缩（浓缩了 " + compressCount + " 条早期消息）】\n" + (summaryText == null ? "" : summaryText.trim()))
+                    .put("content", "【上下文已压缩（浓缩了 " + displayCount + " 条早期消息）】\n" + (summaryText == null ? "" : summaryText.trim()))
                     .put("compressed", true)
-                    .put("compressedCount", compressCount);
+                    .put("compressedCount", displayCount)
+                    .put("compressedOriginals", originals);
             next.put(node);
             for (int i = compressCount; i < ms.length(); i++) {
                 next.put(ms.opt(i));
