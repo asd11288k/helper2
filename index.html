@@ -1008,7 +1008,7 @@
   .font-seg button.on { background: var(--accent-soft) !important; border-color: var(--accent) !important; color: var(--accent) !important; }
 
   /* 表单输入框统一柔美质感 */
-  .field input, .field textarea, #chProvider, #userSetting, #poGuide, #poManual,
+  .field input, .field textarea, #chProvider, #chProviderBtn, #userSetting, #poGuide, #poManual,
   .plg-form input, .plg-form select, .plg-form textarea, .vt-field input, #mpSearch {
     border-radius: 13px !important;
     border: 1px solid rgba(15,23,42,.09) !important;
@@ -1016,7 +1016,7 @@
     padding: 10px 13px !important;
     transition: border-color .16s, box-shadow .16s, background .16s;
   }
-  body.dark .field input, body.dark .field textarea, body.dark #chProvider,
+  body.dark .field input, body.dark .field textarea, body.dark #chProvider, body.dark #chProviderBtn,
   body.dark #userSetting, body.dark #poGuide, body.dark #poManual,
   body.dark .plg-form input, body.dark .plg-form select, body.dark .plg-form textarea,
   body.dark .vt-field input, body.dark #mpSearch {
@@ -2075,7 +2075,7 @@
   /* ===== 软件统一风格提供商选择按钮与弹窗列表 ===== */
   .prov-pick-btn {
     flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    border: 1px solid var(--line); background: var(--panel2); color: var(--text);
+    border: 1px solid var(--line); background: var(--surface, var(--panel)); color: var(--text);
     border-radius: 10px; padding: 10px 12px; font-size: 14px; font-family: inherit;
     cursor: pointer; text-align: left; outline: none; transition: border-color .15s, box-shadow .15s;
   }
@@ -2089,7 +2089,8 @@
     padding: 6px 4px 2px; letter-spacing: .3px;
   }
   .prov-opt {
-    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    width: 100%; min-height: 54px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
     border: 1px solid var(--line); background: var(--panel2); color: var(--text);
     border-radius: 11px; padding: 10px 12px; cursor: pointer; font-family: inherit; text-align: left;
     transition: background .14s, border-color .14s;
@@ -4706,8 +4707,9 @@ function openProviderModal() {
       btn.type = 'button';
       const isOn = p.id === curId;
       btn.className = 'prov-opt' + (isOn ? ' on' : '');
+      const subUrl = p.baseUrl || '自定义兼容 /chat/completions 中转地址';
       btn.innerHTML = '<div style="min-width:0;flex:1"><div class="po-name">' + escHtml(p.name) + '</div>' +
-        (p.baseUrl ? '<div class="po-url">' + escHtml(p.baseUrl) + '</div>' : '') + '</div>' +
+        '<div class="po-url">' + escHtml(subUrl) + '</div></div>' +
         (isOn ? '<span class="po-chk">✓</span>' : '');
       btn.addEventListener('click', ev => {
         ev.stopPropagation();
