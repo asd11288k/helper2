@@ -387,6 +387,56 @@ public final class Store {
         } catch (JSONException e) { return false; }
     }
 
+    /** v1.3.8：批量删除多条指定下标的消息（用于多选删除模式）。 */
+    public synchronized int deleteMessages(String agentId, String sessionId, JSONArray indices) {
+        JSONObject s1 = findSession(agentId, sessionId);
+        if (s1 == null || indices == null || indices.length() == 0) return 0;
+        JSONArray ms = s1.optJSONArray("messages");
+        if (ms == null || ms.length() == 0) return 0;
+        java.util.HashSet<Integer> rm = new java.util.HashSet<Integer>();
+        for (int i = 0; i < indices.length(); i++) {
+            int idx = indices.optInt(i, -1);
+            if (idx >= 0 && idx < ms.length()) rm.add(idx);
+        }
+        if (rm.isEmpty()) return 0;
+        try {
+            JSONArray next = new JSONArray();
+            for (int i = 0; i < ms.length(); i++) {
+                if (!rm.contains(i)) next.put(ms.opt(i));
+            }
+            s1.put("messages", next);
+            JSONObject a = find(agentId);
+            if (a != null) a.put("messages", next);
+            save();
+            return rm.size();
+        } catch (JSONException e) { return 0; }
+    }
+
+    /** v1.3.8：将前 compressCount 条消息替换为一条可视化压缩摘要节点，保留最近消息不变。 */
+    public synchronized boolean applyCompression(String agentId, String sessionId, int compressCount, String summaryText) {
+        JSONObject s1 = findSession(agentId, sessionId);
+        if (s1 == null) return false;
+        JSONArray ms = s1.optJSONArray("messages");
+        if (ms == null || compressCount <= 0 || compressCount > ms.length()) return false;
+        try {
+            JSONArray next = new JSONArray();
+            JSONObject node = new JSONObject()
+                    .put("role", "assistant")
+                    .put("content", "【上下文已压缩（浓缩了 " + compressCount + " 条早期消息）】\n" + (summaryText == null ? "" : summaryText.trim()))
+                    .put("compressed", true)
+                    .put("compressedCount", compressCount);
+            next.put(node);
+            for (int i = compressCount; i < ms.length(); i++) {
+                next.put(ms.opt(i));
+            }
+            s1.put("messages", next);
+            JSONObject a = find(agentId);
+            if (a != null) a.put("messages", next);
+            save();
+            return true;
+        } catch (JSONException e) { return false; }
+    }
+
     public boolean deleteMessage(String agentId, String sessionId, int index) {
         JSONObject s1 = findSession(agentId, sessionId);
         if (s1 == null) return false;

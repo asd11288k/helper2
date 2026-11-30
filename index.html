@@ -1750,6 +1750,76 @@
     font-weight: 600 !important;
   }
 
+
+  /* ===== v1.3.8 极致统一精修 ===== */
+  /* #1：侧边栏四功能紧贴最底部 */
+  #sidebar { padding-bottom: 0 !important; }
+  #sideFoot { margin-top: auto !important; padding: 4px 8px 4px !important; gap: 1px !important; }
+  /* #3：侧边栏角色卡下方 系统/提示词插入/世界书/会话 严格等距 */
+  .rc-quick-cfg { margin: 0 !important; padding: 2px 0 !important; gap: 2px !important; }
+  .agent-sessions { gap: 2px !important; margin-top: 4px !important; }
+  /* #7：顶栏小助手与模型绝对水平居中 */
+  header { position: relative !important; }
+  .header-title {
+    position: absolute !important; left: 50% !important; transform: translateX(-50%) !important;
+    max-width: 44% !important; pointer-events: none;
+  }
+  #status { margin-left: auto !important; }
+  /* #9：上下文已压缩可视化折叠条 */
+  .comp-card {
+    align-self: stretch; margin: 4px 0 6px;
+    background: var(--accent-soft); border: 1px dashed var(--accent-border);
+    border-radius: 12px; padding: 8px 12px; font-size: 12px; color: var(--sub);
+  }
+  .comp-hd { display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-weight: 600; color: var(--accent); }
+  .comp-tog { font-size: 11px; opacity: .85; }
+  .comp-bd { display: none; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--accent-border); line-height: 1.6; white-space: pre-wrap; }
+  .comp-card.open .comp-bd { display: block; }
+  /* #10：原文选取复制不改变气泡原有外观 */
+  .msg.selecting {
+    outline: none !important;
+    background: transparent !important;
+    padding: 2px 2px 4px !important;
+    border-radius: 0 !important;
+  }
+  .msg.user.selecting {
+    background: var(--user-fill) !important;
+    padding: 10px 15px !important;
+    border-radius: 20px 20px 6px 20px !important;
+  }
+  /* #11：多选批量删除模式样式 */
+  #multiDelBar {
+    display: none; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--surface, var(--panel)); border: 1px solid var(--accent-border);
+    border-radius: 22px; padding: 8px 14px;
+    box-shadow: 0 8px 24px rgba(15,23,42,.08);
+    font-size: 13px; font-weight: 600; color: var(--text);
+  }
+  body.multi-del .msg { position: relative; padding-left: 30px !important; cursor: pointer; }
+  .md-chk {
+    position: absolute; left: 4px; top: 10px;
+    width: 18px; height: 18px; border-radius: 5px;
+    border: 1.5px solid var(--sub); background: var(--surface, var(--panel));
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 800; color: #fff;
+  }
+  .msg.md-on .md-chk { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-fill); }
+  /* #13：统一风格胶囊分段选择器（替代原生系统 select） */
+  .seg-pick { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg-pick button {
+    flex: 1; min-width: 60px; padding: 7px 10px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--panel2); color: var(--sub);
+    font-size: 12.5px; font-weight: 500; cursor: pointer; font-family: inherit; white-space: nowrap;
+  }
+  .seg-pick button.on {
+    background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 700;
+  }
+  /* #15：对话页角色卡副顶栏略微加深，与下方对话画布形成清晰层次 */
+  #chatHeader {
+    background: var(--subbar-dark, var(--subbar-bg)) !important;
+    border-bottom: 1px solid var(--accent-border) !important;
+  }
+
 </style>
 </head>
 <body>
@@ -1799,6 +1869,7 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
         </button>
         <div id="chatMoreMenu">
+          <button id="compressChatBtn" title="将早期对话浓缩为精炼摘要">🗜 立即压缩上下文</button>
           <button id="memorizeBtn" title="提炼当前对话存入长期记忆">✨ 存入长期记忆</button>
           <button id="editAgentBtn">✏️ 编辑角色卡</button>
           <div class="cm-sep"></div>
@@ -1821,6 +1892,7 @@
        <div id="bar">
          <button id="forceSendBtn" type="button">⚡ 强制发送</button>
          <div id="attachBar"></div>
+         <div id="multiDelBar"><span id="mdStat">已选 0 条</span><div style="display:flex;gap:8px"><button id="mdAllBtn" class="btn ghost small" type="button">全选</button><button id="mdCancelBtn" class="btn ghost small" type="button">取消</button><button id="mdConfirmBtn" class="btn small" type="button" style="background:#ef4444;color:#fff">删除选中</button></div></div>
          <div id="row">
             <button id="plusBtn" title="添加附件" aria-label="添加附件"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
             <!-- v1.1.20 #3：透明 textarea + 底层黄色高亮镜像层（A 方案）。
@@ -1958,13 +2030,10 @@
             <div id="autoCompressSwitch" class="switch" role="switch" aria-label="对话自动压缩上下文"></div>
           </div>
           <div id="compressRoundsRow" class="opt-row" style="display:none;padding-top:6px;border-top:none;margin-top:0">
-            <div style="font-size:13px;color:var(--sub)">压缩阈值</div>
-            <div class="font-seg" id="compressRoundsSeg">
-              <button data-r="6">6轮</button>
-              <button data-r="10">10轮</button>
-              <button data-r="15" class="on">15轮</button>
-              <button data-r="20">20轮</button>
-              <button data-r="30">30轮</button>
+            <div style="font-size:13px;color:var(--sub)">超过多少轮开始压缩</div>
+            <div style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0">
+              <input id="compressRoundsInput" type="number" min="2" max="200" value="15" style="width:68px;text-align:center;padding:6px 8px;border-radius:10px;border:1px solid var(--accent-border);background:var(--accent-soft);color:var(--text);font-size:13.5px;font-weight:600" />
+              <span style="font-size:13px;color:var(--sub)">轮</span>
             </div>
           </div>
         </div>
@@ -1976,7 +2045,7 @@
           <div class="tip">简单对话助手</div>
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper2</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
-          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.3.7</span></div>
+          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.3.8</span></div>
           
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
@@ -2357,7 +2426,7 @@
     <div class="modal-box">
       <h3 id="wbModalTitle">新建世界书</h3>
       <div class="field"><label>名称</label><input id="wbName" placeholder="如：赛博世界设定" /></div>
-      <div class="field"><label>位置</label><select id="wbPosition" style="flex:1;min-width:0"><option value="after_char">角色设定后（默认）</option><option value="before_char">角色设定前</option><option value="after_sys">系统提示词后</option></select></div>
+      <div class="field" style="align-items:center"><label style="padding-top:0">位置</label><input type="hidden" id="wbPosition" value="after_char" /><div class="seg-pick" data-for="wbPosition"><button type="button" data-v="after_char" class="on">设定后</button><button type="button" data-v="before_char">设定前</button><button type="button" data-v="after_sys">系统后</button></div></div>
       <div class="field"><label>关键词</label><input id="wbKeywords" placeholder="主关键词（逗号分隔）" /></div>
       <div class="field"><label>次级词</label><input id="wbSecKeywords" placeholder="可选：需同时命中才触发" /></div>
       <div style="display:flex;gap:8px">
@@ -2403,12 +2472,12 @@
     <div class="modal-box">
       <h3>新建插件</h3>
       <div class="field"><label>名称</label><input id="plgmName" placeholder="如：天气查询 / 摘要规范" /></div>
-      <div class="field"><label>类型</label><select id="plgmType" style="flex:1;min-width:0"><option value="prompt_hook">提示词钩子</option><option value="http_tool">自定义 HTTP 工具</option></select></div>
+      <div class="field" style="align-items:center"><label style="padding-top:0">类型</label><input type="hidden" id="plgmType" value="prompt_hook" /><div class="seg-pick" data-for="plgmType"><button type="button" data-v="prompt_hook" class="on">提示词钩子</button><button type="button" data-v="http_tool">HTTP 工具</button></div></div>
       <div class="field"><label>描述</label><input id="plgmDesc" placeholder="简短描述（可选）" /></div>
       <div id="plgmHookBox" class="field"><label>内容</label><textarea id="plgmContent" rows="4" placeholder="提示词注入内容…"></textarea></div>
       <div id="plgmHttpBox" style="display:none;flex-direction:column;gap:8px">
         <div class="field"><label>ID</label><input id="plgmToolId" placeholder="英文工具 ID，如 get_weather" /></div>
-        <div class="field"><label>方法</label><select id="plgmMethod" style="flex:1;min-width:0"><option value="GET">GET</option><option value="POST">POST</option></select></div>
+        <div class="field" style="align-items:center"><label style="padding-top:0">方法</label><input type="hidden" id="plgmMethod" value="GET" /><div class="seg-pick" data-for="plgmMethod"><button type="button" data-v="GET" class="on">GET</button><button type="button" data-v="POST">POST</button></div></div>
         <div class="field"><label>URL</label><input id="plgmUrl" placeholder="https://..." /></div>
       </div>
       <div class="frow">
@@ -2634,8 +2703,14 @@ function applyAccent(id) {
   const bgTop     = dark ? mixHex('#0a0f1c', color, 0.06) : mixHex('#fbfcff', color, 0.04);
   const bgBot     = dark ? mixHex('#0e1628', color, 0.09) : mixHex('#f3f5fb', color, 0.06);
   st.setProperty('--accent-deep', accentDeep);
+  const subbarDark = dark ? mixHex(bgTop, '#000000', 0.24) : mixHex(bgTop, '#0f172a', 0.048);
   st.setProperty('--header-bg', headerTop);
-  if (window.AppBridge && window.AppBridge.setBars) { requestAnimationFrame(() => { window.AppBridge.setBars(currentTheme, headerTop); }); }
+  st.setProperty('--subbar-dark', subbarDark);
+  const hdrEl = document.querySelector('header');
+  if (hdrEl) { hdrEl.style.background = headerTop; void hdrEl.offsetHeight; }
+  if (window.AppBridge && window.AppBridge.setBars) {
+    window.AppBridge.setBars(currentTheme, headerTop);
+  }
   const surface   = dark ? mixHex('#121c30', color, 0.08) : mixHex('#ffffff', color, 0.03);
   st.setProperty('--surface', surface);
   st.setProperty('--panel', surface);
@@ -2913,6 +2988,8 @@ function bindLongPress(d) {
   if (!d || d._longPressBound || String(d.className).indexOf('err') >= 0) return;
   d._longPressBound = true;
   d.addEventListener('touchstart', (ev) => {
+    if (typeof _selectingBubble !== 'undefined' && _selectingBubble) return;
+    if (typeof multiDelMode !== 'undefined' && multiDelMode) return;
     if (window.getSelection) { try { window.getSelection().removeAllRanges(); } catch (e) {} }
     const t = ev.touches && ev.touches[0];
     const x = t ? t.clientX : 0, y = t ? t.clientY : 0;
@@ -2925,6 +3002,7 @@ function bindLongPress(d) {
   d.addEventListener('touchmove', clearLongPress);
   d.addEventListener('touchcancel', clearLongPress);
   d.addEventListener('contextmenu', (ev) => {
+    if (typeof _selectingBubble !== 'undefined' && _selectingBubble) return;
     ev.preventDefault();
     const idx = messageIndexOf(d);
     if (idx >= 0) openMsgMenu(d, idx, 0, 0);
@@ -3069,22 +3147,20 @@ async function saveMsgEdit() {
 }
 function addTyping() {
   const d = document.createElement('div');
-  d.className = 'msg ai typing';
-  // #6 先「接收中...」；不再用固定 260ms 定时假装思考，
-  // 由请求真正发出（fetch 已调用）这一事件切到「思考中」并走实时秒数。
-  d.textContent = '接收中...';
+  d.className = 'msg ai streaming-bare';
+  d.innerHTML = '<div class="op-status-line"><span class="sse-dot"></span><span class="sse-txt">正在连接…</span></div>';
   chatEl.appendChild(d);
   scrollBottom();
   return d;
 }
 function startThinkingTimer(d, t0) {
-  d.innerHTML = '思考中 <span class="secs">0s</span><span>.</span><span>.</span><span>.</span>';
+  d.className = 'msg ai streaming-bare';
+  d.innerHTML = '<div class="op-status-line"><span class="sse-dot"></span><span class="sse-txt">正在连接… <span class="secs">0s</span></span></div>';
   typingTimer = setInterval(() => {
     if (!d.parentNode) { stopTypingTimer(); return; }
     const el = d.querySelector('.secs');
-    // v1.1.29：思考中耗时由 0.1s 改为精确到 1s（取整秒，未满 1s 显 0s）。
     if (el) el.textContent = Math.floor((Date.now() - t0) / 1000) + 's';
-  }, 100);
+  }, 250);
 }
 function stopTypingTimer() { if (typingTimer) { clearInterval(typingTimer); typingTimer = null; } }
 async function checkHealth() {
@@ -3233,7 +3309,22 @@ async function selectAgent(id, sid) {
       if (m.role === 'user') {
         d = addMsg(m.content || '', 'user');
       } else {
-        const cleanRaw = String(m.content || '').replace(/\n*（系统记录：[\s\S]*$/, '').trim();
+        const rawStr = String(m.content || '');
+        if (m.compressed || rawStr.indexOf('【上下文已压缩') === 0) {
+          const cDiv = document.createElement('div');
+          cDiv.className = 'comp-card';
+          const nlIdx = rawStr.indexOf('\n');
+          const titleLine = nlIdx > 0 ? rawStr.slice(0, nlIdx).replace(/[【】]/g, '') : '上下文已压缩';
+          const bodyTxt = nlIdx > 0 ? rawStr.slice(nlIdx + 1).trim() : rawStr;
+          cDiv.innerHTML = '<div class="comp-hd"><span>🗜 ' + escHtml(titleLine) + '</span><span class="comp-tog">查看摘要 ▾</span></div><div class="comp-bd">' + escHtml(bodyTxt) + '</div>';
+          cDiv.querySelector('.comp-hd').addEventListener('click', () => {
+            const o = cDiv.classList.toggle('open');
+            cDiv.querySelector('.comp-tog').textContent = o ? '收起 ▴' : '查看摘要 ▾';
+          });
+          chatEl.appendChild(cDiv);
+          return;
+        }
+        const cleanRaw = rawStr.replace(/\n*（系统记录：[\s\S]*$/, '').trim();
         const wasCanceled = !!m.interrupted || String(m.content || '').indexOf('（系统记录：') >= 0;
         if (cleanRaw) {
           d = document.createElement('div');
@@ -5413,7 +5504,7 @@ if ($('mmRegen')) $('mmRegen').addEventListener('click', async () => {
   } catch (e) { showToast('重新生成失败'); }
 });
 $('mmDel').addEventListener('click', () => {
-  const idx = msgMenuIdx; closeMsgMenu(); deleteHistoryMessage(idx);
+  const idx = msgMenuIdx; closeMsgMenu(); enterMultiDeleteMode(idx);
 });
 $('meCancel').addEventListener('click', () => { $('msgEdit').style.display = 'none'; });
 $('meSave').addEventListener('click', saveMsgEdit);
@@ -5956,8 +6047,8 @@ document.addEventListener('touchmove', (ev) => {
   }
   const W = winW();
   if (swLayer === 'chat') {
-    if (dx > 0) { swKind = 'list'; sidebarPreviewW(dx); }                       // 右滑拉列表(width)
-    else { if (swKind !== 'setIn') { swKind = 'setIn'; switchTab('Models', false); dragPeekPage(settingsPageEl); } setX(settingsPageEl, Math.max(0, W + dx)); } // 左滑设置推进来
+    if (dx > 0) { swKind = 'list'; sidebarPreviewW(dx); }
+    else { swKind = 'none'; return; }
   } else if (swLayer === 'list') {
     swKind = 'list'; sidebarPreviewW(SIDEBAR_W + dx);                           // 左滑收列表
   } else if (swLayer === 'settings') {
@@ -6007,8 +6098,13 @@ const swipeEnd = (ev) => {
       if (dx >= TH) settleX(settingsPageEl, winW(), function () { settingsPageEl.style.display = 'none'; clearX(settingsPageEl); switchTab('Models', false); });
       else settleX(settingsPageEl, 0, function () { clearX(settingsPageEl); });
     }
-  } else if (el) { // 覆盖页退出回上层（从设置进入的 promptOverride/logs 关闭回设置页，不拉出侧栏）
+  } else if (el) {
     if (kind === 'pageOut' && dx >= TH) {
+      if (lay === 'user' && $('userSetting') && $('userSetting').value !== _userSettingSnap) {
+        dragSettleOut(el, false);
+        tryCloseUserPageGuarded();
+        return;
+      }
       dragSettleOut(el, true);
       if (lay !== 'promptOverride' && lay !== 'logs' && lay !== 'wsFiles') sidebarSetOpen(true);
     } else dragSettleOut(el, false);
@@ -7011,6 +7107,10 @@ function syncSideScrim() {
   sc.classList.toggle('show', !sidebarEl.classList.contains('collapsed'));
 }
 if ($('sideScrim')) $('sideScrim').addEventListener('click', () => {
+  if (typeof sdelDisarm === 'function' && sdelDisarm) {
+    sdelDisarm();
+    return;
+  }
   if (sidebarEl) sidebarEl.classList.add('collapsed');
   syncSideScrim();
 });
@@ -7282,6 +7382,197 @@ onHardwareBack = function() {
   if (_selectingBubble) { exitInlineSelectionMode(); return; }
   if ($('userPage') && $('userPage').style.display === 'flex') { tryCloseUserPageGuarded(); return; }
   _origHwBackV137();
+};
+
+
+// ========== v1.3.8 完整交互模块 ==========
+// 1) 自由填写压缩轮数 (#2)
+if ($('compressRoundsInput')) {
+  $('compressRoundsInput').value = String(compressRoundsVal || 15);
+  $('compressRoundsInput').addEventListener('change', () => {
+    let v = parseInt($('compressRoundsInput').value, 10);
+    if (isNaN(v) || v < 2) v = 2;
+    if (v > 200) v = 200;
+    compressRoundsVal = v;
+    $('compressRoundsInput').value = String(v);
+    fetch(API + '/prefs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ compressRounds: v }) }).catch(() => {});
+  });
+}
+const _origSyncV137 = syncV137Switches;
+syncV137Switches = function() {
+  _origSyncV137();
+  if ($('compressRoundsInput')) $('compressRoundsInput').value = String(compressRoundsVal || 15);
+};
+
+// 2) 立即压缩上下文 (#9)
+if ($('compressChatBtn')) $('compressChatBtn').addEventListener('click', async () => {
+  if (!currentId || busy) return;
+  closeChatMore();
+  showToast('正在压缩早期对话上下文…');
+  try {
+    const r = await fetch(API + '/agents/' + currentId + '/compress', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId: currentSessionId })
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) { showToast(d.error || '当前对话太短，暂无需压缩'); return; }
+    await selectAgent(currentId, currentSessionId);
+    showToast('已压缩前 ' + (d.compressedCount || 0) + ' 条早期消息');
+  } catch (e) { showToast('压缩失败：' + (e && e.message ? e.message : e)); }
+});
+
+// 3) 选取复制后自动退出选字模式 (#10)
+document.addEventListener('copy', () => {
+  if (_selectingBubble) {
+    setTimeout(() => { exitInlineSelectionMode(); showToast('已复制选中文字'); }, 120);
+  }
+});
+
+// 4) 多选批量删除消息模式 (#11)
+let multiDelMode = false;
+let multiDelSet = new Set();
+function updateMultiDelBar() {
+  if ($('mdStat')) $('mdStat').textContent = '已选 ' + multiDelSet.size + ' 条';
+}
+function enterMultiDeleteMode(initialIdx) {
+  multiDelMode = true;
+  multiDelSet = new Set();
+  if (initialIdx >= 0) multiDelSet.add(initialIdx);
+  document.body.classList.add('multi-del');
+  if ($('row')) $('row').style.display = 'none';
+  if ($('multiDelBar')) $('multiDelBar').style.display = 'flex';
+  if (chatEl) {
+    chatEl.querySelectorAll('.msg').forEach(el => {
+      if (el.classList.contains('err') || el.classList.contains('cancel-note')) return;
+      const idx = messageIndexOf(el);
+      if (idx < 0) return;
+      if (!el.querySelector('.md-chk')) {
+        const chk = document.createElement('span');
+        chk.className = 'md-chk';
+        el.insertBefore(chk, el.firstChild);
+      }
+      const checked = multiDelSet.has(idx);
+      el.classList.toggle('md-on', checked);
+      el.querySelector('.md-chk').textContent = checked ? '✓' : '';
+    });
+  }
+  updateMultiDelBar();
+}
+function exitMultiDeleteMode() {
+  multiDelMode = false;
+  multiDelSet.clear();
+  document.body.classList.remove('multi-del');
+  if ($('row')) $('row').style.display = '';
+  if ($('multiDelBar')) $('multiDelBar').style.display = 'none';
+  if (chatEl) {
+    chatEl.querySelectorAll('.msg').forEach(el => {
+      el.classList.remove('md-on');
+      const chk = el.querySelector('.md-chk');
+      if (chk) chk.remove();
+    });
+  }
+}
+if (chatEl) {
+  chatEl.addEventListener('click', ev => {
+    if (!multiDelMode) return;
+    const msg = ev.target && ev.target.closest ? ev.target.closest('.msg') : null;
+    if (!msg || msg.classList.contains('err') || msg.classList.contains('cancel-note')) return;
+    ev.stopPropagation();
+    const idx = messageIndexOf(msg);
+    if (idx < 0) return;
+    if (multiDelSet.has(idx)) multiDelSet.delete(idx); else multiDelSet.add(idx);
+    const on = multiDelSet.has(idx);
+    msg.classList.toggle('md-on', on);
+    const chk = msg.querySelector('.md-chk');
+    if (chk) chk.textContent = on ? '✓' : '';
+    updateMultiDelBar();
+  }, true);
+}
+if ($('mdCancelBtn')) $('mdCancelBtn').addEventListener('click', exitMultiDeleteMode);
+if ($('mdAllBtn')) $('mdAllBtn').addEventListener('click', () => {
+  if (!chatEl) return;
+  const all = Array.from(chatEl.querySelectorAll('.msg')).filter(el => !el.classList.contains('err') && !el.classList.contains('cancel-note') && messageIndexOf(el) >= 0);
+  const allSelected = all.length > 0 && all.every(el => multiDelSet.has(messageIndexOf(el)));
+  multiDelSet.clear();
+  all.forEach(el => {
+    const idx = messageIndexOf(el);
+    if (!allSelected) multiDelSet.add(idx);
+    el.classList.toggle('md-on', !allSelected);
+    const chk = el.querySelector('.md-chk');
+    if (chk) chk.textContent = !allSelected ? '✓' : '';
+  });
+  updateMultiDelBar();
+});
+if ($('mdConfirmBtn')) $('mdConfirmBtn').addEventListener('click', async () => {
+  if (!multiDelSet.size) { showToast('请先选择要删除的消息'); return; }
+  const ok = await askConfirm('确定删除已选中的 ' + multiDelSet.size + ' 条消息吗？', '删除', '取消');
+  if (!ok) return;
+  const indices = Array.from(multiDelSet);
+  try {
+    const r = await fetch(API + '/agents/' + currentId + '/messages/batch_delete', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId: currentSessionId, indices })
+    });
+    if (r.ok) {
+      exitMultiDeleteMode();
+      await selectAgent(currentId, currentSessionId);
+      showToast('已删除 ' + indices.length + ' 条消息');
+    }
+  } catch (e) { showToast('批量删除失败'); }
+});
+
+// 5) 软件统一风格胶囊选择器 .seg-pick（彻底替代系统原生 select 下拉框）(#13)
+function syncSegPick(inputId) {
+  const inp = $(inputId);
+  const box = document.querySelector('.seg-pick[data-for="' + inputId + '"]');
+  if (!inp || !box) return;
+  const v = inp.value;
+  box.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.getAttribute('data-v') === v));
+}
+document.querySelectorAll('.seg-pick').forEach(box => {
+  const targetId = box.getAttribute('data-for');
+  box.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const inp = $(targetId); if (!inp) return;
+      inp.value = btn.getAttribute('data-v') || '';
+      syncSegPick(targetId);
+      if (targetId === 'plgmType') {
+        const isHttp = inp.value === 'http_tool';
+        if ($('plgmHookBox')) $('plgmHookBox').style.display = isHttp ? 'none' : 'flex';
+        if ($('plgmHttpBox')) $('plgmHttpBox').style.display = isHttp ? 'flex' : 'none';
+      }
+    });
+  });
+});
+// 打开世界书/插件弹窗时同步胶囊高亮
+['wbModal', 'plgModal'].forEach(mid => {
+  const el = $(mid);
+  if (el && typeof MutationObserver !== 'undefined') {
+    new MutationObserver(() => {
+      if (el.style.display === 'flex') { syncSegPick('wbPosition'); syncSegPick('plgmType'); syncSegPick('plgmMethod'); }
+    }).observe(el, { attributes: true, attributeFilter: ['style'] });
+  }
+});
+
+// 6) 每次点开 用户 / 角色卡 / 工具 / 设置 自动回到顶部 (#14)
+function resetScrollTops(ids) {
+  ids.forEach(id => { const el = $(id); if (el) el.scrollTop = 0; });
+}
+const _origOpenUserV138 = openUserPage;
+openUserPage = function() { _origOpenUserV138(); resetScrollTops(['userBody']); };
+const _origOpenToolsV138 = openTools;
+openTools = function() { _origOpenToolsV138(); resetScrollTops(['tTabTools', 'tTabSkills', 'tTabPlugins']); };
+const _origOpenSettingsV138 = openSettings;
+openSettings = function() { _origOpenSettingsV138(); resetScrollTops(['tabModels', 'tabPersonal', 'tabAbout']); };
+if ($('roleCenterBtn')) $('roleCenterBtn').addEventListener('click', () => {
+  resetScrollTops(['rTabCards', 'rTabWorldbooks', 'rTabInserts']);
+});
+
+// 物理返回键支持退出多选删除模式
+const _origHwBackV138 = onHardwareBack;
+onHardwareBack = function() {
+  if (multiDelMode) { exitMultiDeleteMode(); return; }
+  _origHwBackV138();
 };
 
 </script>

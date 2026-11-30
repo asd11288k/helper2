@@ -49,7 +49,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.3.7";
+    public static final String KERNEL_VERSION = "1.3.8";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 全面适配 Operit v2.0 内核的架构能力手册。 */
@@ -861,6 +861,64 @@ public final class LocalGateway {
         return json(200, out);
     }
 
+
+    /** v1.3.8：立即压缩上下文（对齐 Operit SUMMARY_PROMPT 四段式摘要，保留最近 4 条原消息，其余浓缩为可视化压缩节点）。 */
+    private Response compressSession(String aid, String sid) {
+        StringBuilder dialog = new StringBuilder();
+        int totalMsgs = 0;
+        int compressCount = 0;
+        synchronized (store) {
+            JSONObject s = store.findSession(aid, sid);
+            if (s == null) return err(404, "session not found");
+            JSONArray msgs = s.optJSONArray("messages");
+            totalMsgs = msgs == null ? 0 : msgs.length();
+            if (totalMsgs < 4) return err(400, "当前对话消息少于 4 条，暂无需压缩");
+            compressCount = Math.max(2, totalMsgs - 4);
+            for (int i = 0; i < compressCount; i++) {
+                JSONObject m = msgs.optJSONObject(i);
+                if (m == null) continue;
+                String r = "user".equals(m.optString("role", "")) ? "用户" : "助手";
+                String c = stripZeroWidth(m.optString("content", ""))
+                        .replaceAll("(?is)<(think|thinking|reasoning|thought)>[\\s\\S]*?</\\1>", "")
+                        .replace('\n', ' ').trim();
+                if (c.length() > 200) c = c.substring(0, 200) + "…";
+                if (c.length() > 0) dialog.append(r).append("：").append(c).append("\n");
+            }
+        }
+        String rawDialog = dialog.toString().trim();
+        String summary = "";
+        try {
+            String chId = configStore.readPrefsJson().optString("lastChannelId", channels == null ? "builtin" : channels.defaultId());
+            JSONObject ch = channels == null ? null : channels.find(chId);
+            if (ch != null && ch.optBoolean("enabled", true) && !"builtin".equals(ch.optString("id", ""))
+                    && ch.optString("baseUrl", "").length() > 0 && ch.optString("model", "").length() > 0) {
+                JSONArray reqMsgs = new JSONArray();
+                reqMsgs.put(new JSONObject().put("role", "system").put("content",
+                        "请将以下早期对话压缩为精炼的结构化记忆摘要（不超过 220 字），分点保留：1.核心目标与背景 2.已确认的事实与结论 3.未完成事项。不要寒暄。"));
+                reqMsgs.put(new JSONObject().put("role", "user").put("content", rawDialog));
+                com.helper.app.core.llm.OperitLlmClient.LlmResponse lr =
+                        com.helper.app.core.llm.OperitLlmClient.chatWithTools(
+                                ch.optString("baseUrl", ""), ch.optString("apiKey", ""),
+                                pickChannelModel(ch, configStore.readPrefsJson().optString("lastModel", "")),
+                                reqMsgs, null, "");
+                if (lr != null && lr.ok && lr.content != null && lr.content.trim().length() > 0) {
+                    summary = lr.content.trim();
+                }
+            }
+        } catch (Exception ignored) {}
+        if (summary.length() == 0) {
+            summary = rawDialog.length() > 260 ? (rawDialog.substring(0, 260) + "…") : rawDialog;
+        }
+        synchronized (store) {
+            if (!store.applyCompression(aid, sid, compressCount, summary)) {
+                return err(500, "压缩写入失败");
+            }
+        }
+        try {
+            return json(200, new JSONObject().put("ok", true).put("compressedCount", compressCount).put("summary", summary));
+        } catch (JSONException e) { return err(500, e.getMessage()); }
+    }
+
     private Response workspaceFilesRoute(String method, Map<String, String> query) {
         if (!"GET".equals(method)) return err(405, "method not allowed");
         try {
@@ -1251,6 +1309,16 @@ public final class LocalGateway {
         if (mi > 0) {
             String aid = rest.substring(0, mi);
             String idxStr = rest.substring(mi + "/messages/".length());
+            if ("POST".equals(method) && "batch_delete".equals(idxStr)) {
+                JSONObject bd = parse(body);
+                String bsid = bd == null ? "" : bd.optString("sessionId", "");
+                JSONArray idxs = bd == null ? null : bd.optJSONArray("indices");
+                synchronized (store) {
+                    int cnt = store.deleteMessages(aid, bsid, idxs);
+                    try { return json(200, new JSONObject().put("ok", true).put("deleted", cnt)); }
+                    catch (JSONException e) { return err(500, e.getMessage()); }
+                }
+            }
             if ("POST".equals(method) && idxStr.endsWith("/truncate")) {
                 String numStr = idxStr.substring(0, idxStr.length() - "/truncate".length());
                 int tIdx;
@@ -1342,6 +1410,13 @@ public final class LocalGateway {
             JSONObject d = parse(body);
             String sid = d == null ? "" : d.optString("sessionId", "");
             return memorizeSession(id, sid);
+        }
+        if (rest.endsWith("/compress")) {
+            if (!"POST".equals(method)) return err(405, "method not allowed");
+            String id = rest.substring(0, rest.length() - "/compress".length());
+            JSONObject d = parse(body);
+            String sid = d == null ? "" : d.optString("sessionId", "");
+            return compressSession(id, sid);
         }
         if (rest.endsWith("/chat")) {
             if (!"POST".equals(method)) return err(405, "method not allowed");
