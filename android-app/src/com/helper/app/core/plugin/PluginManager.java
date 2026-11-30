@@ -219,7 +219,7 @@ public final class PluginManager {
         conn.setRequestMethod(p.httpMethod);
         conn.setConnectTimeout(10000);
         conn.setReadTimeout(20000);
-        conn.setRequestProperty("User-Agent", "Helper-Operit-Core/2.0");
+        conn.setRequestProperty("User-Agent", "Helper-Core/2.0");
         if ("POST".equals(p.httpMethod)) {
             conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");

@@ -49,15 +49,15 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.4.1";
+    public static final String KERNEL_VERSION = "1.4.2";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
-    /** 全面适配 Operit v2.0 内核的架构能力手册。 */
+    /** 内置引擎架构能力手册。 */
     public static String manual() {
         return OperitPromptTemplates.appManual();
     }
 
-    /** 全面适配 Operit v2.0 内核的全局指南。 */
+    /** 全局系统指南。 */
     public static String guideRules() {
         return OperitPromptTemplates.coreGuide();
     }
@@ -140,7 +140,7 @@ public final class LocalGateway {
         this.pluginManager = new PluginManager(dataDir, this.logger);
         this.pluginManager.syncToKernel(this.promptEngine, this.toolRegistry);
 
-        this.logger.info("GATEWAY", "Operit kernel initialized: " + KERNEL_VERSION
+        this.logger.info("GATEWAY", "Helper kernel initialized: " + KERNEL_VERSION
                 + " (tools=" + this.toolRegistry.count()
                 + ", plugins=" + this.pluginManager.count() + ")");
     }
@@ -365,7 +365,7 @@ public final class LocalGateway {
             JSONObject o = new JSONObject();
             try {
                 o.put("kernelVersion", KERNEL_VERSION)
-                 .put("architecture", "operit-inspired-java-core")
+                 .put("architecture", "helper-java-core")
                  .put("toolsCount", toolRegistry.count())
                  .put("pluginsCount", pluginManager.count())
                  .put("enabledPluginsCount", pluginManager.enabledCount())
@@ -829,7 +829,7 @@ public final class LocalGateway {
         } catch (Exception ignored) {}
     }
 
-    /** v1.3.9：对齐 Operit 记忆提炼引擎，完整保留关键事实、人名/数字/偏好、核心决策与未完成事项。 */
+    /** 记忆提炼引擎，完整保留关键事实、人名/数字/偏好、核心决策与未完成事项。 */
     private Response memorizeSession(String aid, String sid) {
         StringBuilder dialog = new StringBuilder();
         String fallbackTitle = "对话重点";
@@ -864,7 +864,7 @@ public final class LocalGateway {
                     && ch.optString("baseUrl", "").length() > 0 && ch.optString("model", "").length() > 0) {
                 JSONArray reqMsgs = new JSONArray();
                 reqMsgs.put(new JSONObject().put("role", "system").put("content",
-                        "你是高精度长期记忆提炼专家（Operit 记忆架构）。请深度分析对话，绝不遗漏任何重要信息，重点提取：\n"
+                        "你是高精度长期记忆提炼专家。请深度分析对话，绝不遗漏任何重要信息，重点提取：\n"
                         + "1) 用户的明确偏好、习惯、身份或长期设定；\n"
                         + "2) 关键事实、人名、地名、时间、数值、专有名词、文件路径或配置参数；\n"
                         + "3) 已达成的核心结论、重要决定与待办事项。\n"
@@ -902,7 +902,7 @@ public final class LocalGateway {
         return json(200, out);
     }
 
-    /** v1.3.9：Operit 四段式上下文压缩核心（手动压缩与自动压缩共用，确保关键信息零丢失）。 */
+    /** 四段式上下文压缩核心（手动压缩与自动压缩共用，确保关键信息零丢失）。 */
     private String summarizeMessagesWithLlm(JSONArray msgs, int compressCount) {
         StringBuilder dialog = new StringBuilder();
         if (msgs != null) {
@@ -927,7 +927,7 @@ public final class LocalGateway {
                     && ch.optString("baseUrl", "").length() > 0 && ch.optString("model", "").length() > 0) {
                 JSONArray reqMsgs = new JSONArray();
                 reqMsgs.put(new JSONObject().put("role", "system").put("content",
-                        "你是高精度对话上下文压缩专家（对齐 Operit 四段式摘要协议）。请将下方早期对话高保真浓缩为结构化续接摘要，绝不遗漏重要名称、数字、设定、约束条件或结论：\n"
+                        "你是高精度对话上下文压缩专家（四段式摘要协议）。请将下方早期对话高保真浓缩为结构化续接摘要，绝不遗漏重要名称、数字、设定、约束条件或结论：\n"
                         + "1. 【核心目标与背景】当前在做什么、角色或任务背景；\n"
                         + "2. 【关键事实与偏好】已确认的具体事实、人名/数字/参数、用户偏好与雷区；\n"
                         + "3. 【重要决策与产物】已确定的方案、结果、修改项或关键进展；\n"
@@ -950,7 +950,7 @@ public final class LocalGateway {
         return summary;
     }
 
-    /** v1.3.9：立即压缩上下文（与自动压缩共用 Operit 四段式摘要，保留最近 4 条原消息，并留存原文折叠查看）。 */
+    /** 立即压缩上下文（与自动压缩共用四段式摘要，保留最近 4 条原消息，并留存原文折叠查看）。 */
     private Response compressSession(String aid, String sid) {
         JSONArray msgsCopy = new JSONArray();
         int totalMsgs = 0;

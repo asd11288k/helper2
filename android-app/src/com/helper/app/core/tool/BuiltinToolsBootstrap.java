@@ -205,7 +205,7 @@ public final class BuiltinToolsBootstrap {
         registry.register(
                 new ToolDefinition(
                         "read_logs", "查看运行日志", "system",
-                        "读取应用最近脱敏后的内核运行日志（排查报错、中断原因与工具执行记录，对齐 Operit）",
+                        "读取应用最近脱敏后的内核运行日志（排查报错、中断原因与工具执行记录）",
                         "{\"limit\":40,\"level\":\"\",\"keyword\":\"\"}",
                         ToolDefinition.PERM_AUTO),
                 new ToolExecutor() {

@@ -398,7 +398,7 @@
   #inputWrap:focus-within { box-shadow: 0 0 0 3px rgba(59,130,246,.12); }
   /* 彻底消灭「框套框」：正文尚未吐出前，气泡透明无边框无阴影，直接融入聊天背景 */
   .msg.ai.streaming-bare { background: transparent !important; border: none !important; box-shadow: none !important; padding: 4px 2px !important; }
-  /* Operit 风格极简左竖线状态与工具时间轴 */
+  /* 风格极简左竖线状态与工具时间轴 */
   .op-flow { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
   .op-status-line { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--sub); padding: 2px 0; }
   .op-step { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: var(--sub); padding-left: 10px; border-left: 2px solid var(--line); line-height: 1.5; }
@@ -448,7 +448,7 @@
   #inputWrap { border: none !important; background: transparent !important; box-shadow: none !important; }
   #plusBtn, #channelTrigger { border-radius: 50% !important; border: none !important; background: var(--panel2) !important; }
   #send { border-radius: 999px !important; padding: 0 16px !important; font-weight: 600; }
-  /* 6) 傻瓜式可视化工具测试卡 + Operit 终端风格日志 */
+  /* 6) 傻瓜式可视化工具测试卡 + 终端风格日志 */
   .vt-field { margin: 8px 0; }
   .vt-field label { display: block; font-size: 12px; font-weight: 600; color: var(--sub); margin-bottom: 4px; }
   .vt-field input { width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); color: var(--text); font-size: 14px; }
@@ -515,7 +515,7 @@
     text-overflow: ellipsis; max-width: 62%; }
   .pr-detail { display: none; margin-top: 8px; }
   .pr-item.open > .pr-detail { display: block; }   /* v1.1.27 #2：改直接子选择器，避免外层展开时强制点亮内部所有子条（导致历史子条默认展开且收不回） */
-  /* v2.0 Operit 风格提示词检视器与日志视图 */
+  /* v2.0 风格提示词检视器与日志视图 */
   .pv-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
   .pv-stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
   .pv-stat .k { font-size: 11px; color: var(--sub); display: block; }
@@ -703,7 +703,7 @@
   #channelPicker .pk-models.open { display: block; margin: 2px 0 6px 8px;
     border-left: 2px solid var(--line); padding-left: 4px; }
 
-  /* ===== v1.2.8 全页面唯美美学大升级（主题色全域适配 + 零黄色高亮 + Operit 置顶思考条） ===== */
+  /* ===== v1.2.8 全页面唯美美学大升级（主题色全域适配 + 零黄色高亮 + 置顶思考条） ===== */
   :root {
     --accent-soft: rgba(59,130,246,.08);
     --accent-soft2: rgba(59,130,246,.14);
@@ -818,7 +818,7 @@
     color: var(--user-text);
   }
 
-  /* 3) Operit 风格置顶思考条：流式思考中与完成后 100% 同位同形、柔和唯美 */
+  /* 3) 风格置顶思考条：流式思考中与完成后 100% 同位同形、柔和唯美 */
   .op-think-fold, .think.op-think-card {
     background: var(--accent-soft) !important;
     border: 1px solid var(--accent-border) !important;
@@ -1215,7 +1215,7 @@
     color: var(--accent) !important;
   }
 
-  /* #1：可折叠 Operit 工具执行时间轴 */
+  /* #1：可折叠 工具执行时间轴 */
   .op-tools-fold {
     background: var(--accent-soft) !important;
     border: 1px solid var(--accent-border) !important;
@@ -1699,7 +1699,7 @@
     border: none; background: var(--accent-fill); color: var(--on-fill);
     border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
   }
-  /* #3：思考过程折叠条低调克制（Operit 极简风） */
+  /* #3：思考过程折叠条低调克制（极简风） */
   .op-think-fold, .think.op-think-card {
     background: transparent !important;
     border: none !important;
@@ -1880,7 +1880,7 @@
   #chat, #chat *, .msg, .op-think-fold, .think.op-think-card, .comp-card {
     overflow-anchor: none !important;
   }
-  /* #13：极简 Operit 风格思考过程展开/收起按钮（紧凑图标+平滑旋转箭头） */
+  /* #13：极简 风格思考过程展开/收起按钮（紧凑图标+平滑旋转箭头） */
   .op-think-hd, .op-think-head {
     display: inline-flex !important; align-items: center !important; justify-content: flex-start !important;
     gap: 6px !important; width: auto !important;
@@ -1908,7 +1908,7 @@
   /* #5：修复世界书/弹窗内并排数字输入框右侧被裁切问题 */
   .field { min-width: 0 !important; }
   #wbScanDepth, #wbOrder { width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; }
-  /* #8：调用工具折叠框低调化（与思考过程同款极简 Operit 风格，不抢戏） */
+  /* #8：调用工具折叠框低调化（与思考过程同款极简 风格，不抢戏） */
   .tools.op-tools-fold, .op-tools-fold {
     background: transparent !important;
     border: none !important;
@@ -2054,6 +2054,22 @@
   #dragGhost.active .aname { color: var(--accent); }
   #dragGhost .acount { font-size: 11px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
   .agent-item { transition: transform .15s ease, opacity .15s ease, background .16s, border-color .16s; }
+
+
+  /* ===== v1.4.2 工具/技能/插件同款点击就地展开详情 ===== */
+  .sk-item.expandable { align-items: flex-start !important; }
+  .sk-item.expandable .sk-meta {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .sk-item.expandable.expanded .sk-meta { display: none; }
+  .sk-item.expandable .sk-detail {
+    display: none; margin-top: 6px; padding-top: 6px;
+    border-top: 1px dashed var(--line);
+    font-size: 12px; color: var(--sub); line-height: 1.58;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .sk-item.expandable.expanded .sk-detail { display: block; }
 
 </style>
 </head>
@@ -2284,7 +2300,7 @@
           <div class="tip">简单对话助手</div>
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper2</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
-          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.4.1</span></div>
+          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.4.2</span></div>
           
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
@@ -2315,7 +2331,7 @@
             </div>
             <div id="devRowRuntimeLogs" class="opt-row">
               <div><div style="font-size:14px;font-weight:600">运行日志</div>
-                <div class="tip">查看 Operit 内核实时运行日志、重试记录与工具执行耗时。</div></div>
+                <div class="tip">查看内核实时运行日志、重试记录与工具执行耗时。</div></div>
               <button id="devRuntimeLogsBtn" class="btn ghost small">查看</button>
             </div>
             <div id="devRowWsFiles" class="opt-row">
@@ -2556,7 +2572,7 @@
     <div id="promptBody"></div>
   </div>
 
-  <!-- Operit ToolPkg 轻量插件页 -->
+  <!-- ToolPkg 轻量插件页 -->
   <div id="pluginsPage">
     <div id="pluginsBar">
       <button id="pluginsBackBtn">← 返回</button>
@@ -2610,7 +2626,7 @@
       </div>
     </div>
   </div>
-  <!-- Operit 内核独立运行日志页（测试模式入口） -->
+  <!-- 内核独立运行日志页（测试模式入口） -->
   <div id="logsPage">
     <div id="logsBar">
       <button id="logsBackBtn">← 返回</button>
@@ -3760,6 +3776,9 @@ async function dropDrag(aid) {   // 拖入红色垃圾桶 = 二次确认后才�
     const t = $('trashBtn'); if (t) t.classList.remove('armed');
     return;
   }
+  vibrate(55);
+  setTimeout(() => vibrate(30), 110);
+  setTimeout(() => vibrate(18), 210);
   playTrashSound();
   try {
     await fetch(API + '/agents/' + aid, { method: 'DELETE' });
@@ -3949,7 +3968,7 @@ async function send() {
           bindLongPress(typing);
           const flowBox = document.createElement('div');
           flowBox.className = 'op-flow';
-          // Operit 风格：思考块恒定置顶（流式中和回答后位置/样式 100% 一致，绝不上下跳位）
+          // 风格：思考块恒定置顶（流式中和回答后位置/样式 100% 一致，绝不上下跳位）
           const thinkFold = document.createElement('div');
           thinkFold.className = 'op-think-fold thinking';
           thinkFold.style.display = 'none';
@@ -3983,7 +4002,7 @@ async function send() {
             const now = Date.now();
             if (now - lastScrollAt > 80 && isNearBottom()) { lastScrollAt = now; scrollBottom(); }
           };
-          // Operit 丝滑逐字追赶引擎：SSE 分片到来时按帧平滑按字吐出，告别成块卡顿
+          // 丝滑逐字追赶引擎：SSE 分片到来时按帧平滑按字吐出，告别成块卡顿
           const pumpChars = () => {
             rafId = 0;
             if (shownLen < accText.length) {
@@ -4689,16 +4708,15 @@ function renderToolList() {
     const meta = document.createElement('div');
     meta.className = 'sk-meta';
     meta.textContent = t.desc || '';
+    row.classList.add('expandable');
     main.style.cursor = 'pointer';
-    main.addEventListener('click', () => {
-      const catLabel = catMap[t.category] || t.category || '内置工具';
-      const info = '工具标识：@' + (t.name || t.id || '') +
-        (t.id && t.id !== t.name ? ('\n工具 ID：' + t.id) : '') +
-        '\n分类：' + catLabel +
-        '\n\n功能说明：\n' + (t.desc || '暂无详细说明');
-      showDetailModal('工具：@' + (t.name || ''), catLabel, info);
-    });
-    main.appendChild(nm); main.appendChild(meta);
+    const catLabel = catMap[t.category] || t.category || '内置工具';
+    const det = document.createElement('div');
+    det.className = 'sk-detail';
+    det.textContent = (t.id && t.id !== t.name ? ('工具 ID：' + t.id + '\n') : '') +
+      '分类：' + catLabel + '\n说明：' + (t.desc || '暂无详细说明');
+    main.addEventListener('click', () => { row.classList.toggle('expanded'); });
+    main.appendChild(nm); main.appendChild(meta); main.appendChild(det);
     row.appendChild(main);
 
     box.appendChild(row);
@@ -5440,7 +5458,7 @@ async function loadAbout() {
     $('aboutVersion').textContent = d.version || '1.1.45';
     fetch(API + '/runtime/info').then(r2 => r2.ok ? r2.json() : null).then(rt => {
       if (rt && $('aboutKernel')) {
-        $('aboutKernel').textContent = 'Operit Core ' + (rt.kernelVersion || '1.2.7') +
+        $('aboutKernel').textContent = '小助手内核 ' + (rt.kernelVersion || '1.4.2') +
           ' · ' + (rt.toolsCount || 0) + ' 工具 · ' + (rt.enabledPluginsCount || 0) + '/' + (rt.pluginsCount || 0) + ' 插件';
       }
     }).catch(() => {});
@@ -5547,6 +5565,7 @@ async function loadUserProfile() {
     const d = await r.json();
     userProfileOn = d.enabled !== false;
     $('userSetting').value = d.content || '';
+    _userSettingSnap = $('userSetting').value;
     $('userProfileSwitch').className = 'switch' + (userProfileOn ? ' on' : '');
   } catch (e) { /* 网页预览版无此路由，忽略 */ }
 }
@@ -6000,7 +6019,7 @@ function copyTextSafe(txt, btn) {
   }
 }
 function renderRuntimeLogs(host, levelFilter, kwFilter) {
-  host.innerHTML = '<div class="tip">正在读取 Operit 内核日志…</div>';
+  host.innerHTML = '<div class="tip">正在读取内核运行日志…</div>';
   const q = levelFilter && levelFilter !== 'ALL' ? ('?level=' + encodeURIComponent(levelFilter)) : '';
   fetch(API + '/logs' + q).then(r => r.json()).then(d => {
     const allItems = (d.items || []).slice().reverse();
@@ -6056,7 +6075,7 @@ function renderPromptFlow(host, d) {
   const msgs = (d.messages || []).filter(m => m && !m.shell);
   if (!segs.length && !msgs.length) { host.innerHTML = '<div class="tip">返回为空</div>'; return; }
 
-  // Operit 风格总览仪表盘
+  // 风格总览仪表盘
   const totalChars = d.totalChars || String(d.system || '').length || segs.reduce((a, s) => a + String(s.text || '').length, 0);
   const estTokens = d.estimatedTokens || Math.max(1, Math.ceil(totalChars / 2.2));
   const summary = document.createElement('div');
@@ -7036,11 +7055,10 @@ function syncToolsSkillsTab() {
     dst.innerHTML = '';
     if (!skills.length) { dst.innerHTML = '<div class="tip">暂无技能，点击右上角「＋ 新建技能」。</div>'; return; }
     skills.forEach(s => {
-      const row = document.createElement('div'); row.className = 'sk-item';
-      row.innerHTML = '<div class="sk-main" style="cursor:pointer"><div class="sk-name">@' + escHtml(s.name) + '</div><div class="sk-meta">' + escHtml(s.note || brief(s.prompt || '', 50)) + '</div></div>';
-      row.querySelector('.sk-main').addEventListener('click', () => {
-        showDetailModal('技能：@' + s.name, '技能详情', (s.note ? ('备注：' + s.note + '\n\n') : '') + '执行指令：\n' + (s.prompt || '（未填写）'));
-      });
+      const row = document.createElement('div'); row.className = 'sk-item expandable';
+      const skDetail = (s.note ? ('备注：' + s.note + '\n') : '') + '执行指令：\n' + (s.prompt || '（未填写）');
+      row.innerHTML = '<div class="sk-main" style="cursor:pointer"><div class="sk-name">@' + escHtml(s.name) + '</div><div class="sk-meta">' + escHtml(s.note || brief(s.prompt || '', 50)) + '</div><div class="sk-detail">' + escHtml(skDetail) + '</div></div>';
+      row.querySelector('.sk-main').addEventListener('click', () => { row.classList.toggle('expanded'); });
       const ops = document.createElement('div'); ops.style.cssText = 'display:flex;gap:6px;flex-shrink:0';
       const bE = document.createElement('button'); bE.className = 'pill-act'; bE.textContent = '编辑';
       bE.addEventListener('click', () => { editingModalSkillId = s.id; $('skModalTitle').textContent = '编辑技能'; $('skmName').value = s.name || ''; $('skmNote').value = s.note || ''; $('skmPrompt').value = s.prompt || ''; $('skModal').style.display = 'flex'; });
@@ -7062,16 +7080,14 @@ function syncToolsPluginsTab() {
     dst.innerHTML = '';
     if (emp) emp.style.display = pluginItems.length ? 'none' : '';
     pluginItems.forEach(p => {
-      const row = document.createElement('div'); row.className = 'sk-item';
+      const row = document.createElement('div'); row.className = 'sk-item expandable';
+      const pInfo = p.type === 'http_tool'
+        ? ('类型：HTTP 工具\n工具 ID：' + (p.toolId || '-') + '\n请求：' + (p.httpMethod || 'GET') + ' ' + (p.httpUrl || '-') + '\n描述：' + (p.description || '无'))
+        : ('类型：提示词钩子\n描述：' + (p.description || '无') + '\n注入内容：\n' + (p.content || '（空）'));
       row.innerHTML = '<div class="sk-main" style="cursor:pointer"><div class="sk-name">' + escHtml(p.name) + '<span class="plg-type">' +
         (p.type === 'http_tool' ? 'HTTP工具' : '提示词钩子') + '</span></div><div class="sk-meta">' +
-        escHtml(p.description || '') + '</div></div>';
-      row.querySelector('.sk-main').addEventListener('click', () => {
-        const info = p.type === 'http_tool'
-          ? ('类型：HTTP 工具\n工具 ID：' + (p.toolId || '-') + '\n请求：' + (p.httpMethod || 'GET') + ' ' + (p.httpUrl || '-') + '\n\n描述：' + (p.description || '无'))
-          : ('类型：提示词钩子\n描述：' + (p.description || '无') + '\n\n注入内容：\n' + (p.content || '（空）'));
-        showDetailModal('插件：' + p.name, p.enabled ? '已启用' : '未启用', info);
-      });
+        escHtml(p.description || '') + '</div><div class="sk-detail">' + escHtml(pInfo) + '</div></div>';
+      row.querySelector('.sk-main').addEventListener('click', () => { row.classList.toggle('expanded'); });
       const ops = document.createElement('div'); ops.style.cssText = 'display:flex;align-items:center;gap:8px;flex-shrink:0';
       const sw = document.createElement('div'); sw.className = 'switch' + (p.enabled ? ' on' : '');
       sw.addEventListener('click', async () => {
@@ -7439,6 +7455,10 @@ function syncSideScrim() {
   sc.classList.toggle('show', !sidebarEl.classList.contains('collapsed'));
 }
 if ($('sideScrim')) $('sideScrim').addEventListener('click', () => {
+  if (dragMode) {
+    stopDragMode();
+    return;
+  }
   if (typeof sdelDisarm === 'function' && sdelDisarm) {
     sdelDisarm();
     return;
@@ -7730,8 +7750,8 @@ if ($('memList')) {
 let _userSettingSnap = '';
 const _origOpenUser = openUserPage;
 openUserPage = function() {
+  _userSettingSnap = $('userSetting') ? $('userSetting').value : '';
   _origOpenUser();
-  setTimeout(() => { _userSettingSnap = $('userSetting') ? $('userSetting').value : ''; }, 180);
 };
 const _origSaveUser = saveUserProfile;
 saveUserProfile = async function() {
@@ -7955,56 +7975,67 @@ document.querySelectorAll('.uni-modal, #modal').forEach(m => {
 // ========== v1.4.0 综合升级模块 ==========
 // 1) #9：拖进垃圾桶的清爽删除音效（Web Audio API 纯合成，离线零依赖）
 let _trashAudioCtx = null;
-function playTrashSound() {
+function unlockTrashAudio() {
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     if (!_trashAudioCtx) _trashAudioCtx = new AC();
     if (_trashAudioCtx.state === 'suspended') _trashAudioCtx.resume();
+  } catch (e) {}
+}
+document.addEventListener('touchstart', unlockTrashAudio, { passive: true, once: true });
+document.addEventListener('click', unlockTrashAudio, { passive: true, once: true });
+function playTrashSound() {
+  try {
+    unlockTrashAudio();
     const ctx = _trashAudioCtx;
-    const now = ctx.currentTime;
+    if (!ctx) return;
+    const now = ctx.currentTime + 0.01;
     const sr = ctx.sampleRate || 44100;
-    // 1) 纸张/碎片高速搅碎声（0.00s -> 0.34s）：颗粒化白噪 + 带通扫频 + 锯齿调制
-    const dur = 0.72;
+    const dur = 0.92;
+    // 1) 强质感纸张/碎片高速搅碎颗粒声 + 长尾衰减（手机扬声器清晰可闻）
     const buf = ctx.createBuffer(1, Math.floor(sr * dur), sr);
     const ch = buf.getChannelData(0);
     for (let i = 0; i < ch.length; i++) {
       const t = i / sr;
-      // 前段高频切碎脉冲，后段平滑衰减形成长尾音
-      const shredPulse = t < 0.32 ? (0.45 + 0.55 * Math.abs(Math.sin(t * 95 * Math.PI))) : 1.0;
-      const env = t < 0.02 ? (t / 0.02) : (t < 0.30 ? 0.92 : Math.exp(-(t - 0.30) * 5.2));
-      ch[i] = (Math.random() * 2 - 1) * shredPulse * env;
+      // 模拟碎纸机齿轮咬合脉冲（前 0.38s 高密咬碎，后 0.54s 柔和长尾余音）
+      const teeth = t < 0.38 ? (0.35 + 0.65 * Math.pow(Math.abs(Math.sin(t * 72 * Math.PI)), 0.7)) : 1.0;
+      const crunch = t < 0.36 ? (Math.sin(t * 210 * Math.PI) > 0 ? 1.0 : 0.55) : 1.0;
+      const env = t < 0.015 ? (t / 0.015) : (t < 0.34 ? 1.0 : Math.exp(-(t - 0.34) * 4.4));
+      ch[i] = (Math.random() * 2 - 1) * teeth * crunch * env;
     }
     const noise = ctx.createBufferSource();
     noise.buffer = buf;
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.Q.setValueAtTime(1.6, now);
-    bp.frequency.setValueAtTime(2400, now);
-    bp.frequency.exponentialRampToValueAtTime(880, now + 0.32);
-    bp.frequency.exponentialRampToValueAtTime(320, now + 0.70);
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass'; hp.frequency.setValueAtTime(420, now);
+    const lp1 = ctx.createBiquadFilter();
+    lp1.type = 'lowpass';
+    lp1.frequency.setValueAtTime(5200, now);
+    lp1.frequency.exponentialRampToValueAtTime(1400, now + 0.38);
+    lp1.frequency.exponentialRampToValueAtTime(480, now + 0.90);
     const nGain = ctx.createGain();
-    nGain.gain.setValueAtTime(0.28, now);
-    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
-    noise.connect(bp); bp.connect(nGain); nGain.connect(ctx.destination);
-    noise.start(now); noise.stop(now + 0.73);
+    nGain.gain.setValueAtTime(0.78, now);
+    nGain.gain.setValueAtTime(0.68, now + 0.32);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.92);
+    noise.connect(hp); hp.connect(lp1); lp1.connect(nGain); nGain.connect(ctx.destination);
+    noise.start(now); noise.stop(now + 0.93);
 
-    // 2) 低中频机械搅动下沉与柔和长尾余韵（0.00s -> 0.76s）
+    // 2) 机械搅动低频共振与下沉长尾余韵（0.00s -> 0.90s）
     const osc = ctx.createOscillator();
     const oGain = ctx.createGain();
     osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(310, now);
-    osc.frequency.exponentialRampToValueAtTime(115, now + 0.28);
-    osc.frequency.exponentialRampToValueAtTime(62, now + 0.72);
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(900, now);
-    lp.frequency.exponentialRampToValueAtTime(220, now + 0.72);
+    osc.frequency.setValueAtTime(240, now);
+    osc.frequency.exponentialRampToValueAtTime(95, now + 0.35);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 0.88);
+    const lp2 = ctx.createBiquadFilter();
+    lp2.type = 'lowpass';
+    lp2.frequency.setValueAtTime(1100, now);
+    lp2.frequency.exponentialRampToValueAtTime(180, now + 0.88);
     oGain.gain.setValueAtTime(0.001, now);
-    oGain.gain.linearRampToValueAtTime(0.14, now + 0.025);
-    oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
-    osc.connect(lp); lp.connect(oGain); oGain.connect(ctx.destination);
-    osc.start(now); osc.stop(now + 0.76);
+    oGain.gain.linearRampToValueAtTime(0.32, now + 0.02);
+    oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.90);
+    osc.connect(lp2); lp2.connect(oGain); oGain.connect(ctx.destination);
+    osc.start(now); osc.stop(now + 0.91);
   } catch (e) {}
 }
 
