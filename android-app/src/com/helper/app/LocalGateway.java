@@ -49,7 +49,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.3.6";
+    public static final String KERNEL_VERSION = "1.3.7";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 全面适配 Operit v2.0 内核的架构能力手册。 */
@@ -323,6 +323,7 @@ public final class LocalGateway {
             o.put("setting", a.optString("setting", ""));
             if (a.optJSONObject("cardConfig") != null) o.put("cardConfig", a.optJSONObject("cardConfig"));
             if (a.optString("avatar", "").length() > 0) o.put("avatar", a.optString("avatar", ""));
+            if (a.optString("firstMes", "").length() > 0) o.put("firstMes", a.optString("firstMes", ""));
             JSONArray m = a.optJSONArray("messages");
             o.put("count", m == null ? 0 : m.length());
             JSONArray ss = a.optJSONArray("sessions");
@@ -501,6 +502,7 @@ public final class LocalGateway {
                 if (a != null && avatar.length() > 0) store.setAvatar(a.optString("id", ""), avatar);
                 String firstMes = data.optString("firstMes", "").trim();
                 if (a != null && firstMes.length() > 0) {
+                    store.setFirstMes(a.optString("id", ""), firstMes);
                     store.appendMessage(a.optString("id", ""), "", "assistant", firstMes);
                 }
                         JSONObject o = new JSONObject();
@@ -657,7 +659,7 @@ public final class LocalGateway {
         String setting = snapshot.optString("setting", "");
         String agentName = snapshot.optString("name", "小助手");
         final String upPrompt = stripZeroWidth(prompt);
-        final JSONArray hist = ContextManager.prepareHistory(snapshot.optJSONArray("messages"), ContextManager.DEFAULT_MAX_HISTORY_CHARS);
+        final JSONArray hist = ContextManager.prepareHistory(snapshot.optJSONArray("messages"), ContextManager.DEFAULT_MAX_HISTORY_CHARS, configStore.prefBoolean("autoCompressOn", false) ? configStore.readPrefsJson().optInt("compressRounds", 12) : 0);
 
         String effectiveChannel = (channelId.length() == 0) ? (channels == null ? "builtin" : channels.defaultId()) : channelId;
         String effectiveModel = model;
@@ -791,25 +793,68 @@ public final class LocalGateway {
     }
 
     private Response memorizeSession(String aid, String sid) {
-        StringBuilder sb = new StringBuilder();
-        String title = "对话记忆";
+        StringBuilder dialog = new StringBuilder();
+        String fallbackTitle = "对话重点";
         synchronized (store) {
             JSONObject s = store.findSession(aid, sid);
             if (s == null) return err(404, "session not found");
-            title = s.optString("name", "对话记忆");
+            fallbackTitle = s.optString("name", "对话重点");
             JSONArray msgs = s.optJSONArray("messages");
             if (msgs == null || msgs.length() == 0) return err(400, "当前会话为空，无可提炼内容");
-            int start = Math.max(0, msgs.length() - 6);
+            int start = Math.max(0, msgs.length() - 10);
             for (int i = start; i < msgs.length(); i++) {
                 JSONObject m = msgs.optJSONObject(i);
                 if (m == null) continue;
-                String r = "user".equals(m.optString("role", "")) ? "用户" : "AI";
-                String c = stripZeroWidth(m.optString("content", "")).replace('\n', ' ').trim();
-                if (c.length() > 140) c = c.substring(0, 140) + "…";
-                if (c.length() > 0) sb.append(r).append("：").append(c).append("\n");
+                String r = "user".equals(m.optString("role", "")) ? "用户" : "助手";
+                String c = stripZeroWidth(m.optString("content", ""))
+                        .replaceAll("(?is)<(think|thinking|reasoning|thought)>[\\s\\S]*?</\\1>", "")
+                        .replace('\n', ' ').trim();
+                if (c.length() > 180) c = c.substring(0, 180) + "…";
+                if (c.length() > 0) dialog.append(r).append("：").append(c).append("\n");
             }
         }
-        JSONObject saved = memoryStore.saveMemory(title, sb.toString().trim(), "对话沉淀");
+        String rawDialog = dialog.toString().trim();
+        if (rawDialog.length() == 0) return err(400, "暂无可提炼内容");
+
+        String finalTitle = fallbackTitle;
+        String finalContent = "";
+        String finalTags = "核心提炼";
+        // 优先调用当前默认/上次使用的 OpenAI 渠道提炼精简重点记忆
+        try {
+            String chId = configStore.readPrefsJson().optString("lastChannelId", channels == null ? "builtin" : channels.defaultId());
+            JSONObject ch = channels == null ? null : channels.find(chId);
+            if (ch != null && ch.optBoolean("enabled", true) && !"builtin".equals(ch.optString("id", ""))
+                    && ch.optString("baseUrl", "").length() > 0 && ch.optString("model", "").length() > 0) {
+                JSONArray reqMsgs = new JSONArray();
+                reqMsgs.put(new JSONObject().put("role", "system").put("content",
+                        "你是长期记忆提炼助手。请从下面对话中只提炼值得长期记住的关键事实、用户偏好或重要结论，去除寒暄废话。"
+                        + "严格返回 JSON：{\"title\":\"不超过10字的精炼标题\",\"content\":\"1-3条简短要点，总字数不超过100字\",\"tags\":\"1-2个逗号分隔标签\"}"));
+                reqMsgs.put(new JSONObject().put("role", "user").put("content", rawDialog));
+                com.helper.app.core.llm.OperitLlmClient.LlmResponse lr =
+                        com.helper.app.core.llm.OperitLlmClient.chatWithTools(
+                                ch.optString("baseUrl", ""), ch.optString("apiKey", ""),
+                                pickChannelModel(ch, configStore.readPrefsJson().optString("lastModel", "")),
+                                reqMsgs, null, "");
+                if (lr != null && lr.ok && lr.content != null) {
+                    String txt = lr.content.trim();
+                    int jb = txt.indexOf('{'), je = txt.lastIndexOf('}');
+                    if (jb >= 0 && je > jb) {
+                        JSONObject parsed = new JSONObject(txt.substring(jb, je + 1));
+                        String pt = parsed.optString("title", "").trim();
+                        String pc = parsed.optString("content", "").trim();
+                        String pg = parsed.optString("tags", "").trim();
+                        if (pt.length() > 0) finalTitle = pt;
+                        if (pc.length() > 0) finalContent = pc;
+                        if (pg.length() > 0) finalTags = pg;
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+
+        if (finalContent.length() == 0) {
+            finalContent = rawDialog.length() > 140 ? (rawDialog.substring(0, 140) + "…") : rawDialog;
+        }
+        JSONObject saved = memoryStore.saveMemory(finalTitle, finalContent, finalTags);
         if (saved == null) return err(400, "提炼失败");
         JSONObject out = new JSONObject();
         try { out.put("ok", true).put("memory", saved); } catch (JSONException ignored) {}
@@ -1345,7 +1390,7 @@ public final class LocalGateway {
             synchronized (store) {
                 JSONObject a;
                 if (store.nameExists(name, rest)) return err(409, "name exists");
-                try { a = store.update(rest, name, data.optString("setting", "").trim()); }
+                try { a = store.update(rest, name, data.optString("setting", "").trim()); if (a != null && data.has("firstMes")) store.setFirstMes(rest, data.optString("firstMes", "")); }
                 catch (JSONException e) { return err(400, "update failed"); }
                 if (a == null) return err(404, "agent not found");
                 JSONObject o = new JSONObject();

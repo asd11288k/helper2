@@ -45,6 +45,7 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE = 1002;
     private static final int REQ_CHOOSER = 1003;
     private static final int REQ_RAW_FILE = 1004;
+    private volatile boolean allowTextSelection = false;
     private android.webkit.ValueCallback<Uri[]> fileChooserCallback;
     private String pendingFileCallback = "";   // JS 回调函数名
     private volatile int lastBarColor = 0xFFFFFFFF;   // v1.1.42 #1：缓存当前系统栏色，供对话框压暗/还原
@@ -238,6 +239,11 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return "ERR:" + e.getMessage();
             }
+        }
+
+        @JavascriptInterface
+        public void setSelectionMode(final boolean on) {
+            allowTextSelection = on;
         }
 
         @JavascriptInterface
@@ -530,6 +536,7 @@ public class MainActivity extends Activity {
         // v1.3.0：自定义 WebView 子类，在非输入框区域拦截 startActionMode，彻底屏蔽小米等系统的长按识字/一键直达复制弹窗
         web = new WebView(this) {
             private boolean isEditableHit() {
+                if (allowTextSelection) return true;
                 WebView.HitTestResult hit = getHitTestResult();
                 return hit != null && hit.getType() == WebView.HitTestResult.EDIT_TEXT_TYPE;
             }
@@ -568,7 +575,7 @@ public class MainActivity extends Activity {
             public boolean onLongClick(View v) {
                 WebView.HitTestResult hit = web.getHitTestResult();
                 int type = hit != null ? hit.getType() : WebView.HitTestResult.UNKNOWN_TYPE;
-                if (type == WebView.HitTestResult.EDIT_TEXT_TYPE) return false;
+                if (allowTextSelection || type == WebView.HitTestResult.EDIT_TEXT_TYPE) return false;
                 return true;
             }
         });

@@ -20,6 +20,10 @@ public final class ContextManager {
     private ContextManager() {}
 
     public static JSONArray prepareHistory(JSONArray rawHistory, int maxChars) {
+        return prepareHistory(rawHistory, maxChars, 0);
+    }
+
+    public static JSONArray prepareHistory(JSONArray rawHistory, int maxChars, int compressAfterRounds) {
         JSONArray cleaned = new JSONArray();
         if (rawHistory == null || rawHistory.length() == 0) return cleaned;
         int budget = maxChars <= 0 ? DEFAULT_MAX_HISTORY_CHARS : maxChars;
@@ -76,10 +80,11 @@ public final class ContextManager {
         List<JSONObject> kept = new ArrayList<JSONObject>();
         int used = 0;
         int cutIndex = valid.size();
+        int maxRecentMsgs = compressAfterRounds > 0 ? Math.max(4, compressAfterRounds * 2) : Integer.MAX_VALUE;
         for (int i = valid.size() - 1; i >= 0; i--) {
             JSONObject item = valid.get(i);
             int len = item.optString("content", "").length();
-            if (used + len > budget && !kept.isEmpty()) {
+            if ((kept.size() >= maxRecentMsgs || used + len > budget) && !kept.isEmpty()) {
                 break;
             }
             kept.add(0, item);

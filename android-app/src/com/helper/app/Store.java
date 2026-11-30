@@ -124,6 +124,16 @@ public final class Store {
         return a;
     }
 
+    public boolean setFirstMes(String id, String firstMes) {
+        JSONObject a = find(id);
+        if (a == null) return false;
+        try {
+            a.put("firstMes", firstMes == null ? "" : firstMes.trim());
+            save();
+            return true;
+        } catch (JSONException e) { return false; }
+    }
+
     public boolean setAvatar(String id, String avatarDataUrl) {
         JSONObject a = find(id);
         if (a == null) return false;
@@ -231,9 +241,14 @@ public final class Store {
         }
         String finalName = name == null || name.trim().length() == 0
                 ? "会话 " + (maxNo + 1) : name.trim();
+        JSONArray initMsgs = new JSONArray();
+        String fm = a.optString("firstMes", "").trim();
+        if (fm.length() > 0) {
+            initMsgs.put(new JSONObject().put("role", "assistant").put("content", fm));
+        }
         JSONObject s1 = new JSONObject().put("id", id)
                 .put("name", finalName)
-                .put("messages", new JSONArray());
+                .put("messages", initMsgs);
         ss.put(s1);
         a.put("activeSessionId", id);
         save();

@@ -1673,6 +1673,83 @@
     border-radius: 999px; padding: 2px 9px; margin-bottom: 7px;
   }
 
+
+  /* ===== v1.3.7 极简统一视觉精修 ===== */
+  /* #1：去掉会话上面的虚线 */
+  .rc-quick-cfg { border-bottom: none !important; }
+  /* #2：原文直接选取复制模式 */
+  .msg.selecting, .msg.selecting * {
+    -webkit-user-select: text !important;
+    user-select: text !important;
+    -webkit-touch-callout: default !important;
+  }
+  .msg.selecting {
+    outline: 1.5px solid var(--accent-border) !important;
+    border-radius: 12px !important;
+    padding: 8px 10px !important;
+    background: var(--accent-soft) !important;
+  }
+  #selModeBar {
+    display: none; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 7px 14px; background: var(--accent-soft);
+    border-bottom: 1px solid var(--accent-border);
+    font-size: 12px; color: var(--accent); font-weight: 600; flex-shrink: 0;
+  }
+  #selModeExitBtn {
+    border: none; background: var(--accent-fill); color: var(--on-fill);
+    border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  /* #3：思考过程折叠条低调克制（Operit 极简风） */
+  .op-think-fold, .think.op-think-card {
+    background: transparent !important;
+    border: none !important;
+    border-left: 2px solid var(--line) !important;
+    border-radius: 0 !important;
+    padding: 3px 0 3px 10px !important;
+    margin: 0 0 8px 0 !important;
+  }
+  .op-think-head, .op-think-hd {
+    font-size: 12px !important; font-weight: 500 !important; color: var(--sub) !important;
+  }
+  .op-think-tog { font-size: 11px !important; color: var(--sub) !important; opacity: .85; }
+  /* #4：侧边栏暗幕仅覆盖 #main 对话区，不遮挡顶栏小助手 */
+  #main { position: relative !important; }
+  #sideScrim { position: absolute !important; top: 0 !important; bottom: 0 !important; left: 216px !important; right: 0 !important; z-index: 25; }
+  /* #5：隐藏顶栏右上角设置按钮，侧边栏设置按钮同款样式 */
+  #settingsBtn { display: none !important; }
+  #sideSettingsBtn {
+    margin: 0 !important; width: 100% !important; height: 37px !important;
+    padding: 0 12px !important; border-radius: 11px !important;
+    display: flex !important; align-items: center !important; justify-content: flex-start !important;
+    gap: 10px !important; font-size: 13.5px !important; font-weight: 500 !important;
+    background: transparent !important; border: none !important; color: var(--text) !important;
+    cursor: pointer; font-family: inherit;
+  }
+  #sideSettingsBtn:active { background: var(--accent-soft) !important; color: var(--accent) !important; }
+  /* #14：侧边栏四图标严格等大居中 */
+  .nav-ico, #userBtn .nav-ico, #roleCenterBtn .nav-ico, #toolBtn .nav-ico, #sideSettingsBtn .nav-ico {
+    width: 20px !important; height: 20px !important; font-size: 16px !important;
+    display: inline-flex !important; align-items: center !important; justify-content: center !important;
+    color: var(--accent) !important; flex-shrink: 0;
+  }
+  /* #12：长期记忆库单条默认精简 2 行，点击展开全文 */
+  .mem-item { cursor: pointer; }
+  .mem-body {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .mem-item.expanded .mem-body { display: block; -webkit-line-clamp: unset; overflow: visible; }
+  /* #17：彻底隐藏输入框下方注释 */
+  #barHint { display: none !important; }
+  /* #18：二次确认弹窗取消按钮统一为编辑技能同款 .btn.ghost 柔色胶囊 */
+  #notifyCancel {
+    background: var(--accent-soft) !important;
+    color: var(--accent) !important;
+    border: 1px solid var(--accent-border) !important;
+    border-radius: 999px !important;
+    font-weight: 600 !important;
+  }
+
 </style>
 </head>
 <body>
@@ -1700,9 +1777,10 @@
       </div>
       <div id="agentList"></div>
       <div id="sideFoot">
-        <button id="userBtn"><span class="nav-ico">◉</span><span>用户</span></button>
-        <button id="roleCenterBtn"><span class="nav-ico">◈</span><span>角色卡</span></button>
-        <button id="toolBtn"><span class="nav-ico">⚒</span><span>工具</span></button>
+        <button id="userBtn"><span class="nav-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6"/></svg></span><span>用户</span></button>
+        <button id="roleCenterBtn"><span class="nav-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="10" r="2.6"/><path d="M8 17c.8-1.8 2.2-2.6 4-2.6s3.2.8 4 2.6"/></svg></span><span>角色卡</span></button>
+        <button id="toolBtn"><span class="nav-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-5.6 5.6a1.5 1.5 0 0 0 2.1 2.1l5.6-5.6a4 4 0 0 0 5.4-5.4l-2.3 2.3-2.1-2.1 2.3-2.3z"/></svg></span><span>工具</span></button>
+        <button id="sideSettingsBtn"><span class="nav-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span><span>设置</span></button>
       </div>
       <button id="skillBtn" style="display:none"></button>
       <button id="pluginBtn" style="display:none"></button>
@@ -1738,6 +1816,7 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
+      <div id="selModeBar"><span>自由选字模式：长按或拖动原文选取复制</span><button id="selModeExitBtn" type="button">完成</button></div>
       <div id="chat"></div>
        <div id="bar">
          <button id="forceSendBtn" type="button">⚡ 强制发送</button>
@@ -1749,7 +1828,7 @@
                  激活的 @token 在镜像层显示为黄色高亮。 -->
             <div id="inputWrap">
               <div id="inputMirror" aria-hidden="true"></div>
-              <textarea id="input" rows="1" placeholder="输入问题，Enter 发送"></textarea>
+              <textarea id="input" rows="1" placeholder="输入问题，@引用工具"></textarea>
             </div>
             <button id="expandInputBtn" type="button" title="全屏编辑" aria-label="全屏编辑"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>
             <button id="channelTrigger" title="选择渠道模型" aria-label="选择渠道模型"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg></button>
@@ -1766,7 +1845,7 @@
             <button id="pmPromptHist" style="display:none">⧉ 提示词查看器（历史）</button>
          </div>
          <div id="atList"></div>
-         <div id="barHint">＋ 附件 · @ 引用技能/工具 · 点首字母切换渠道模型</div>
+         <div id="barHint" style="display:none!important"></div>
        </div>
     </div>
   </div>
@@ -1782,6 +1861,10 @@
       <div class="field">
         <label for="fSetting">设定</label>
         <textarea id="fSetting" rows="5" placeholder="描述它的角色与语气"></textarea>
+      </div>
+      <div class="field">
+        <label for="fFirstMes">开场白</label>
+        <textarea id="fFirstMes" rows="3" placeholder="可选：新建会话时角色说的第一句话"></textarea>
       </div>
       <div id="fBoundWbRow" style="display:none;font-size:12.5px;color:var(--sub);background:var(--accent-soft);border:1px solid var(--accent-border);border-radius:10px;padding:8px 10px">
         <span style="font-weight:600;color:var(--accent)">绑定世界书：</span><span id="fBoundWbName"></span>
@@ -1864,6 +1947,26 @@
               <div class="tip">回复下方标注本轮总耗时。</div></div>
             <div id="timingSwitch" class="switch" role="switch" aria-label="模型回复时间"></div>
           </div>
+          <div class="opt-row">
+            <div><div style="font-size:14px;font-weight:600">显示命中世界书</div>
+              <div class="tip">开启后在 AI 回复顶部显示本轮触发的世界书名称。</div></div>
+            <div id="wbHitSwitch" class="switch" role="switch" aria-label="显示命中世界书"></div>
+          </div>
+          <div class="opt-row">
+            <div><div style="font-size:14px;font-weight:600">对话自动压缩上下文</div>
+              <div class="tip">超过设定轮数后自动浓缩早期对话为摘要，节省 Token 且防止长聊失忆。</div></div>
+            <div id="autoCompressSwitch" class="switch" role="switch" aria-label="对话自动压缩上下文"></div>
+          </div>
+          <div id="compressRoundsRow" class="opt-row" style="display:none;padding-top:6px;border-top:none;margin-top:0">
+            <div style="font-size:13px;color:var(--sub)">压缩阈值</div>
+            <div class="font-seg" id="compressRoundsSeg">
+              <button data-r="6">6轮</button>
+              <button data-r="10">10轮</button>
+              <button data-r="15" class="on">15轮</button>
+              <button data-r="20">20轮</button>
+              <button data-r="30">30轮</button>
+            </div>
+          </div>
         </div>
       </div>
       <!-- 关于 -->
@@ -1873,7 +1976,7 @@
           <div class="tip">简单对话助手</div>
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper2</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
-          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.3.6</span></div>
+          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.3.7</span></div>
           
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
@@ -2121,7 +2224,7 @@
               <h4 style="margin:0">提示词插入</h4>
               <button id="piAddToggleBtn" class="btn primary small">＋ 新建</button>
             </div>
-            <div class="tip">勾选后将严格注入在「系统提示词」正下方，支持在侧边栏按角色卡自由多选开启。</div>
+            <div class="tip">类别属于「系统提示词」，勾选后将严格注入在系统提示词正下方，支持在侧边栏按角色卡自由多选开启。</div>
 
             <div id="piList"></div>
           </div>
@@ -2474,14 +2577,14 @@ let currentTheme = 'light';
 // ---------- v1.1.30 #1：主题色（accent）预设 ----------
 // 每色备 light/dark 两套；用户背景 --user 与光晕 --accent-glow 一并跟随，深色用更深的同色系避免刺眼。
 const ACCENT_PRESETS = [
-  { id: 'rose',    name: '玫红',   light: '#f43f5e', dark: '#e11d48' },
   { id: 'red',     name: '正红',   light: '#dc2626', dark: '#b91c1c' },
   { id: 'coral',   name: '珊瑚',   light: '#fb7185', dark: '#f43f5e' },
   { id: 'orange',  name: '暖橙',   light: '#f97316', dark: '#ea580c' },
   { id: 'yellow',  name: '琥珀黄', light: '#eab308', dark: '#ca8a04' },
   { id: 'acid',    name: '酸橙',   light: '#84cc16', dark: '#65a30d' },
   { id: 'green',   name: '翠绿',   light: '#22c55e', dark: '#16a34a' },
-  { id: 'mint',    name: '薄荷青', light: '#14b8a6', dark: '#0d9488' },
+  { id: 'mint',    name: '薄荷绿', light: '#10b981', dark: '#059669' },
+  { id: 'teal',    name: '松石青', light: '#14b8a6', dark: '#0d9488' },
   { id: 'azure',   name: '天蓝',   light: '#38bdf8', dark: '#0ea5e9' },
   { id: 'blue',    name: '晴空蓝', light: '#3b82f6', dark: '#2563eb' },
   { id: 'indigo',  name: '鸢尾靛', light: '#6366f1', dark: '#4f46e5' },
@@ -2526,13 +2629,13 @@ function applyAccent(id) {
   // v1.2.9：顶栏、智能体栏、子页面顶栏与正文画布一体化主题色渐变，消除上下割裂感
   const accentDeep = mixHex(color, '#0f172a', dark ? 0.22 : 0.14);
   const headerTop = dark ? mixHex('#0d1424', color, 0.30) : color;
-  if (window.AppBridge && window.AppBridge.setBars) window.AppBridge.setBars(currentTheme, headerTop);
   const headerBot = dark ? mixHex('#0b1120', color, 0.18) : accentDeep;
   const subbarBg  = dark ? mixHex('#10192b', color, 0.14) : mixHex('#ffffff', color, 0.09);
   const bgTop     = dark ? mixHex('#0a0f1c', color, 0.06) : mixHex('#fbfcff', color, 0.04);
   const bgBot     = dark ? mixHex('#0e1628', color, 0.09) : mixHex('#f3f5fb', color, 0.06);
   st.setProperty('--accent-deep', accentDeep);
   st.setProperty('--header-bg', headerTop);
+  if (window.AppBridge && window.AppBridge.setBars) { requestAnimationFrame(() => { window.AppBridge.setBars(currentTheme, headerTop); }); }
   const surface   = dark ? mixHex('#121c30', color, 0.08) : mixHex('#ffffff', color, 0.03);
   st.setProperty('--surface', surface);
   st.setProperty('--panel', surface);
@@ -3035,13 +3138,8 @@ function renderList() {
         row.className = 'sess-item' + (ss.id === currentSessionId ? ' on' : '');
         const nm = document.createElement('span'); nm.className = 'sname';
         nm.textContent = '💬 ' + (ss.name || '会话') + ' · ' + (ss.count || 0);
-        const ren = document.createElement('span'); ren.className = 'sren'; ren.textContent = '改名';
-        ren.addEventListener('click', ev => {
-          ev.stopPropagation(); haptic(10);
-          openRenameSession(a.id, ss.id, ss.name || '会话');
-        });
-        const del = document.createElement('span'); del.className = 'sdel'; del.textContent = '✕';
-        row.appendChild(nm); row.appendChild(ren); row.appendChild(del);
+        const del = document.createElement('span'); del.className = 'sdel'; del.textContent = '删除';
+        row.appendChild(nm); row.appendChild(del);
         row.addEventListener('click', (ev) => {
           ev.stopPropagation();
           currentSessionId = ss.id;
@@ -3053,7 +3151,7 @@ function renderList() {
           renderList();
         });
         let delArmed = false, delTimer = null;
-        const disarmDel = () => { delArmed = false; del.textContent = '✕'; if (del.classList) del.classList.remove('armed'); if (delTimer) { clearTimeout(delTimer); delTimer = null; } if (sdelDisarm === disarmDel) sdelDisarm = null; };   // v1.1.43 #3：解除全局登记
+        const disarmDel = () => { delArmed = false; del.textContent = '删除'; if (del.classList) del.classList.remove('armed'); if (delTimer) { clearTimeout(delTimer); delTimer = null; } if (sdelDisarm === disarmDel) sdelDisarm = null; };   // v1.1.43 #3：解除全局登记
         del.addEventListener('click', async (ev) => {
           ev.stopPropagation();
           haptic(10);
@@ -3176,6 +3274,7 @@ function openModal(a) {
     fOkEl.textContent = '保存';
     fNameEl.value = a.name || '';
     fSettingEl.value = a.setting || '';
+    if ($('fFirstMes')) $('fFirstMes').value = a.firstMes || '';
     if ($('fImportTavern')) $('fImportTavern').style.display = 'none';
     const boundWbs = (typeof worldbooks !== 'undefined' ? worldbooks : []).filter(w => w.boundAgentId === a.id);
     if ($('fBoundWbRow') && $('fBoundWbName')) {
@@ -3190,7 +3289,7 @@ function openModal(a) {
     editingId = null;
     modalTitleEl.textContent = '新建角色卡';
     fOkEl.textContent = '创建';
-    fNameEl.value = ''; fSettingEl.value = '';
+    fNameEl.value = ''; fSettingEl.value = ''; if ($('fFirstMes')) $('fFirstMes').value = '';
     if ($('fImportTavern')) $('fImportTavern').style.display = '';
     if ($('fBoundWbRow')) $('fBoundWbRow').style.display = 'none';
   }
@@ -3216,12 +3315,12 @@ async function saveAgent() {
     if (editingId) {
       r = await fetch(API + '/agents/' + editingId, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name, setting: setting })
+        body: JSON.stringify({ name: name, setting: setting, firstMes: ($('fFirstMes') ? $('fFirstMes').value.trim() : '') })
       });
     } else {
       r = await fetch(API + '/agents', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name, setting: setting })
+        body: JSON.stringify({ name: name, setting: setting, firstMes: ($('fFirstMes') ? $('fFirstMes').value.trim() : '') })
       });
     }
     const data = await r.json();
@@ -3373,7 +3472,7 @@ async function send() {
   if (!currentId) { addMsg('请先创建或选择一个智能体', 'err'); return; }
   busy = true;
   closeAtList();   // v1.1.20 #2：发送时收起 @ 列表
-  sendBtn.innerHTML = STOP_ICON_SVG; sendBtn.classList.add('cancel'); isModelOutputting = false; activeStreamPartial = ''; activeStreamThink = ''; updateForceSendVisibility(); sendBtn.disabled = false;
+  sendBtn.innerHTML = STOP_ICON_SVG; sendBtn.classList.add('cancel'); isModelOutputting = false; activeStreamPartial = ''; activeStreamThink = ''; sendBtn.disabled = false;
   const tStart = Date.now();
   pendingAbort = (typeof AbortController !== 'undefined') ? new AbortController() : null;
   const attNames = pendingImages.map(x => '🖼 ' + x.name).concat(pendingFiles.map(x => '📄 ' + x.name));
@@ -3397,7 +3496,7 @@ async function send() {
   }
   let bubbleText = text || (onlyImages ? '请查看图片' : (onlyFiles ? '请查看附件' : '请查看图片和附件'));
   if (attNames.length) bubbleText += (bubbleText ? '\n' : '') + attNames.join('\n');
-  inputEl.value = ''; setControlRowHeight(0); renderInputMirror();   // v1.1.26 #2：复位基准 44px
+  inputEl.value = ''; setControlRowHeight(0); renderInputMirror(); updateForceSendVisibility();
   const userBubble = addMsg(bubbleText, 'user');
   if (pendingImages.length && userBubble) {
     const imgGrid = document.createElement('div');
@@ -5272,10 +5371,9 @@ $('userProfileSwitch').addEventListener('click', () => {
 });
 if ($('mmCopyAll')) $('mmCopyAll').addEventListener('click', () => { copyMsgText(msgMenuText()); closeMsgMenu(); });
 if ($('mmSelectCopy')) $('mmSelectCopy').addEventListener('click', () => {
-  const txt = msgMenuText();
+  const targetBubble = msgMenuBubble;
   closeMsgMenu();
-  if ($('scText')) { $('scText').value = txt; }
-  if ($('selectCopyModal')) $('selectCopyModal').style.display = 'flex';
+  if (targetBubble) enterInlineSelectionMode(targetBubble);
 });
 $('mmEdit').addEventListener('click', () => {
   $('meText').value = msgMenuText();
@@ -5894,7 +5992,7 @@ const swipeEnd = (ev) => {
   const TH = SWIPE_THRESHOLD;
   if (lay === 'chat') {
     if (kind === 'list') { if (dx >= TH) sidebarSetOpen(true); else sidebarSetOpen(false); }
-    else if (kind === 'setIn') { if (dx <= -TH) settleX(settingsPageEl, 0, function () { clearX(settingsPageEl); loadSettingsData(); }); else settleX(settingsPageEl, winW(), function () { settingsPageEl.style.display = 'none'; clearX(settingsPageEl); }); }
+    else if (false && kind === 'setIn') { if (dx <= -TH) settleX(settingsPageEl, 0, function () { clearX(settingsPageEl); loadSettingsData(); }); else settleX(settingsPageEl, winW(), function () { settingsPageEl.style.display = 'none'; clearX(settingsPageEl); }); }
     else sidebarSetOpen(false);
   } else if (lay === 'list') {
     if (dx <= -TH) sidebarSetOpen(false); else sidebarSetOpen(true);
@@ -6225,7 +6323,7 @@ function extractTavernCard(rawObj) {
     });
     wbContent = lines.join('\n\n');
   }
-  return { name, setting: parts.join('\n\n') || name, firstMes, wbName, wbContent, wbKeywords: wbKeys.slice(0, 30).join(',') };
+  return { name, setting: parts.join('\n\n'), firstMes, wbName, wbContent, wbKeywords: wbKeys.slice(0, 30).join(',') };
 }
 
 function triggerImportTavernCard(onDone) {
@@ -6668,7 +6766,7 @@ renderList = function() {
   sessHdr.className = 'rc-grp-hd';
   sessHdr.innerHTML = '<span>' + (sessOpen ? '▾ ' : '▸ ') + '会话</span><span class="rc-cnt">' + ((a.sessions || []).length) + '</span>';
   sessHdr.addEventListener('click', ev => {
-    ev.stopPropagation(); haptic(10);
+    ev.stopPropagation();
     rcFoldState[skey] = !sessOpen;
     renderList();
   });
@@ -7026,7 +7124,7 @@ renderAnswerInto = function(bubble, parsed, progress, toolCalls, thinkOpts) {
   _origRenderAnsV136(bubble, parsed, progress, toolCalls, thinkOpts);
   if (!bubble || !bubble.classList || !bubble.classList.contains('ai')) return;
   // 命中世界书提示 (#9)
-  const hits = thinkOpts && Array.isArray(thinkOpts.hitWorldbooks) ? thinkOpts.hitWorldbooks : [];
+  const hits = (typeof showWorldbookHitMode !== 'undefined' && showWorldbookHitMode && thinkOpts && Array.isArray(thinkOpts.hitWorldbooks)) ? thinkOpts.hitWorldbooks : [];
   if (hits.length && !bubble.querySelector('.wb-hit-badge')) {
     const hb = document.createElement('div');
     hb.className = 'wb-hit-badge';
@@ -7074,6 +7172,116 @@ onHardwareBack = function() {
     }
   }
   _origHwBackV136();
+};
+
+
+// ========== v1.3.7 精修模块 ==========
+// 1) 原文直接选取复制模式 (#2)
+let _selectingBubble = null;
+function enterInlineSelectionMode(bubble) {
+  exitInlineSelectionMode();
+  _selectingBubble = bubble;
+  bubble.classList.add('selecting');
+  if ($('selModeBar')) $('selModeBar').style.display = 'flex';
+  if (window.AppBridge && window.AppBridge.setSelectionMode) window.AppBridge.setSelectionMode(true);
+  showToast('已开启原文自由选字，拖动即可选取复制');
+}
+function exitInlineSelectionMode() {
+  if (_selectingBubble) {
+    _selectingBubble.classList.remove('selecting');
+    _selectingBubble = null;
+  }
+  if ($('selModeBar')) $('selModeBar').style.display = 'none';
+  if (window.getSelection) { try { window.getSelection().removeAllRanges(); } catch (e) {} }
+  if (window.AppBridge && window.AppBridge.setSelectionMode) window.AppBridge.setSelectionMode(false);
+}
+if ($('selModeExitBtn')) $('selModeExitBtn').addEventListener('click', exitInlineSelectionMode);
+
+// 2) 侧边栏设置入口 (#5)
+if ($('sideSettingsBtn')) $('sideSettingsBtn').addEventListener('click', () => {
+  if (sidebarEl) sidebarEl.classList.add('collapsed');
+  syncSideScrim();
+  openSettings();
+});
+
+// 3) 个性化新增开关：显示命中世界书（默认关）+ 对话自动压缩上下文（可选轮数）(#11 & #16)
+let showWorldbookHitMode = false;
+let autoCompressMode = false;
+let compressRoundsVal = 15;
+function syncV137Switches() {
+  if ($('wbHitSwitch')) $('wbHitSwitch').className = 'switch' + (showWorldbookHitMode ? ' on' : '');
+  if ($('autoCompressSwitch')) $('autoCompressSwitch').className = 'switch' + (autoCompressMode ? ' on' : '');
+  if ($('compressRoundsRow')) $('compressRoundsRow').style.display = autoCompressMode ? 'flex' : 'none';
+  if ($('compressRoundsSeg')) {
+    $('compressRoundsSeg').querySelectorAll('button').forEach(b => {
+      b.className = Number(b.getAttribute('data-r')) === compressRoundsVal ? 'on' : '';
+    });
+  }
+}
+if ($('wbHitSwitch')) $('wbHitSwitch').addEventListener('click', () => {
+  showWorldbookHitMode = !showWorldbookHitMode;
+  syncV137Switches();
+  togglePref('showWorldbookHit', showWorldbookHitMode);
+});
+if ($('autoCompressSwitch')) $('autoCompressSwitch').addEventListener('click', () => {
+  autoCompressMode = !autoCompressMode;
+  syncV137Switches();
+  togglePref('autoCompressOn', autoCompressMode);
+});
+if ($('compressRoundsSeg')) $('compressRoundsSeg').querySelectorAll('button').forEach(b => {
+  b.addEventListener('click', () => {
+    compressRoundsVal = Number(b.getAttribute('data-r')) || 15;
+    syncV137Switches();
+    fetch(API + '/prefs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ compressRounds: compressRoundsVal }) }).catch(() => {});
+  });
+});
+fetch(API + '/prefs').then(r => r.ok ? r.json() : null).then(d => {
+  if (!d) return;
+  showWorldbookHitMode = d.showWorldbookHit === true;
+  autoCompressMode = d.autoCompressOn === true;
+  compressRoundsVal = Number(d.compressRounds || 15);
+  syncV137Switches();
+}).catch(() => {});
+
+// 4) 长期记忆单条精简折叠，点击展开全文 (#12)
+if ($('memList')) {
+  $('memList').addEventListener('click', ev => {
+    const item = ev.target && ev.target.closest ? ev.target.closest('.mem-item') : null;
+    if (!item || (ev.target && ev.target.tagName === 'BUTTON')) return;
+    item.classList.toggle('expanded');
+  });
+}
+
+// 5) 用户设定未保存返回二次确认 (#19)
+let _userSettingSnap = '';
+const _origOpenUser = openUserPage;
+openUserPage = function() {
+  _origOpenUser();
+  setTimeout(() => { _userSettingSnap = $('userSetting') ? $('userSetting').value : ''; }, 180);
+};
+const _origSaveUser = saveUserProfile;
+saveUserProfile = async function() {
+  await _origSaveUser();
+  _userSettingSnap = $('userSetting') ? $('userSetting').value : '';
+};
+async function tryCloseUserPageGuarded() {
+  const cur = $('userSetting') ? $('userSetting').value : '';
+  if (cur !== _userSettingSnap) {
+    const ok = await askConfirm('用户设定尚未保存，确定放弃修改吗？', '放弃', '继续编辑');
+    if (!ok) return;
+  }
+  closeUserPage();
+}
+if ($('userBackBtn')) {
+  const ub = $('userBackBtn').cloneNode(true);
+  $('userBackBtn').parentNode.replaceChild(ub, $('userBackBtn'));
+  ub.addEventListener('click', tryCloseUserPageGuarded);
+}
+const _origHwBackV137 = onHardwareBack;
+onHardwareBack = function() {
+  if (_selectingBubble) { exitInlineSelectionMode(); return; }
+  if ($('userPage') && $('userPage').style.display === 'flex') { tryCloseUserPageGuarded(); return; }
+  _origHwBackV137();
 };
 
 </script>
