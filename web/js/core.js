@@ -1051,9 +1051,7 @@ async function dropDrag(aid) {   // 拖入红色垃圾桶 = 二次确认后才�
     const t = $('trashBtn'); if (t) t.classList.remove('armed');
     return;
   }
-  vibrate(55);
-  setTimeout(() => vibrate(30), 110);
-  setTimeout(() => vibrate(18), 210);
+  vibrate(45);
   playTrashSound();
   try {
     await fetch(API + '/agents/' + aid, { method: 'DELETE' });
@@ -1100,14 +1098,17 @@ function bindAgentDrag(d, a) {   // 长按拖拽：进入抖动模式时不主�
     if (inTrash && !wasInTrash) vibrate(18);
     wasInTrash = inTrash;
     const tr = $('trashBtn'); if (tr) tr.classList.toggle('armed', inTrash);
-    // 非垃圾桶区域时，在侧边栏列表内丝滑实时重排角色卡顺序
-    if (!inTrash && agentListEl && t.clientX <= SIDEBAR_W + 30) {
+    // 仅当被拖拽角色卡左侧边缘落在其他角色卡左半部分内，才触发换位排序与震动（向右拖往垃圾桶绝不误触）
+    const gEl = $('dragGhost');
+    const gr = (gEl && gEl.classList && gEl.classList.contains('show') && gEl.getBoundingClientRect) ? gEl.getBoundingClientRect() : null;
+    if (!inTrash && agentListEl && gr) {
       const srcEl = agentListEl.querySelector('.agent-item[data-agent-id="' + dragActiveId + '"]');
       const items = Array.from(agentListEl.querySelectorAll('.agent-item'));
       for (let i = 0; i < items.length; i++) {
         const it = items[i];
         if (it === srcEl) continue;
         const rect = it.getBoundingClientRect();
+        if (gr.left > rect.left + rect.width / 2) continue;
         const midY = rect.top + rect.height / 2;
         const srcIdx = agents.findIndex(x => x.id === dragActiveId);
         const tgtId = it.dataset.agentId;
