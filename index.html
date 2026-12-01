@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>小助手</title>
-<link rel="stylesheet" href="/web/css/app.css?v=1.6.0">
+<link rel="stylesheet" href="/web/css/app.css?v=1.6.1">
 </head>
 <body>
   <header>
@@ -247,7 +247,7 @@
           <div class="tip">简单对话助手</div>
           <div class="about-row"><span class="k">项目地址</span><span class="v" id="aboutUrl">https://github.com/asd11288k/helper2</span></div>
           <div class="about-row"><span class="k">作者</span><span class="v" id="aboutAuthor">子兮</span></div>
-          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.6.0</span></div>
+          <div class="about-row"><span class="k">版本号</span><span class="v" id="aboutVersion">1.6.1</span></div>
           
           <div class="opt-row" style="margin-top:6px">
             <div><div style="font-size:14px;font-weight:600">数据备份与恢复</div>
@@ -632,26 +632,56 @@
       </div>
     </div>
   </div>
-  <div id="wbModal" class="uni-modal">
+  <div id="wbModal" class="uni-modal" style="z-index:114">
     <div class="modal-box">
-      <h3 id="wbModalTitle">新建世界书</h3>
-      <div class="field"><label>名称</label><input id="wbName" placeholder="如：赛博世界设定" /></div>
-      <div class="field" style="align-items:center"><label style="padding-top:0">位置</label><input type="hidden" id="wbPosition" value="after_char" /><div class="seg-pick" data-for="wbPosition"><button type="button" data-v="after_char" class="on">角色后</button><button type="button" data-v="before_char">角色前</button><button type="button" data-v="after_sys">系统后</button></div></div>
+      <h3 id="wbModalTitle">新建条目</h3>
+      <div class="field"><label>标题</label><input id="wbName" placeholder="条目标题/备注（不发给 AI）" /></div>
+      <div class="field" style="align-items:center"><label style="padding-top:0">位置</label><input type="hidden" id="wbPosition" value="after_char" /><div class="seg-pick" data-for="wbPosition"><button type="button" data-v="after_char" class="on">角色后</button><button type="button" data-v="before_char">角色前</button><button type="button" data-v="after_sys">系统后</button><button type="button" data-v="at_depth">指定深度</button></div></div>
+      <div id="wbInsertDepthRow" class="field" style="display:none;align-items:center"><label style="padding-top:0">深度</label><input id="wbInsertDepth" type="number" min="0" max="20" value="4" placeholder="0 = 对话最底部" /></div>
       <div class="field"><label>关键词</label><input id="wbKeywords" placeholder="主关键词（逗号分隔）" /></div>
       <div class="field"><label>次级词</label><input id="wbSecKeywords" placeholder="可选：需同时命中才触发" /></div>
-      <div style="display:flex;gap:8px;width:100%;min-width:0">
-        <div class="field" style="flex:1;min-width:0"><label style="width:36px">深度</label><input id="wbScanDepth" type="number" min="1" max="20" value="4" style="width:100%;min-width:0" /></div>
-        <div class="field" style="flex:1;min-width:0"><label style="width:36px">权重</label><input id="wbOrder" type="number" value="100" style="width:100%;min-width:0" /></div>
+      <div style="display:flex;gap:6px;width:100%;min-width:0">
+        <div class="field" style="flex:1;min-width:0;gap:4px"><label style="width:30px;font-size:12px">扫描</label><input id="wbScanDepth" type="number" min="1" max="20" value="4" style="width:100%;min-width:0;padding:8px 6px" /></div>
+        <div class="field" style="flex:1;min-width:0;gap:4px"><label style="width:30px;font-size:12px">顺序</label><input id="wbOrder" type="number" value="100" style="width:100%;min-width:0;padding:8px 6px" /></div>
+        <div class="field" style="flex:1;min-width:0;gap:4px"><label style="width:30px;font-size:12px">概率</label><input id="wbProb" type="number" min="0" max="100" value="100" style="width:100%;min-width:0;padding:8px 6px" /></div>
       </div>
       <div class="opt-row" style="margin-top:2px;padding:4px 0;border-top:none">
-        <div style="font-size:13px">常驻生效（不依赖关键词）</div>
+        <div style="font-size:13px">常驻生效（蓝灯，不依赖关键词）</div>
         <div id="wbAlwaysSwitch" class="switch on" role="switch"></div>
       </div>
-
       <div class="field"><label>内容</label><textarea id="wbContent" rows="5" placeholder="填写世界观背景、名词解释或剧情规则…"></textarea></div>
       <div class="frow">
         <button id="wbCancelBtn" class="btn ghost small">取消</button>
         <button id="wbSaveBtn" class="btn primary small">保存</button>
+      </div>
+    </div>
+  </div>
+  <!-- v1.6.1：世界书多条目管理页 -->
+  <div id="wbEntriesPage">
+    <div id="wbEntriesBar">
+      <button id="wbeBackBtn" type="button">← 返回</button>
+      <div id="wbeTitle" class="st" title="点击修改世界书名称">世界书</div>
+      <button id="wbeAddBtn" type="button">＋ 新建条目</button>
+    </div>
+    <div id="wbEntriesBody">
+      <div class="card" style="padding:10px 12px;margin-bottom:0;display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <div style="min-width:0;flex:1">
+          <div id="wbeMetaTitle" style="font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div>
+          <div id="wbeMetaSub" style="font-size:11.5px;color:var(--sub);margin-top:2px"></div>
+        </div>
+        <button id="wbeRenameBtn" type="button" class="btn ghost small">改名</button>
+      </div>
+      <div id="wbeList" style="display:flex;flex-direction:column;gap:8px"></div>
+    </div>
+  </div>
+  <!-- 新建/重命名世界书弹窗 -->
+  <div id="wbNewBookModal" class="uni-modal" style="z-index:114">
+    <div class="modal-box">
+      <h3 id="wbNewBookTitle">新建世界书</h3>
+      <div class="field"><label>名称</label><input id="wbNewBookName" placeholder="如：赛博朋克世界观" /></div>
+      <div class="frow">
+        <button id="wbNewBookCancel" class="btn ghost small" type="button">取消</button>
+        <button id="wbNewBookSave" class="btn primary small" type="button">确定</button>
       </div>
     </div>
   </div>
@@ -879,8 +909,8 @@
   <div id="trashBtn" aria-hidden="true"><span class="ti"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></span><span class="tl">拖至此处删除</span></div>
   <div id="dragGhost" aria-hidden="true"></div>
 
-<script src="/web/js/core.js?v=1.6.0"></script>
-<script src="/web/js/chat.js?v=1.6.0"></script>
-<script src="/web/js/panels.js?v=1.6.0"></script>
+<script src="/web/js/core.js?v=1.6.1"></script>
+<script src="/web/js/chat.js?v=1.6.1"></script>
+<script src="/web/js/panels.js?v=1.6.1"></script>
 </body>
 </html>

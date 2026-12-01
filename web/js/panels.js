@@ -11,7 +11,7 @@ const ALL_MODAL_IDS = [
   'notifyModal', 'imgLightbox', 'fullInputModal', 'providerModal',
   'memModal', 'wbModal', 'piModal', 'skModal', 'plgModal',
   'toolTestModal', 'backupModal', 'wsPreviewModal', 'modal', 'msgEdit',
-  'modelPicker', 'chForm', 'skForm', 'mtCellModal', 'mtTableModal', 'mtModelModal', 'avatarCropModal'
+  'modelPicker', 'chForm', 'skForm', 'mtCellModal', 'mtTableModal', 'mtModelModal', 'avatarCropModal', 'wbNewBookModal'
 ];
 function topmostFloat() {
   for (let i = 0; i < ALL_MODAL_IDS.length; i++) {
@@ -23,6 +23,7 @@ function topmostFloat() {
 function swipeLayer() {
   if (dragMode) return 'drag';
   if (topmostFloat()) return 'float';
+  if (isPageVisible($('wbEntriesPage'))) return 'wbEntries';
   if (isPageVisible($('memTablePage'))) return 'memTable';
   if (isPageVisible($('userPage'))) return 'user';
   if (isPageVisible($('skillsPage'))) return 'skills';
@@ -39,7 +40,7 @@ function swipeLayer() {
 // v1.1.45 #1：curSettingsTab() 已删除——分区定位统一走 settingsIdx()（读 .sec.on，与轨道位移同源）
 // 覆盖页 el 映射
 function layerEl(lay) {
-  return lay === 'memTable' ? $('memTablePage') : lay === 'user' ? $('userPage') : lay === 'skills' ? skillsPageEl : lay === 'tools' ? $('toolsPage')
+  return lay === 'wbEntries' ? $('wbEntriesPage') : lay === 'memTable' ? $('memTablePage') : lay === 'user' ? $('userPage') : lay === 'skills' ? skillsPageEl : lay === 'tools' ? $('toolsPage')
     : lay === 'plugins' ? $('pluginsPage') : lay === 'promptOverride' ? $('promptOverridePage') : lay === 'wsFiles' ? $('wsFilesPage') : lay === 'logs' ? $('logsPage') : lay === 'prompt' ? $('promptPage') : lay === 'settings' ? settingsPageEl : null;
 }
 // —— 跟手平移底层工具 ——
@@ -167,7 +168,7 @@ const swipeEnd = (ev) => {
       }
       if (lay === 'memTable' && sidebarEl) { sidebarEl.classList.add('collapsed'); syncSideScrim(); }
       dragSettleOut(el, true);
-      if (lay !== 'memTable' && lay !== 'promptOverride' && lay !== 'logs' && lay !== 'wsFiles') sidebarSetOpen(true);
+      if (lay !== 'wbEntries' && lay !== 'memTable' && lay !== 'promptOverride' && lay !== 'logs' && lay !== 'wsFiles') sidebarSetOpen(true);
     } else dragSettleOut(el, false);
   }
 };
@@ -464,23 +465,13 @@ function extractTavernCard(rawObj) {
   if (d.mes_example) parts.push('【对话示例】\n' + String(d.mes_example).trim());
   const firstMes = String(d.first_mes || '').trim();
   const book = d.character_book || rawObj.character_book || null;
-  let wbName = '', wbContent = '', wbKeys = [];
+  let wbName = '', wbEntries = [];
   if (book && book.entries) {
     wbName = String(book.name || (name + ' · 专属世界书')).trim();
-    const entries = Array.isArray(book.entries) ? book.entries : Object.values(book.entries);
-    const lines = [];
-    entries.forEach(en => {
-      if (!en || en.enabled === false) return;
-      const c = String(en.content || '').trim();
-      if (!c) return;
-      const ks = Array.isArray(en.keys) ? en.keys : (Array.isArray(en.key) ? en.key : []);
-      ks.forEach(k => { if (k && wbKeys.indexOf(k) < 0) wbKeys.push(String(k)); });
-      const title = en.comment || (ks.length ? ks.join('/') : '');
-      lines.push((title ? ('[' + title + '] ') : '') + c);
-    });
-    wbContent = lines.join('\n\n');
+    const rawEntries = Array.isArray(book.entries) ? book.entries : Object.values(book.entries);
+    wbEntries = parseTavernEntries(rawEntries);
   }
-  return { name, setting: parts.join('\n\n'), firstMes, wbName, wbContent, wbKeywords: wbKeys.slice(0, 30).join(',') };
+  return { name, setting: parts.join('\n\n'), firstMes, wbName, wbEntries };
 }
 
 function triggerImportTavernCard(onDone) {
@@ -523,7 +514,7 @@ function triggerImportTavernCard(onDone) {
       await loadAgents();
       await loadRoleResources();
       selectAgent(newAg.id);
-      showToast('已导入酒馆角色卡「' + card.name + '」' + (card.wbContent ? '（含专属世界书）' : ''));
+      showToast('已导入酒馆角色卡「' + card.name + '」' + (card.wbEntries && card.wbEntries.length ? ('（含专属世界书 ' + card.wbEntries.length + ' 条）') : ''));
       if (onDone) onDone(newAg);
     } catch (e) { showToast('酒馆卡解析失败：' + (e && e.message ? e.message : e)); }
   };
@@ -1076,12 +1067,12 @@ triggerImportTavernCard = function(onDone) {
       const res = await r.json();
       const newAg = res.agent || res;
       if (!r.ok || !newAg || !newAg.id) { showToast(res.error || '导入角色卡失败'); return; }
-      if (card.wbContent) {
+      if (card.wbEntries && card.wbEntries.length) {
         const wbr = await fetch(API + '/worldbooks', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            name: card.wbName, keywords: card.wbKeywords, content: card.wbContent,
-            alwaysOn: true, boundAgentId: newAg.id, boundAgentName: card.name, source: 'tavern'
+            name: card.wbName, entries: card.wbEntries,
+            boundAgentId: newAg.id, boundAgentName: card.name, source: 'tavern'
           })
         });
         const wbd = await wbr.json();
@@ -1109,26 +1100,18 @@ if ($('wbImportJsonBtn')) {
     pickBinaryFileCross('.json,application/json', async (file) => {
       try {
         const obj = JSON.parse(new TextDecoder('utf-8').decode(file.bytes));
-        const entries = obj.entries ? (Array.isArray(obj.entries) ? obj.entries : Object.values(obj.entries)) : [];
-        const lines = [], kws = [];
-        entries.forEach(en => {
-          if (!en || en.enabled === false) return;
-          const c = String(en.content || '').trim(); if (!c) return;
-          const ks = Array.isArray(en.key) ? en.key : (Array.isArray(en.keys) ? en.keys : []);
-          ks.forEach(k => { if (k && kws.indexOf(k) < 0) kws.push(String(k)); });
-          lines.push((en.comment ? ('[' + en.comment + '] ') : '') + c);
-        });
-        if (!lines.length) { showToast('未找到有效世界书条目'); return; }
+        const rawEntries = obj.entries ? (Array.isArray(obj.entries) ? obj.entries : Object.values(obj.entries)) : [];
+        const parsedEntries = parseTavernEntries(rawEntries);
+        if (!parsedEntries.length) { showToast('未找到有效世界书条目'); return; }
         await fetch(API + '/worldbooks', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             name: obj.name || file.name.replace(/\.json$/i, ''),
-            keywords: kws.slice(0, 30).join(','), content: lines.join('\n\n'),
-            alwaysOn: true, source: 'json'
+            entries: parsedEntries, source: 'json'
           })
         });
         loadRoleResources();
-        showToast('世界书已导入');
+        showToast('已导入世界书（共 ' + parsedEntries.length + ' 条条目）');
       } catch (e) { showToast('解析世界书 JSON 失败'); }
     });
   });
@@ -1540,6 +1523,7 @@ document.querySelectorAll('.seg-pick').forEach(box => {
       const inp = $(targetId); if (!inp) return;
       inp.value = btn.getAttribute('data-v') || '';
       syncSegPick(targetId);
+      if (targetId === 'wbPosition' && $('wbInsertDepthRow')) { $('wbInsertDepthRow').style.display = inp.value === 'at_depth' ? 'flex' : 'none'; }
       if (targetId === 'plgmType') {
         const isHttp = inp.value === 'http_tool';
         if ($('plgmHookBox')) $('plgmHookBox').style.display = isHttp ? 'none' : 'flex';
@@ -1871,7 +1855,7 @@ if ($('mtAddTableBtn')) $('mtAddTableBtn').addEventListener('click', () => {
   _mtEditTblIdx = -1;
   if ($('mtTblModalTitle')) $('mtTblModalTitle').textContent = '新建记忆表';
   if ($('mtTblName')) $('mtTblName').value = '';
-  if ($('mtTblCols')) $('mtTblCols').value = '名称,状态,备注';
+  if ($('mtTblCols')) $('mtTblCols').value = '';
   if ($('mtTblDelBtn')) $('mtTblDelBtn').style.display = 'none';
   if ($('mtTableModal')) $('mtTableModal').style.display = 'flex';
 });
@@ -2261,3 +2245,282 @@ function openAvatarCropper(dataUrl, onDone) {
     stage.addEventListener('touchend', () => { dragging = false; pinchDist = 0; }, { passive: true });
   }
 })();
+
+
+// ========== v1.6.1：酒馆同款「书 -> 多条目」世界书引擎 + @D 指定深度 + 触发概率 ==========
+function mapTavernPosition(rawPos) {
+  if (rawPos === 0 || rawPos === 'before_char') return 'before_char';
+  if (rawPos === 1 || rawPos === 'after_char') return 'after_char';
+  if (rawPos === 4 || rawPos === 'at_depth') return 'at_depth';
+  if (rawPos === 'after_sys') return 'after_sys';
+  return 'after_char';
+}
+function parseTavernEntries(rawList) {
+  const out = [];
+  if (!Array.isArray(rawList)) return out;
+  rawList.forEach((en, idx) => {
+    if (!en || typeof en !== 'object') return;
+    const c = String(en.content || '').trim();
+    if (!c) return;
+    const ks = Array.isArray(en.keys) ? en.keys : (Array.isArray(en.key) ? en.key : []);
+    const sks = Array.isArray(en.secondary_keys) ? en.secondary_keys : (Array.isArray(en.keysecondary) ? en.keysecondary : []);
+    const isEnabled = (en.disable === true || en.enabled === false) ? false : true;
+    const isConst = en.constant === true || (en.constant === undefined && !ks.length);
+    const title = String(en.comment || en.name || (ks.length ? ks.slice(0, 2).join(' / ') : ('条目 ' + (idx + 1)))).trim();
+    const pos = mapTavernPosition(en.position);
+    const insDepth = Number(en.depth !== undefined ? en.depth : (en.extensions && en.extensions.depth !== undefined ? en.extensions.depth : 4));
+    const sDepth = Number(en.scanDepth !== undefined ? en.scanDepth : (en.extensions && en.extensions.scan_depth !== undefined ? en.extensions.scan_depth : 4));
+    const ord = Number(en.insertion_order !== undefined ? en.insertion_order : (en.order !== undefined ? en.order : 100));
+    const prob = Number(en.probability !== undefined ? en.probability : (en.extensions && en.extensions.probability !== undefined ? en.extensions.probability : 100));
+    out.push({
+      id: 'e_' + Date.now() + '_' + (idx + 1),
+      title: title,
+      enabled: isEnabled,
+      alwaysOn: isConst,
+      keywords: ks.filter(Boolean).join(', '),
+      secondaryKeywords: sks.filter(Boolean).join(', '),
+      position: pos,
+      insertDepth: isNaN(insDepth) ? 4 : Math.max(0, Math.min(20, insDepth)),
+      scanDepth: isNaN(sDepth) ? 4 : Math.max(1, Math.min(20, sDepth)),
+      order: isNaN(ord) ? 100 : ord,
+      probability: isNaN(prob) ? 100 : Math.max(0, Math.min(100, prob)),
+      content: c
+    });
+  });
+  return out;
+}
+
+let curOpenWbId = '';
+let editingEntryIdx = -1; // -1 = new entry inside curOpenWbId
+let wbNewBookMode = 'create'; // 'create' | 'rename'
+
+function getWbEntries(w) {
+  if (!w) return [];
+  if (Array.isArray(w.entries)) return w.entries;
+  if (w.content) return [{ id: 'legacy_1', title: w.name || '默认条目', enabled: w.enabled !== false, alwaysOn: w.alwaysOn !== false, keywords: w.keywords || '', secondaryKeywords: w.secondaryKeywords || '', position: w.position || 'after_char', insertDepth: 4, scanDepth: w.scanDepth || 4, order: w.order || 100, probability: 100, content: w.content }];
+  return [];
+}
+
+function posLabelOf(en) {
+  const p = en.position || 'after_char';
+  if (p === 'before_char') return '角色前';
+  if (p === 'after_sys') return '系统后';
+  if (p === 'at_depth') return '@D' + (en.insertDepth !== undefined ? en.insertDepth : 4);
+  return '角色后';
+}
+
+// 覆盖 renderWorldbookList：显示条目数，点击进入多条目管理页
+renderWorldbookList = function() {
+  const box = $('wbList'); if (!box) return;
+  box.innerHTML = '';
+  if (!worldbooks.length) {
+    box.innerHTML = '<div class="tip" style="margin-top:8px">暂无世界书。可点击「＋ 新建」或导入酒馆角色卡/世界书 JSON。</div>';
+    return;
+  }
+  worldbooks.forEach(w => {
+    const row = document.createElement('div');
+    row.className = 'sk-item';
+    const boundAg = w.boundAgentId ? agents.find(a => a.id === w.boundAgentId) : null;
+    const srcLabel = (w.source === 'tavern' || w.boundAgentId)
+      ? ('角色卡附带：' + (boundAg ? boundAg.name : (w.boundAgentName || '原卡已删')))
+      : (w.source === 'json' ? '导入 JSON' : '用户创建');
+    const entries = getWbEntries(w);
+    const onCnt = entries.filter(e => e && e.enabled !== false).length;
+    const badge = '<span class="tool-cat">' + escHtml(srcLabel) + '</span><span class="tool-cat">' + entries.length + ' 条目（开 ' + onCnt + '）</span>';
+    const firstPreview = entries.length ? (entries[0].title || brief(entries[0].content || '', 45)) : '暂无条目，点击进入添加';
+    row.innerHTML = '<div class="sk-main" style="cursor:pointer"><div class="sk-name">' + escHtml(w.name) + badge +
+      '</div><div class="sk-meta">' + escHtml(firstPreview) + '</div></div>';
+    row.querySelector('.sk-main').addEventListener('click', () => openWbEntriesPage(w.id));
+    const ops = document.createElement('div'); ops.style.cssText = 'display:flex;gap:6px;flex-shrink:0';
+    const bMgr = document.createElement('button'); bMgr.className = 'pill-act'; bMgr.textContent = '条目';
+    bMgr.addEventListener('click', () => openWbEntriesPage(w.id));
+    const bDel = document.createElement('button'); bDel.className = 'pill-act danger'; bDel.textContent = '删除';
+    bDel.addEventListener('click', async () => {
+      if (!(await askConfirm('确定删除世界书「' + w.name + '」及其全部 ' + entries.length + ' 条条目吗？', '删除', '取消'))) return;
+      await fetch(API + '/worldbooks/' + encodeURIComponent(w.id), { method: 'DELETE' });
+      loadRoleResources();
+    });
+    ops.appendChild(bMgr); ops.appendChild(bDel);
+    row.appendChild(ops);
+    box.appendChild(row);
+  });
+  if (curOpenWbId && $('wbEntriesPage') && $('wbEntriesPage').style.display === 'flex') {
+    renderWbEntriesPage();
+  }
+};
+
+function openWbEntriesPage(wbId) {
+  curOpenWbId = wbId;
+  renderWbEntriesPage();
+  slideOpen($('wbEntriesPage'));
+  if ($('wbEntriesBody')) $('wbEntriesBody').scrollTop = 0;
+}
+
+function renderWbEntriesPage() {
+  const w = worldbooks.find(x => x.id === curOpenWbId);
+  if (!w) { slideClose($('wbEntriesPage')); return; }
+  const entries = getWbEntries(w);
+  if ($('wbeTitle')) $('wbeTitle').textContent = w.name || '世界书';
+  if ($('wbeMetaTitle')) $('wbeMetaTitle').textContent = w.name || '世界书';
+  const boundAg = w.boundAgentId ? agents.find(a => a.id === w.boundAgentId) : null;
+  const srcLabel = (w.source === 'tavern' || w.boundAgentId)
+    ? ('角色卡附带：' + (boundAg ? boundAg.name : (w.boundAgentName || '原卡已删')))
+    : (w.source === 'json' ? '导入 JSON' : '用户创建');
+  if ($('wbeMetaSub')) $('wbeMetaSub').textContent = srcLabel + ' · 共 ' + entries.length + ' 条条目（🔵蓝灯常驻 / 🟢绿灯关键词）';
+  const listEl = $('wbeList');
+  if (!listEl) return;
+  listEl.innerHTML = '';
+  if (!entries.length) {
+    listEl.innerHTML = '<div class="tip" style="text-align:center;margin-top:20px">这本世界书还没有条目，点击右上角「＋ 新建条目」添加。</div>';
+    return;
+  }
+  entries.forEach((en, idx) => {
+    const card = document.createElement('div');
+    card.className = 'wbe-card' + (en.enabled === false ? ' disabled' : '');
+    const isConst = en.alwaysOn !== false;
+    const prob = en.probability !== undefined ? Number(en.probability) : 100;
+    let badgesHtml = '<span class="wbe-badge">' + (isConst ? '常驻' : '关键词') + '</span>' +
+      '<span class="wbe-badge">' + escHtml(posLabelOf(en)) + '</span>' +
+      '<span class="wbe-badge">顺序 ' + (en.order !== undefined ? en.order : 100) + '</span>';
+    if (prob < 100) badgesHtml += '<span class="wbe-badge">概率 ' + prob + '%</span>';
+    if (!isConst && en.keywords) badgesHtml += '<span class="wbe-badge">' + escHtml(brief(en.keywords, 18)) + '</span>';
+    card.innerHTML =
+      '<div class="wbe-hd">' +
+        '<div class="wbe-title-wrap"><span class="wbe-dot ' + (isConst ? 'const' : 'kw') + '"></span><span class="wbe-title">' + escHtml(en.title || ('条目 ' + (idx + 1))) + '</span></div>' +
+        '<div class="switch' + (en.enabled !== false ? ' on' : '') + '" data-en-sw="' + idx + '" role="switch"></div>' +
+      '</div>' +
+      '<div class="wbe-badges">' + badgesHtml + '</div>' +
+      '<div class="wbe-preview">' + escHtml(en.content || '') + '</div>' +
+      '<div class="wbe-foot">' +
+        '<button type="button" class="pill-act" data-en-ed="' + idx + '">编辑</button>' +
+        '<button type="button" class="pill-act danger" data-en-del="' + idx + '">删除</button>' +
+      '</div>';
+    card.querySelector('[data-en-sw]').addEventListener('click', async ev => {
+      ev.stopPropagation();
+      entries[idx].enabled = entries[idx].enabled === false ? true : false;
+      await saveCurrentWbEntries(w, entries);
+    });
+    card.querySelector('[data-en-ed]').addEventListener('click', () => openWbEntryModal(idx));
+    card.querySelector('[data-en-del]').addEventListener('click', async () => {
+      if (!(await askConfirm('确定删除条目「' + (en.title || ('条目 ' + (idx + 1))) + '」吗？', '删除', '取消'))) return;
+      entries.splice(idx, 1);
+      await saveCurrentWbEntries(w, entries);
+    });
+    listEl.appendChild(card);
+  });
+}
+
+async function saveCurrentWbEntries(w, entries) {
+  w.entries = entries;
+  renderWbEntriesPage();
+  try {
+    await fetch(API + '/worldbooks/' + encodeURIComponent(w.id), {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ entries })
+    });
+    loadRoleResources();
+  } catch (e) {}
+}
+
+function openWbEntryModal(idx) {
+  const w = worldbooks.find(x => x.id === curOpenWbId); if (!w) return;
+  const entries = getWbEntries(w);
+  editingEntryIdx = idx;
+  const en = idx >= 0 ? entries[idx] : null;
+  if ($('wbModalTitle')) $('wbModalTitle').textContent = en ? '编辑条目' : '新建条目';
+  $('wbName').value = en ? (en.title || '') : '';
+  $('wbKeywords').value = en ? (en.keywords || '') : '';
+  if ($('wbSecKeywords')) $('wbSecKeywords').value = en ? (en.secondaryKeywords || '') : '';
+  const pos = en ? (en.position || 'after_char') : 'after_char';
+  if ($('wbPosition')) $('wbPosition').value = pos;
+  syncSegPick('wbPosition');
+  if ($('wbInsertDepthRow')) $('wbInsertDepthRow').style.display = pos === 'at_depth' ? 'flex' : 'none';
+  if ($('wbInsertDepth')) $('wbInsertDepth').value = String(en && en.insertDepth !== undefined ? en.insertDepth : 4);
+  if ($('wbScanDepth')) $('wbScanDepth').value = String(en && en.scanDepth !== undefined ? en.scanDepth : 4);
+  if ($('wbOrder')) $('wbOrder').value = String(en && en.order !== undefined ? en.order : 100);
+  if ($('wbProb')) $('wbProb').value = String(en && en.probability !== undefined ? en.probability : 100);
+  $('wbContent').value = en ? (en.content || '') : '';
+  wbAlwaysOn = en ? (en.alwaysOn !== false) : true;
+  if ($('wbAlwaysSwitch')) $('wbAlwaysSwitch').className = 'switch' + (wbAlwaysOn ? ' on' : '');
+  $('wbModal').style.display = 'flex';
+}
+
+// 绑定世界书管理页与新建/改名世界书按钮（克隆替换旧监听避免冲突）
+if ($('wbeBackBtn')) $('wbeBackBtn').addEventListener('click', () => slideClose($('wbEntriesPage')));
+if ($('wbeAddBtn')) $('wbeAddBtn').addEventListener('click', () => openWbEntryModal(-1));
+if ($('wbeRenameBtn')) $('wbeRenameBtn').addEventListener('click', () => {
+  const w = worldbooks.find(x => x.id === curOpenWbId); if (!w) return;
+  wbNewBookMode = 'rename';
+  if ($('wbNewBookTitle')) $('wbNewBookTitle').textContent = '修改世界书名称';
+  if ($('wbNewBookName')) $('wbNewBookName').value = w.name || '';
+  if ($('wbNewBookModal')) $('wbNewBookModal').style.display = 'flex';
+});
+if ($('wbAddToggleBtn')) {
+  const nb = $('wbAddToggleBtn').cloneNode(true);
+  $('wbAddToggleBtn').parentNode.replaceChild(nb, $('wbAddToggleBtn'));
+  nb.addEventListener('click', () => {
+    wbNewBookMode = 'create';
+    if ($('wbNewBookTitle')) $('wbNewBookTitle').textContent = '新建世界书';
+    if ($('wbNewBookName')) $('wbNewBookName').value = '';
+    if ($('wbNewBookModal')) $('wbNewBookModal').style.display = 'flex';
+  });
+}
+if ($('wbNewBookCancel')) $('wbNewBookCancel').addEventListener('click', () => { $('wbNewBookModal').style.display = 'none'; });
+if ($('wbNewBookModal')) {
+  $('wbNewBookModal').addEventListener('touchstart', ev => ev.stopPropagation(), { passive: true });
+  $('wbNewBookModal').addEventListener('touchmove', ev => ev.stopPropagation(), { passive: true });
+  $('wbNewBookModal').addEventListener('click', ev => { if (ev.target === $('wbNewBookModal')) $('wbNewBookModal').style.display = 'none'; });
+}
+if ($('wbNewBookSave')) $('wbNewBookSave').addEventListener('click', async () => {
+  const nm = ($('wbNewBookName').value || '').trim();
+  if (!nm) { showToast('请输入世界书名称'); return; }
+  if (wbNewBookMode === 'rename' && curOpenWbId) {
+    const r = await fetch(API + '/worldbooks/' + encodeURIComponent(curOpenWbId), {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nm })
+    });
+    if (r.ok) { $('wbNewBookModal').style.display = 'none'; await loadRoleResources(); renderWbEntriesPage(); }
+  } else {
+    const r = await fetch(API + '/worldbooks', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nm, entries: [], source: 'manual' })
+    });
+    const d = await r.json();
+    if (r.ok && d.worldbook) {
+      $('wbNewBookModal').style.display = 'none';
+      await loadRoleResources();
+      openWbEntriesPage(d.worldbook.id);
+    }
+  }
+});
+
+// 替换 #wbSaveBtn 保存条目到当前世界书
+if ($('wbSaveBtn')) {
+  const sb = $('wbSaveBtn').cloneNode(true);
+  $('wbSaveBtn').parentNode.replaceChild(sb, $('wbSaveBtn'));
+  sb.addEventListener('click', async () => {
+    const w = worldbooks.find(x => x.id === curOpenWbId); if (!w) return;
+    const content = ($('wbContent').value || '').trim();
+    const title = ($('wbName').value || '').trim();
+    if (!title && !content) { showToast('请填写标题或内容'); return; }
+    const entries = getWbEntries(w).slice();
+    const probRaw = Number($('wbProb') ? $('wbProb').value : 100);
+    const insRaw = Number($('wbInsertDepth') ? $('wbInsertDepth').value : 4);
+    const item = {
+      id: (editingEntryIdx >= 0 && entries[editingEntryIdx] && entries[editingEntryIdx].id) ? entries[editingEntryIdx].id : ('e_' + Date.now()),
+      title: title || ('条目 ' + (entries.length + 1)),
+      enabled: editingEntryIdx >= 0 && entries[editingEntryIdx] ? (entries[editingEntryIdx].enabled !== false) : true,
+      alwaysOn: wbAlwaysOn,
+      keywords: ($('wbKeywords').value || '').trim(),
+      secondaryKeywords: ($('wbSecKeywords') ? $('wbSecKeywords').value.trim() : ''),
+      position: $('wbPosition') ? $('wbPosition').value : 'after_char',
+      insertDepth: isNaN(insRaw) ? 4 : Math.max(0, Math.min(20, insRaw)),
+      scanDepth: Math.max(1, Math.min(20, Number($('wbScanDepth') ? $('wbScanDepth').value : 4) || 4)),
+      order: Number($('wbOrder') ? $('wbOrder').value : 100) || 100,
+      probability: isNaN(probRaw) ? 100 : Math.max(0, Math.min(100, probRaw)),
+      content: content
+    };
+    if (editingEntryIdx >= 0 && editingEntryIdx < entries.length) entries[editingEntryIdx] = item;
+    else entries.push(item);
+    $('wbModal').style.display = 'none';
+    await saveCurrentWbEntries(w, entries);
+  });
+}

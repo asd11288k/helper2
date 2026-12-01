@@ -53,7 +53,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.6.0";
+    public static final String KERNEL_VERSION = "1.6.1";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 内置引擎架构能力手册。 */
@@ -94,6 +94,7 @@ public final class LocalGateway {
     private final PromptAuditStore promptAudit;
     private volatile JSONObject lastRealRequest = null;
     private volatile JSONArray lastHitWorldbooks = new JSONArray();
+    private volatile List<JSONObject> lastDepthWorldbooks = new ArrayList<JSONObject>();
     private final SystemPromptEngine promptEngine;
     private final WorkspaceFileSystem workspaceFs;
     private final AttachmentManager attachmentManager;
@@ -745,7 +746,8 @@ public final class LocalGateway {
         final SystemPromptEngine.AssemblyResult assembled = promptEngine.assemble(pctx);
         String protocol = pctx.protocol;
 
-        JSONArray reqViewAll = ProtocolViewBuilder.buildMessagesView(protocol, assembled.systemText, hist, upPrompt);
+        final JSONArray histWithDepth = RoleResourceStore.applyDepthInjections(hist, this.lastDepthWorldbooks);
+        JSONArray reqViewAll = ProtocolViewBuilder.buildMessagesView(protocol, assembled.systemText, histWithDepth, upPrompt);
         try {
             JSONObject realSnap = new JSONObject();
             realSnap.put("ts", System.currentTimeMillis());
@@ -807,7 +809,7 @@ public final class LocalGateway {
                         : upPrompt;
                 answer = operitExecutor.runOpenAiNative(
                         baseUrl, apiKey, chosenModel,
-                        assembled.systemText, hist, llmUserPrompt, images,
+                        assembled.systemText, histWithDepth, llmUserPrompt, images,
                         paramOn ? effort : "", loopOn, toolTrace, sink);
             }
         } else {
@@ -1515,6 +1517,7 @@ public final class LocalGateway {
         String wbAfterSys = roleResources.buildWorldbooksText(agentId, extraWbs, userPromptText, wbHist, "after_sys", hitWbs);
         String wbBeforeChar = roleResources.buildWorldbooksText(agentId, extraWbs, userPromptText, wbHist, "before_char", hitWbs);
         String wbAfterChar = roleResources.buildWorldbooksText(agentId, extraWbs, userPromptText, wbHist, "after_char", hitWbs);
+        this.lastDepthWorldbooks = roleResources.buildDepthInjections(agentId, extraWbs, userPromptText, wbHist, hitWbs);
         JSONArray hitArr = new JSONArray();
         for (int hi = 0; hi < hitWbs.size(); hi++) hitArr.put(hitWbs.get(hi));
         this.lastHitWorldbooks = hitArr;
@@ -1602,7 +1605,8 @@ public final class LocalGateway {
         String protocol = pctx.protocol;
 
         if (configStore.prefBoolean("promptHistoryOn", false)) {
-            JSONArray reqView = ProtocolViewBuilder.buildMessagesView(protocol, assembled.systemText, hist, upPrompt);
+            JSONArray histWithDepth = RoleResourceStore.applyDepthInjections(hist, this.lastDepthWorldbooks);
+            JSONArray reqView = ProtocolViewBuilder.buildMessagesView(protocol, assembled.systemText, histWithDepth, upPrompt);
             promptAudit.record(sessionId, protocol, assembled.systemText, assembled.segmentsJson,
                     reqView, setting, upPrompt, hist, effectiveChannel, effectiveModel);
         }
@@ -1835,7 +1839,7 @@ public final class LocalGateway {
         try {
             o.put("system", assembled.systemText);
             o.put("segments", assembled.segmentsJson);
-            o.put("messages", ProtocolViewBuilder.buildMessagesView(pctx.protocol, assembled.systemText, vhist, vprompt));
+            o.put("messages", ProtocolViewBuilder.buildMessagesView(pctx.protocol, assembled.systemText, RoleResourceStore.applyDepthInjections(vhist, this.lastDepthWorldbooks), vprompt));
             o.put("protocol", pctx.protocol);
             o.put("model", modelName);
             o.put("ts", System.currentTimeMillis());

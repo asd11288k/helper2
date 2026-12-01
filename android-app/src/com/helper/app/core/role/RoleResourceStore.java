@@ -20,11 +20,11 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * 完整版角色卡生态资源存储（v1.3.4，对齐 Operit / SillyTavern 世界书规范）：
- * - 世界书（worldbooks.json）：支持常驻/关键词触发、次级过滤关键词、扫描深度（scanDepth）、
- *   插入位置（after_sys / before_char / after_char）、排序权重（order）、启用开关（enabled）与角色卡绑定。
- *   删除角色卡绝不删除对应世界书。
- * - 提示词插入（prompt_inserts.json）：严格注入在系统提示词正下方。
+ * 角色卡生态资源存储（v1.6.1：酒馆同款「书 -> 多条目」世界书引擎）：
+ * - 每本世界书支持多条独立条目（entries），每条独立配置：标题、开关、蓝灯常驻/绿灯关键词、
+ *   主词/次级词、插入位置（after_sys / before_char / after_char / at_depth 指定深度）、
+ *   插入深度（insertDepth）、扫描深度（scanDepth）、顺序权重（order）、触发概率（probability 0-100%）。
+ * - 自动向下兼容旧版单条扁平世界书。
  */
 public final class RoleResourceStore {
     private static final Charset UTF8 = Charset.forName("UTF-8");
@@ -38,7 +38,75 @@ public final class RoleResourceStore {
         this.wbFile = new File(dataDir, "worldbooks.json");
         this.piFile = new File(dataDir, "prompt_inserts.json");
         loadList(wbFile, worldbooks);
+        migrateLegacyWorldbooks();
         loadList(piFile, promptInserts);
+    }
+
+    private void migrateLegacyWorldbooks() {
+        boolean changed = false;
+        for (int i = 0; i < worldbooks.size(); i++) {
+            JSONObject wb = worldbooks.get(i);
+            if (wb != null && normalizeWorldbookInPlace(wb)) changed = true;
+        }
+        if (changed) saveList(wbFile, worldbooks);
+    }
+
+    private static boolean normalizeWorldbookInPlace(JSONObject wb) {
+        if (wb == null) return false;
+        JSONArray entries = wb.optJSONArray("entries");
+        if (entries != null) {
+            JSONArray norm = new JSONArray();
+            for (int i = 0; i < entries.length(); i++) {
+                JSONObject en = entries.optJSONObject(i);
+                if (en != null) norm.put(normalizeEntry(en, i + 1));
+            }
+            try { wb.put("entries", norm); } catch (JSONException ignored) {}
+            return false;
+        }
+        // 旧版单条扁平世界书无缝升级为 1 条 entries
+        JSONArray arr = new JSONArray();
+        String legacyContent = wb.optString("content", "").trim();
+        if (legacyContent.length() > 0) {
+            JSONObject en = new JSONObject();
+            try {
+                en.put("id", "e_" + System.currentTimeMillis() + "_1");
+                en.put("title", wb.optString("name", "默认条目"));
+                en.put("enabled", wb.optBoolean("enabled", true));
+                en.put("alwaysOn", wb.optBoolean("alwaysOn", true));
+                en.put("keywords", wb.optString("keywords", "").trim());
+                en.put("secondaryKeywords", wb.optString("secondaryKeywords", "").trim());
+                en.put("position", normalizePos(wb.optString("position", "after_char")));
+                en.put("insertDepth", Math.max(0, Math.min(wb.optInt("insertDepth", 4), 20)));
+                en.put("scanDepth", Math.max(1, Math.min(wb.optInt("scanDepth", 4), 20)));
+                en.put("order", wb.optInt("order", 100));
+                en.put("probability", Math.max(0, Math.min(wb.optInt("probability", 100), 100)));
+                en.put("content", legacyContent);
+            } catch (JSONException ignored) {}
+            arr.put(en);
+        }
+        try { wb.put("entries", arr); } catch (JSONException ignored) {}
+        return true;
+    }
+
+    private static JSONObject normalizeEntry(JSONObject d, int seq) {
+        JSONObject en = new JSONObject();
+        try {
+            String eid = d.optString("id", "").trim();
+            if (eid.length() == 0) eid = "e_" + System.currentTimeMillis() + "_" + seq;
+            en.put("id", eid);
+            en.put("title", d.optString("title", "").trim());
+            en.put("enabled", d.optBoolean("enabled", true));
+            en.put("alwaysOn", d.optBoolean("alwaysOn", true));
+            en.put("keywords", d.optString("keywords", "").trim());
+            en.put("secondaryKeywords", d.optString("secondaryKeywords", "").trim());
+            en.put("position", normalizePos(d.optString("position", "after_char")));
+            en.put("insertDepth", Math.max(0, Math.min(d.optInt("insertDepth", 4), 20)));
+            en.put("scanDepth", Math.max(1, Math.min(d.optInt("scanDepth", 4), 20)));
+            en.put("order", d.optInt("order", 100));
+            en.put("probability", Math.max(0, Math.min(d.optInt("probability", 100), 100)));
+            en.put("content", d.optString("content", "").trim());
+        } catch (JSONException ignored) {}
+        return en;
     }
 
     public synchronized JSONArray listWorldbooks() {
@@ -51,23 +119,39 @@ public final class RoleResourceStore {
         if (d == null) return null;
         String name = d.optString("name", "").trim();
         String content = d.optString("content", "").trim();
-        if (name.length() == 0 && content.length() == 0) return null;
+        JSONArray rawEntries = d.optJSONArray("entries");
+        if (name.length() == 0 && content.length() == 0 && (rawEntries == null || rawEntries.length() == 0)) return null;
         if (name.length() == 0) name = "未命名世界书";
         JSONObject wb = new JSONObject();
         try {
             wb.put("id", "wb_" + System.currentTimeMillis() + "_" + (worldbooks.size() + 1));
             wb.put("name", name);
-            wb.put("keywords", d.optString("keywords", "").trim());
-            wb.put("secondaryKeywords", d.optString("secondaryKeywords", "").trim());
-            wb.put("content", content);
-            wb.put("alwaysOn", d.optBoolean("alwaysOn", true));
             wb.put("enabled", d.optBoolean("enabled", true));
-            wb.put("position", normalizePos(d.optString("position", "after_char")));
-            wb.put("scanDepth", Math.max(1, Math.min(d.optInt("scanDepth", 4), 20)));
-            wb.put("order", d.optInt("order", 100));
             wb.put("boundAgentId", d.optString("boundAgentId", "").trim());
             wb.put("boundAgentName", d.optString("boundAgentName", "").trim());
             wb.put("source", d.optString("source", "manual").trim());
+            JSONArray entries = new JSONArray();
+            if (rawEntries != null) {
+                for (int i = 0; i < rawEntries.length(); i++) {
+                    JSONObject en = rawEntries.optJSONObject(i);
+                    if (en != null) entries.put(normalizeEntry(en, i + 1));
+                }
+            } else if (content.length() > 0) {
+                JSONObject first = new JSONObject();
+                first.put("title", d.optString("title", name));
+                first.put("enabled", d.optBoolean("enabled", true));
+                first.put("alwaysOn", d.optBoolean("alwaysOn", true));
+                first.put("keywords", d.optString("keywords", "").trim());
+                first.put("secondaryKeywords", d.optString("secondaryKeywords", "").trim());
+                first.put("position", normalizePos(d.optString("position", "after_char")));
+                first.put("insertDepth", Math.max(0, Math.min(d.optInt("insertDepth", 4), 20)));
+                first.put("scanDepth", Math.max(1, Math.min(d.optInt("scanDepth", 4), 20)));
+                first.put("order", d.optInt("order", 100));
+                first.put("probability", Math.max(0, Math.min(d.optInt("probability", 100), 100)));
+                first.put("content", content);
+                entries.put(normalizeEntry(first, 1));
+            }
+            wb.put("entries", entries);
             wb.put("updatedAt", System.currentTimeMillis());
         } catch (JSONException ignored) {}
         worldbooks.add(0, wb);
@@ -82,17 +166,21 @@ public final class RoleResourceStore {
             if (!id.equals(wb.optString("id", ""))) continue;
             try {
                 if (d.has("name")) wb.put("name", d.optString("name", wb.optString("name", "")).trim());
-                if (d.has("keywords")) wb.put("keywords", d.optString("keywords", "").trim());
-                if (d.has("secondaryKeywords")) wb.put("secondaryKeywords", d.optString("secondaryKeywords", "").trim());
-                if (d.has("content")) wb.put("content", d.optString("content", "").trim());
-                if (d.has("alwaysOn")) wb.put("alwaysOn", d.optBoolean("alwaysOn", true));
                 if (d.has("enabled")) wb.put("enabled", d.optBoolean("enabled", true));
-                if (d.has("position")) wb.put("position", normalizePos(d.optString("position", "after_char")));
-                if (d.has("scanDepth")) wb.put("scanDepth", Math.max(1, Math.min(d.optInt("scanDepth", 4), 20)));
-                if (d.has("order")) wb.put("order", d.optInt("order", 100));
                 if (d.has("boundAgentId")) wb.put("boundAgentId", d.optString("boundAgentId", "").trim());
                 if (d.has("boundAgentName")) wb.put("boundAgentName", d.optString("boundAgentName", "").trim());
                 if (d.has("source")) wb.put("source", d.optString("source", "manual").trim());
+                if (d.has("entries")) {
+                    JSONArray raw = d.optJSONArray("entries");
+                    JSONArray norm = new JSONArray();
+                    if (raw != null) {
+                        for (int k = 0; k < raw.length(); k++) {
+                            JSONObject en = raw.optJSONObject(k);
+                            if (en != null) norm.put(normalizeEntry(en, k + 1));
+                        }
+                    }
+                    wb.put("entries", norm);
+                }
                 wb.put("updatedAt", System.currentTimeMillis());
             } catch (JSONException ignored) {}
             saveList(wbFile, worldbooks);
@@ -114,7 +202,7 @@ public final class RoleResourceStore {
     }
 
     private static String normalizePos(String pos) {
-        if ("after_sys".equals(pos) || "before_char".equals(pos) || "after_char".equals(pos)) return pos;
+        if ("after_sys".equals(pos) || "before_char".equals(pos) || "after_char".equals(pos) || "at_depth".equals(pos)) return pos;
         return "after_char";
     }
 
@@ -129,6 +217,60 @@ public final class RoleResourceStore {
 
     public synchronized String buildWorldbooksText(
             String agentId, JSONArray extraIds, String userPrompt, JSONArray history, String filterPos, List<String> hitNamesOut) {
+        List<JSONObject> matched = collectMatchedEntries(agentId, extraIds, userPrompt, history, filterPos);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < matched.size(); i++) {
+            JSONObject item = matched.get(i);
+            String content = item.optString("content", "").trim();
+            if (content.length() == 0) continue;
+            String hitLabel = item.optString("_hitLabel", "设定");
+            if (hitNamesOut != null && !hitNamesOut.contains(hitLabel)) hitNamesOut.add(hitLabel);
+            if (sb.length() > 0) sb.append("\n\n");
+            sb.append(content);
+        }
+        return sb.toString();
+    }
+
+    /** 收集所有命中的「指定深度（at_depth / @D）」条目，供拼接到对话历史指定倒数深度。 */
+    public synchronized List<JSONObject> buildDepthInjections(
+            String agentId, JSONArray extraIds, String userPrompt, JSONArray history, List<String> hitNamesOut) {
+        List<JSONObject> matched = collectMatchedEntries(agentId, extraIds, userPrompt, history, "at_depth");
+        if (hitNamesOut != null) {
+            for (int i = 0; i < matched.size(); i++) {
+                String lbl = matched.get(i).optString("_hitLabel", "");
+                if (lbl.length() > 0 && !hitNamesOut.contains(lbl)) hitNamesOut.add(lbl);
+            }
+        }
+        return matched;
+    }
+
+    /** 将命中的 @D 条目按 insertDepth（0 = 紧贴最新末尾）无损插入到历史副本中。 */
+    public static JSONArray applyDepthInjections(JSONArray hist, List<JSONObject> depthEntries) {
+        if (depthEntries == null || depthEntries.isEmpty()) return hist;
+        List<JSONObject> list = new ArrayList<JSONObject>();
+        if (hist != null) {
+            for (int i = 0; i < hist.length(); i++) {
+                JSONObject o = hist.optJSONObject(i);
+                if (o != null) list.add(o);
+            }
+        }
+        for (int i = 0; i < depthEntries.size(); i++) {
+            JSONObject en = depthEntries.get(i);
+            String content = en.optString("content", "").trim();
+            if (content.length() == 0) continue;
+            int depth = Math.max(0, Math.min(en.optInt("insertDepth", 4), 20));
+            int idx = Math.max(0, list.size() - depth);
+            try {
+                list.add(idx, new JSONObject().put("role", "system").put("content", content));
+            } catch (JSONException ignored) {}
+        }
+        JSONArray out = new JSONArray();
+        for (int i = 0; i < list.size(); i++) out.put(list.get(i));
+        return out;
+    }
+
+    private List<JSONObject> collectMatchedEntries(
+            String agentId, JSONArray extraIds, String userPrompt, JSONArray history, String filterPos) {
         Set<String> extra = new HashSet<String>();
         if (extraIds != null) {
             for (int i = 0; i < extraIds.length(); i++) {
@@ -139,52 +281,58 @@ public final class RoleResourceStore {
         List<JSONObject> matched = new ArrayList<JSONObject>();
         for (int i = 0; i < worldbooks.size(); i++) {
             JSONObject wb = worldbooks.get(i);
-            // enabled is controlled per-role-card in sidebar
+            if (wb == null) continue;
             String id = wb.optString("id", "");
             String bound = wb.optString("boundAgentId", "");
             boolean isBound = agentId != null && agentId.length() > 0 && agentId.equals(bound);
             boolean isExtra = extra.contains(id);
             if (!isBound && !isExtra) continue;
+            String wbName = wb.optString("name", "世界书");
+            JSONArray entries = wb.optJSONArray("entries");
+            if (entries == null || entries.length() == 0) continue;
 
-            if (filterPos != null && filterPos.length() > 0) {
-                String pos = normalizePos(wb.optString("position", "after_char"));
-                if (!filterPos.equals(pos)) continue;
-            }
+            for (int j = 0; j < entries.length(); j++) {
+                JSONObject en = entries.optJSONObject(j);
+                if (en == null || !en.optBoolean("enabled", true)) continue;
+                String content = en.optString("content", "").trim();
+                if (content.length() == 0) continue;
 
-            boolean alwaysOn = wb.optBoolean("alwaysOn", true);
-            String kwStr = wb.optString("keywords", "").trim();
-            boolean hit = alwaysOn || kwStr.length() == 0;
-            if (!hit) {
-                int depth = Math.max(1, Math.min(wb.optInt("scanDepth", 4), 20));
-                String haystack = buildScanHaystack(userPrompt, history, depth);
-                hit = matchesAnyKeyword(haystack, kwStr);
-                if (hit) {
-                    String secKw = wb.optString("secondaryKeywords", "").trim();
-                    if (secKw.length() > 0 && !matchesAnyKeyword(haystack, secKw)) {
-                        hit = false;
+                String pos = normalizePos(en.optString("position", "after_char"));
+                if (filterPos != null && filterPos.length() > 0 && !filterPos.equals(pos)) continue;
+
+                boolean alwaysOn = en.optBoolean("alwaysOn", true);
+                String kwStr = en.optString("keywords", "").trim();
+                boolean hit = alwaysOn || kwStr.length() == 0;
+                if (!hit) {
+                    int sDepth = Math.max(1, Math.min(en.optInt("scanDepth", 4), 20));
+                    String haystack = buildScanHaystack(userPrompt, history, sDepth);
+                    hit = matchesAnyKeyword(haystack, kwStr);
+                    if (hit) {
+                        String secKw = en.optString("secondaryKeywords", "").trim();
+                        if (secKw.length() > 0 && !matchesAnyKeyword(haystack, secKw)) hit = false;
                     }
                 }
-            }
-            if (hit) matched.add(wb);
-        }
+                if (!hit) continue;
 
+                // 触发概率（0-100%，默认 100%）
+                int prob = Math.max(0, Math.min(en.optInt("probability", 100), 100));
+                if (prob <= 0) continue;
+                if (prob < 100 && (Math.random() * 100.0) >= prob) continue;
+
+                try {
+                    JSONObject copy = new JSONObject(en.toString());
+                    String title = en.optString("title", "").trim();
+                    copy.put("_hitLabel", title.length() > 0 ? (wbName + "·" + title) : wbName);
+                    matched.add(copy);
+                } catch (JSONException ignored) {}
+            }
+        }
         Collections.sort(matched, new Comparator<JSONObject>() {
             public int compare(JSONObject a, JSONObject b) {
                 return a.optInt("order", 100) - b.optInt("order", 100);
             }
         });
-
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < matched.size(); i++) {
-            JSONObject wb = matched.get(i);
-            String content = wb.optString("content", "").trim();
-            if (content.length() == 0) continue;
-            String wbTitle = wb.optString("name", "设定");
-            if (hitNamesOut != null && !hitNamesOut.contains(wbTitle)) hitNamesOut.add(wbTitle);
-            if (sb.length() > 0) sb.append("\n\n");
-            sb.append("【世界书：").append(wbTitle).append("】\n").append(content);
-        }
-        return sb.toString();
+        return matched;
     }
 
     private static String buildScanHaystack(String userPrompt, JSONArray history, int depth) {

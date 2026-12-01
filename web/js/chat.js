@@ -1541,6 +1541,8 @@ function onHardwareBack() {
     else closeUserPage();
     return;
   }
+  if ($('wbNewBookModal') && $('wbNewBookModal').style.display === 'flex') { $('wbNewBookModal').style.display = 'none'; return; }
+  if ($('wbEntriesPage') && $('wbEntriesPage').style.display === 'flex') { slideClose($('wbEntriesPage')); return; }
   if ($('avatarCropModal') && $('avatarCropModal').style.display === 'flex') { $('avatarCropModal').style.display = 'none'; return; }
   if ($('mtCellModal') && $('mtCellModal').style.display === 'flex') { $('mtCellModal').style.display = 'none'; return; }
   if ($('mtTableModal') && $('mtTableModal').style.display === 'flex') { $('mtTableModal').style.display = 'none'; return; }
