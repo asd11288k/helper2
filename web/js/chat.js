@@ -31,7 +31,7 @@ function renderChannelTrigger() {
   const c = currentChannel();
   const m = currentModelLabel();
   const shortLbl = (!c || c.locked || c.id === 'builtin') ? '内置模型' : brief(m || c.name, 14);
-  channelTrigger.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg><span id="chTrigName">' + escHtml(shortLbl) + '</span>';
+  channelTrigger.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.93 4.93l2.12 2.12m9.9 9.9 2.12 2.12M2 12h3m14 0h3M4.93 19.07l2.12-2.12m9.9-9.9 2.12-2.12"/></svg><span id="chTrigName">' + escHtml(shortLbl) + '</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="opacity:.6;flex-shrink:0"><polyline points="6 9 12 15 18 9"/></svg>';
   channelTrigger.title = (c ? c.name : '内置模型') + ' · ' + (m || '切换渠道模型');
   updateModelSub();
 }
@@ -50,6 +50,8 @@ function openChannelPicker() {
   const outside = (ev) => {
     if (channelPicker.contains && channelPicker.contains(ev.target)) return;
     if (ev.target === channelTrigger || (channelTrigger.contains && channelTrigger.contains(ev.target))) return;
+    const ms = $('modelSubWrap') || $('modelSub');
+    if (ms && (ev.target === ms || (ms.contains && ms.contains(ev.target)))) return;
     closeChannelPicker();
   };
   pickerOutsideListener = outside;
@@ -856,9 +858,10 @@ if ($('devRuntimeLogsBtn')) $('devRuntimeLogsBtn').addEventListener('click', ope
 // ---------- 需求⑩：+ 菜单 ----------
 let plusOutsideListener = null;
 function openPlusMenu() {
-  $('plusMenu').style.display = 'block';
-  $('plusBtn').className = 'on';   // v1.1.22 #2：与渠道按钮同款，仅展开时亮蓝框
-  // #19 与渠道列表一致：点空白 / 输入框收起，监听由 closePlusMenu 统一清理
+  closePlusMenu();
+  $('plusMenu').style.display = 'grid';
+  $('plusBtn').className = 'on';
+  if (typeof syncSheetScrim === 'function') syncSheetScrim();
   const outside = (ev) => {
     if ($('plusMenu').contains && $('plusMenu').contains(ev.target)) return;
     if (ev.target === $('plusBtn') || ($('plusBtn') && $('plusBtn').contains && $('plusBtn').contains(ev.target))) return;
@@ -868,8 +871,9 @@ function openPlusMenu() {
   if (document.addEventListener) document.addEventListener('click', outside, true);
 }
 function closePlusMenu() {
-  $('plusMenu').style.display = 'none';
-  $('plusBtn').className = '';   // v1.1.22 #2：收起时去掉蓝框，与渠道按钮同款
+  if ($('plusMenu')) $('plusMenu').style.display = 'none';
+  if ($('plusBtn')) $('plusBtn').className = '';
+  if (typeof syncSheetScrim === 'function') syncSheetScrim();
   if (plusOutsideListener && document.removeEventListener) {
     document.removeEventListener('click', plusOutsideListener, true);
     plusOutsideListener = null;
@@ -1563,7 +1567,7 @@ function onHardwareBack() {
   if ($('chForm').style.display === 'block') { closeChannelForm(); return; }
   if (channelPicker.style.display === 'block') { closeChannelPicker(); return; }
   if ($('modelPicker').style.display === 'flex') { closeModelPicker(false); return; }
-  if ($('plusMenu').style.display === 'block') { closePlusMenu(); return; }
+  if ($('plusMenu').style.display === 'grid' || $('plusMenu').style.display === 'block') { closePlusMenu(); return; }
   if ($('atList').style.display === 'block') { closeAtList(); return; }
   if (modalEl.style.display === 'flex') { closeModal(); return; }
   if ($('logsPage') && $('logsPage').style.display === 'flex') { closeLogsPage(); return; }
@@ -1623,9 +1627,10 @@ inputEl.addEventListener('input', () => {
 inputEl.addEventListener('scroll', () => {
   const m = $('inputMirror'); if (m) m.scrollTop = inputEl.scrollTop;   // 镜像层跟随滚动
 });
-channelTrigger.addEventListener('click', () => {
+channelTrigger.addEventListener('click', (ev) => {
+  ev.stopPropagation();
   if (channelPicker.style.display === 'block') closeChannelPicker();
-  else openChannelPicker();
+  else { closePlusMenu(); openChannelPicker(); }
 });
 settingsBtnEl.addEventListener('click', openSettings);
 settingsBackBtn.addEventListener('click', closeSettings);
@@ -1712,8 +1717,10 @@ $('toolsBackBtn').addEventListener('click', closeTools);
 $('pluginBtn').addEventListener('click', openPlugins);
 $('pluginsBackBtn').addEventListener('click', closePlugins);
 // 需求⑩：+ 菜单
-$('plusBtn').addEventListener('click', () => {
-  if ($('plusMenu').style.display === 'block') closePlusMenu();
+$('plusBtn').addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  const pm = $('plusMenu');
+  if (pm && (pm.style.display === 'grid' || pm.style.display === 'block')) closePlusMenu();
   else { closeAtList(); closeChannelPicker(); openPlusMenu(); }
 });
 $('pmImage').addEventListener('click', pickImage);

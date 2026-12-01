@@ -103,11 +103,11 @@ function applyAccent(id) {
   st.setProperty('--accent-soft2', hexToRgba(color, dark ? 0.22 : 0.14));
   st.setProperty('--accent-border', hexToRgba(color, dark ? 0.34 : 0.24));
   // v1.6.3 旗舰 2.0：通透一体浅/深画布顶栏（状态栏、顶栏、画布无缝衔接，主题色仅作高雅点睛）
-  const accentDeep = mixHex(color, '#0f172a', dark ? 0.22 : 0.14);
-  const bgTop      = dark ? mixHex('#0b101b', color, 0.04) : mixHex('#f5f6fa', color, 0.025);
-  const bgBot      = dark ? mixHex('#0e1524', color, 0.06) : mixHex('#eef1f7', color, 0.035);
+  const accentDeep = mixHex(color, '#0f172a', dark ? 0.24 : 0.16);
+  const bgTop      = dark ? mixHex('#0b0e15', color, 0.032) : mixHex('#f7f8fb', color, 0.02);
+  const bgBot      = dark ? mixHex('#0f131d', color, 0.045) : mixHex('#f0f2f7', color, 0.03);
   const headerTop  = bgTop;
-  const surface    = dark ? mixHex('#141c2d', color, 0.04) : '#ffffff';
+  const surface    = dark ? mixHex('#161b26', color, 0.035) : '#ffffff';
   st.setProperty('--accent-deep', accentDeep);
   st.setProperty('--header-bg', headerTop);
   st.setProperty('--subbar-dark', surface);

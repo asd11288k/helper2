@@ -528,18 +528,28 @@ if ($('rcNewCardBtn')) $('rcNewCardBtn').addEventListener('click', () => { openM
 function renderRoleCardManager() {
   const box = $('rcCardList'); if (!box) return;
   box.innerHTML = '';
-  if (!agents.length) { box.innerHTML = '<div class="tip">暂无角色卡，点击右上角新建或导入酒馆卡。</div>'; return; }
+  if (!agents.length) { box.innerHTML = '<div class="rc-empty-card">暂无角色卡，点击右上角「新建」或「导入」开始。</div>'; return; }
   agents.forEach(a => {
     const boundWbs = worldbooks.filter(w => w.boundAgentId === a.id);
     const row = document.createElement('div');
-    row.className = 'sk-item';
-    const wbHtml = boundWbs.length ? ('<div class="sk-meta" style="color:var(--accent)">世界书：' + escHtml(boundWbs.map(w => w.name).join('、')) + '</div>') : '';
-    const avaHtml = a.avatar ? ('<img class="ag-ava" src="' + a.avatar + '" alt="" />') : '';
-    row.innerHTML = avaHtml + '<div class="sk-main"><div class="sk-name">' + escHtml(a.name) +
-      '</div><div class="sk-meta">' + escHtml(brief(a.setting || '无设定', 48)) + '</div>' + wbHtml + '</div>';
-    const ops = document.createElement('div');
-    ops.style.cssText = 'display:flex;gap:6px;flex-shrink:0';
-    const bEd = document.createElement('button'); bEd.className = 'pill-act'; bEd.textContent = '编辑';
+    row.className = 'rc-item-card';
+    const ch = (a.name || '助').trim().slice(0, 1);
+    const avaHtml = a.avatar
+      ? ('<img class="rc-ava" src="' + a.avatar + '" alt="" />')
+      : ('<div class="rc-ava rc-ava-txt">' + escHtml(ch) + '</div>');
+    const wbHtml = boundWbs.length
+      ? ('<div class="rc-badges"><span class="rc-badge accent">世界书 · ' + escHtml(boundWbs.map(w => w.name).join('、')) + '</span></div>')
+      : '';
+    row.innerHTML =
+      '<div class="rc-card-top">' + avaHtml +
+        '<div class="rc-card-info">' +
+          '<div class="rc-card-name">' + escHtml(a.name) + '</div>' +
+          '<div class="rc-card-desc">' + escHtml(brief(a.setting || '暂无角色设定', 68)) + '</div>' +
+        '</div>' +
+      '</div>' + wbHtml;
+    const foot = document.createElement('div');
+    foot.className = 'rc-card-foot';
+    const bEd = document.createElement('button'); bEd.className = 'pill-act'; bEd.textContent = '编辑角色卡';
     bEd.addEventListener('click', () => openModal(a));
     const bDel = document.createElement('button'); bDel.className = 'pill-act danger'; bDel.textContent = '删除';
     bDel.addEventListener('click', async () => {
@@ -548,8 +558,8 @@ function renderRoleCardManager() {
       if (currentId === a.id) currentId = null;
       await loadAgents(); renderRoleCardManager();
     });
-    ops.appendChild(bEd); ops.appendChild(bDel);
-    row.appendChild(ops);
+    foot.appendChild(bEd); foot.appendChild(bDel);
+    row.appendChild(foot);
     box.appendChild(row);
   });
 }
@@ -600,13 +610,20 @@ function renderWorldbookList() {
 function renderPromptInsertList() {
   const box = $('piList'); if (!box) return;
   box.innerHTML = '';
-  if (!promptInserts.length) { box.innerHTML = '<div class="tip" style="margin-top:8px">暂无提示词插入。新建后可在侧边栏为每个角色卡自由多选开启。</div>'; return; }
+  if (!promptInserts.length) { box.innerHTML = '<div class="rc-empty-card">暂无提示词插入，新建后可在侧边栏按角色自由开启。</div>'; return; }
   promptInserts.forEach(p => {
     const row = document.createElement('div');
-    row.className = 'sk-item';
-    row.innerHTML = '<div class="sk-main"><div class="sk-name">' + escHtml(p.name) +
-      '</div><div class="sk-meta">' + escHtml(brief(p.content || '', 60)) + '</div></div>';
-    const ops = document.createElement('div'); ops.style.cssText = 'display:flex;gap:6px;flex-shrink:0';
+    row.className = 'rc-item-card';
+    row.innerHTML =
+      '<div class="rc-card-top">' +
+        '<div class="rc-ico-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.7L20 10.5l-5.2 3.4 1.8 6.1L12 16.4 7.4 20l1.8-6.1L4 10.5l6.1-1.8z"/></svg></div>' +
+        '<div class="rc-card-info">' +
+          '<div class="rc-card-name">' + escHtml(p.name) + '</div>' +
+          '<div class="rc-card-desc">' + escHtml(brief(p.content || '暂无内容', 80)) + '</div>' +
+        '</div>' +
+      '</div>';
+    const foot = document.createElement('div');
+    foot.className = 'rc-card-foot';
     const bEd = document.createElement('button'); bEd.className = 'pill-act'; bEd.textContent = '编辑';
     bEd.addEventListener('click', () => {
       editingPiId = p.id;
@@ -620,8 +637,8 @@ function renderPromptInsertList() {
       await fetch(API + '/prompt_inserts/' + encodeURIComponent(p.id), { method: 'DELETE' });
       loadRoleResources();
     });
-    ops.appendChild(bEd); ops.appendChild(bDel);
-    row.appendChild(ops);
+    foot.appendChild(bEd); foot.appendChild(bDel);
+    row.appendChild(foot);
     box.appendChild(row);
   });
 }
@@ -2314,34 +2331,45 @@ renderWorldbookList = function() {
   const box = $('wbList'); if (!box) return;
   box.innerHTML = '';
   if (!worldbooks.length) {
-    box.innerHTML = '<div class="tip" style="margin-top:8px">暂无世界书。可点击「＋ 新建」或导入酒馆角色卡/世界书 JSON。</div>';
+    box.innerHTML = '<div class="rc-empty-card">暂无世界书，点击右上角「新建」或「导入」添加设定集。</div>';
     return;
   }
   worldbooks.forEach(w => {
     const row = document.createElement('div');
-    row.className = 'sk-item';
+    row.className = 'rc-item-card clickable';
     const boundAg = w.boundAgentId ? agents.find(a => a.id === w.boundAgentId) : null;
     const srcLabel = (w.source === 'tavern' || w.boundAgentId)
-      ? ('角色卡附带：' + (boundAg ? boundAg.name : (w.boundAgentName || '原卡已删')))
-      : (w.source === 'json' ? '导入 JSON' : '用户创建');
+      ? ('绑定角色：' + (boundAg ? boundAg.name : (w.boundAgentName || '原卡已删')))
+      : (w.source === 'json' ? '导入 JSON' : '自建世界书');
     const entries = getWbEntries(w);
     const onCnt = entries.filter(e => e && e.enabled !== false).length;
-    const badge = '<span class="tool-cat">' + escHtml(srcLabel) + '</span><span class="tool-cat">' + entries.length + ' 条目（开 ' + onCnt + '）</span>';
-    const firstPreview = entries.length ? (entries[0].title || brief(entries[0].content || '', 45)) : '暂无条目，点击进入添加';
-    row.innerHTML = '<div class="sk-main" style="cursor:pointer"><div class="sk-name">' + escHtml(w.name) + badge +
-      '</div><div class="sk-meta">' + escHtml(firstPreview) + '</div></div>';
-    row.querySelector('.sk-main').addEventListener('click', () => openWbEntriesPage(w.id));
-    const ops = document.createElement('div'); ops.style.cssText = 'display:flex;gap:6px;flex-shrink:0';
-    const bMgr = document.createElement('button'); bMgr.className = 'pill-act'; bMgr.textContent = '条目';
-    bMgr.addEventListener('click', () => openWbEntriesPage(w.id));
+    const firstPreview = entries.length ? (entries[0].title || brief(entries[0].content || '', 60)) : '暂无条目，点击进入添加';
+    row.innerHTML =
+      '<div class="rc-card-top">' +
+        '<div class="rc-ico-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>' +
+        '<div class="rc-card-info">' +
+          '<div class="rc-card-name">' + escHtml(w.name) + '</div>' +
+          '<div class="rc-card-desc">' + escHtml(firstPreview) + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="rc-badges">' +
+        '<span class="rc-badge accent">' + entries.length + ' 条目 · 已启用 ' + onCnt + '</span>' +
+        '<span class="rc-badge">' + escHtml(srcLabel) + '</span>' +
+      '</div>';
+    row.addEventListener('click', () => openWbEntriesPage(w.id));
+    const foot = document.createElement('div');
+    foot.className = 'rc-card-foot';
+    const bMgr = document.createElement('button'); bMgr.className = 'pill-act primary'; bMgr.textContent = '管理条目';
+    bMgr.addEventListener('click', ev => { ev.stopPropagation(); openWbEntriesPage(w.id); });
     const bDel = document.createElement('button'); bDel.className = 'pill-act danger'; bDel.textContent = '删除';
-    bDel.addEventListener('click', async () => {
+    bDel.addEventListener('click', async ev => {
+      ev.stopPropagation();
       if (!(await askConfirm('确定删除世界书「' + w.name + '」及其全部 ' + entries.length + ' 条条目吗？', '删除', '取消'))) return;
       await fetch(API + '/worldbooks/' + encodeURIComponent(w.id), { method: 'DELETE' });
       loadRoleResources();
     });
-    ops.appendChild(bMgr); ops.appendChild(bDel);
-    row.appendChild(ops);
+    foot.appendChild(bMgr); foot.appendChild(bDel);
+    row.appendChild(foot);
     box.appendChild(row);
   });
   if (curOpenWbId && $('wbEntriesPage') && $('wbEntriesPage').style.display === 'flex') {
@@ -2366,7 +2394,7 @@ function renderWbEntriesPage() {
   const srcLabel = (w.source === 'tavern' || w.boundAgentId)
     ? ('角色卡附带：' + (boundAg ? boundAg.name : (w.boundAgentName || '原卡已删')))
     : (w.source === 'json' ? '导入 JSON' : '用户创建');
-  if ($('wbeMetaSub')) $('wbeMetaSub').textContent = srcLabel + ' · 共 ' + entries.length + ' 条条目（🔵蓝灯常驻 / 🟢绿灯关键词）';
+  if ($('wbeMetaSub')) $('wbeMetaSub').innerHTML = escHtml(srcLabel) + ' · 共 ' + entries.length + ' 条条目 · <span class="wbe-dot const" style="display:inline-block;vertical-align:middle;margin:0 3px 2px"></span>常驻 <span class="wbe-dot kw" style="display:inline-block;vertical-align:middle;margin:0 3px 2px 6px"></span>关键词';
   const listEl = $('wbeList');
   if (!listEl) return;
   listEl.innerHTML = '';
@@ -2552,9 +2580,11 @@ fetch(API + '/prefs').then(r => r.ok ? r.json() : null).then(d => {
 function syncSheetScrim() {
   const sc = $('sheetScrim');
   if (!sc) return;
+  const pm = $('plusMenu');
+  const cm = $('chatMoreMenu');
   const anyOpen = (channelPicker && channelPicker.style.display === 'block') ||
-    (plusMenuEl && (plusMenuEl.style.display === 'grid' || plusMenuEl.style.display === 'block')) ||
-    ($('chatMoreMenu') && $('chatMoreMenu').classList.contains('open'));
+    (pm && (pm.style.display === 'grid' || pm.style.display === 'block')) ||
+    (cm && cm.classList.contains('open'));
   sc.classList.toggle('show', !!anyOpen);
 }
 if ($('sheetScrim')) {
@@ -2565,11 +2595,12 @@ if ($('sheetScrim')) {
     syncSheetScrim();
   });
 }
-if ($('modelSub')) {
-  $('modelSub').addEventListener('click', ev => {
+const _msBtn = $('modelSubWrap') || $('modelSub');
+if (_msBtn) {
+  _msBtn.addEventListener('click', ev => {
     ev.stopPropagation();
     haptic(8);
     if (channelPicker && channelPicker.style.display === 'block') closeChannelPicker();
-    else openChannelPicker();
+    else { closePlusMenu(); closeChatMore(); openChannelPicker(); }
   });
 }
