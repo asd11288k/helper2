@@ -75,8 +75,8 @@ jobs:
 
           for mirror in "${MIRRORS[@]}"; do
             echo "Trying mirror: $mirror"
-            sudo sed -i -E "s|https?://[^/[:space:]]+/ubuntu|$mirror|g" \
-              /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true
+            sudo sed -i -E "s|https?://([a-z0-9.-]+\.)?ubuntu\.com/ubuntu|$mirror|g; s|http://mirrors\.kernel\.org/ubuntu|$mirror|g" \
+              /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources 2>/dev/null || true
             sudo rm -rf /var/cache/apt/archives/*.deb
             if timeout 45 sudo apt-get $APT_OPTS update && \
                timeout 90 sudo apt-get $APT_OPTS install -y --no-install-recommends $PKGS; then
