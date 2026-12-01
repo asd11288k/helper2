@@ -38,11 +38,48 @@ jobs:
             git push
           fi
 
+      - name: Cache Android CLI toolchain debs
+        id: apt-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.apt-deb-cache
+          key: ${{ runner.os }}-24.04-android-cli-v1
+
       - name: Install Android CLI toolchain & JDK 17
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            aapt android-sdk-platform-23 dalvik-exchange apksigner zipalign openjdk-17-jdk-headless
+          set -e
+          PKGS="aapt android-sdk-platform-23 dalvik-exchange apksigner zipalign openjdk-17-jdk-headless"
+          mkdir -p ~/.apt-deb-cache
+
+          if [ "${{ steps.apt-cache.outputs.cache-hit }}" = "true" ] && ls ~/.apt-deb-cache/*.deb >/dev/null 2>&1; then
+            echo "Restoring toolchain from cache..."
+            if sudo dpkg -i ~/.apt-deb-cache/*.deb; then
+              echo "Installed toolchain from cache."
+              exit 0
+            fi
+            echo "Cached debs incomplete, falling back to apt-get..."
+          fi
+
+          APT_OPTS="-o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=5"
+          for attempt in 1 2 3; do
+            echo "apt-get attempt $attempt..."
+            if [ "$attempt" -eq 2 ]; then
+              echo "Switching Ubuntu mirrors to azure.archive.ubuntu.com..."
+              sudo sed -i -E 's|https?://(security|archive)\.ubuntu\.com/ubuntu|http://azure.archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true
+            elif [ "$attempt" -eq 3 ]; then
+              echo "Switching Ubuntu mirrors to mirrors.kernel.org..."
+              sudo sed -i -E 's|https?://[^/]+/ubuntu|http://mirrors.kernel.org/ubuntu|g' /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true
+            fi
+            sudo rm -rf /var/cache/apt/archives/*.deb
+            if sudo apt-get $APT_OPTS update && \
+               sudo apt-get $APT_OPTS install -y --no-install-recommends --fix-missing $PKGS; then
+              rm -f ~/.apt-deb-cache/*.deb
+              cp /var/cache/apt/archives/*.deb ~/.apt-deb-cache/ 2>/dev/null || true
+              exit 0
+            fi
+            sleep 3
+          done
+          exit 1
 
       - name: Restore keystore if configured
         env:
