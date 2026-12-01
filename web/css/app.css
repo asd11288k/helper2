@@ -57,7 +57,7 @@
   .typing span:nth-child(3) { animation-delay: .4s; }
   @keyframes blink { 0%, 100% { opacity: .2 } 50% { opacity: 1 } }
   #bar { flex-shrink: 0; position: relative; }
-  #row { display: flex; --ctlH: 44px; }
+  #row { --ctlH: 44px; }
   /* v1.1.20 #3：输入框镜像高亮层。wrap 占据原 textarea 的 flex 位，
      mirror 与 textarea 完全同盒模型叠放；textarea 文字透明、只留光标。 */
   /* v1.1.26 #2 真因修复：你看到的「框子」是 #inputWrap，此前它没有 height，
@@ -75,7 +75,7 @@
   #input:focus { outline: none; }
   #input::placeholder { font-size: 12px; color: var(--sub); -webkit-text-fill-color: var(--sub); }
   /* ①④ 渠道按钮收窄为只显示渠道名首字符，省下的宽度归输入框 */
-  #channelTrigger { flex-shrink: 0; height: var(--ctlH); border: 1px solid var(--line); background: var(--panel2); color: var(--text); border-radius: 12px; padding: 0; font-size: 15px; font-weight: 600; font-family: inherit; cursor: pointer; }
+  #channelTrigger { flex-shrink: 0; font-family: inherit; cursor: pointer; }
   #channelTrigger.on { border-color: var(--accent); color: var(--accent); }
   #channelPicker { position: absolute; right: 12px; bottom: 100%; height: 46vh; display: none; z-index: 40; }
   
@@ -245,8 +245,8 @@
   .icon-btn { width: 34px; height: 34px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--text); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; padding: 0; transition: background .15s; }
   .icon-btn:active { background: var(--panel2); }
   #chatMoreMenu { position: absolute; right: 12px; top: calc(100% + 4px); min-width: 168px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(15,23,42,.18); padding: 6px; display: none; z-index: 55; flex-direction: column; gap: 2px; }
-  #chatMoreMenu.open { display: flex; }
-  #chatMoreMenu button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: none !important; background: transparent !important; color: var(--text); border-radius: 10px; padding: 10px 12px; font-size: 13px; font-weight: 500; cursor: pointer; font-family: inherit; }
+  
+  #chatMoreMenu button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: none !important; background: transparent !important; color: var(--text); cursor: pointer; font-family: inherit; }
   #chatMoreMenu button:active { background: var(--panel2) !important; }
   
   
@@ -315,12 +315,12 @@
   .op-think-bd { display: none; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 12.5px; color: var(--sub); line-height: 1.6; white-space: pre-wrap; word-break: break-word; max-height: 280px; overflow-y: auto; }
   .think.op-think-card.open .op-think-bd { display: block; }
   /* 5) 底部悬浮岛输入栏（Floating Composer） */
-  #bar { background: transparent !important; border-top: none !important; padding: 6px 12px calc(10px + env(safe-area-inset-bottom)) !important; }
+  #bar { border-top: none !important; }
   
   
   #inputWrap { border: none !important; background: transparent !important; box-shadow: none !important; }
   #plusBtn, #channelTrigger { border-radius: 50% !important; }
-  #send { border-radius: 999px !important; font-weight: 600; }
+  #send { font-weight: 600; }
   /* 6) 傻瓜式可视化工具测试卡 + 终端风格日志 */
   .vt-field { margin: 8px 0; }
   .vt-field label { display: block; font-size: 12px; font-weight: 600; color: var(--sub); margin-bottom: 4px; }
@@ -409,7 +409,7 @@
   #plusBtn { width: 40px; flex-shrink: 0; height: var(--ctlH); border: 1px solid var(--line); background: var(--panel2); color: var(--text); border-radius: 12px; padding: 0; font-size: 16px; font-weight: 600; font-family: inherit; cursor: pointer; }
   #plusBtn.on { border-color: var(--accent); color: var(--accent); }
   #plusMenu { position: absolute; left: 16px; bottom: 100%; width: 180px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 24px rgba(15, 23, 42, .18); padding: 6px; display: none; z-index: 41; }
-  #plusMenu button { display: block; width: 100%; text-align: left; border: none; background: transparent; color: var(--text); border-radius: 8px; padding: 10px 12px; font-size: 13px; cursor: pointer; font-family: inherit; }
+  #plusMenu button { display: block; width: 100%; border: none; color: var(--text); cursor: pointer; font-family: inherit; }
   #plusMenu button:active { background: var(--panel2); }
   /* 需求⑨：@ 引用列表 */
   #atList { position: absolute; left: 16px; right: 16px; bottom: 100%; max-height: 220px; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 24px rgba(15, 23, 42, .18); padding: 6px; display: none; z-index: 42; }
@@ -642,7 +642,7 @@
   .mem-item { background: var(--accent-soft) !important; border: 1px solid var(--accent-border) !important; border-radius: 14px !important; padding: 11px 12px !important; }
   .opt-row, .ch-item, .sk-item, .about-row { border-top-color: rgba(15,23,42,.06) !important; }
   body.dark .opt-row, body.dark .ch-item, body.dark .sk-item, body.dark .about-row { border-top-color: rgba(255,255,255,.07) !important; }
-  #send { background: var(--accent-fill) !important; color: var(--on-fill) !important; box-shadow: 0 4px 12px var(--accent-glow) !important; }
+  
   
   .header-left #newAgentBtn { background: var(--accent-fill) !important; color: var(--on-fill) !important; box-shadow: 0 3px 10px var(--accent-glow) !important; }
 
@@ -738,10 +738,10 @@
 
   /* #16：侧边栏精致化升级 */
   #sidebar { background: var(--surface, var(--panel)) !important; border-right: 1px solid var(--accent-border) !important; }
-  #sideHead { display: flex; align-items: center; gap: 10px; padding: 14px 12px 12px; flex-shrink: 0; }
+  #sideHead { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
   #sideHead .sh-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft2); flex-shrink: 0; }
-  #sideHead .sh-title { font-size: 13.5px; font-weight: 700; color: var(--text); }
-  #sideHead .sh-sub { font-size: 11px; color: var(--sub); margin-top: 1px; }
+  #sideHead .sh-title { color: var(--text); }
+  #sideHead .sh-sub { color: var(--sub); }
   
 
   /* ===== v1.3.1 细节微调 ===== */
@@ -749,18 +749,18 @@
   
   #expandInputBtn { position: static !important; transform: none !important; width: 34px !important; height: 36px !important; flex-shrink: 0 !important; border: none !important; background: transparent !important; color: var(--sub) !important; opacity: .85; border-radius: 50% !important; display: inline-flex !important; align-items: center; justify-content: center; }
   #expandInputBtn:active { color: var(--accent) !important; background: var(--accent-soft) !important; }
-  #channelTrigger { width: 34px !important; }
+  
 
   /* #2：回到底部箭头极轻背景，干净不抢戏 */
   #scrollBottomBtn { width: 36px !important; height: 36px !important; background: rgba(15,23,42,.06) !important; color: var(--sub) !important; border: none !important; box-shadow: none !important; font-weight: 600 !important; }
   body.dark #scrollBottomBtn { background: rgba(255,255,255,.08) !important; color: var(--sub) !important; }
 
   /* #5：侧边栏功能区彻底去杂色，保持纯粹干净 */
-  #sideHead { background: transparent !important; border-bottom: 1px solid var(--line) !important; }
+  #sideHead { background: transparent !important; }
   #sideFoot { background: transparent !important; border-top: 1px solid var(--line) !important; }
 
   /* ===== v1.3.2 角色卡生态 + 经典红色停止键 + 强制发送浮标 + 三页滑动 ===== */
-  #send.cancel { background: #ef4444 !important; color: #ffffff !important; padding: 0 !important; border-radius: 50% !important; display: inline-flex !important; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(239,68,68,.35) !important; }
+  #send.cancel { color: #ffffff !important; padding: 0 !important; border-radius: 50% !important; display: inline-flex !important; align-items: center; justify-content: center; }
   #forceSendBtn { display: none; position: absolute; right: 14px; bottom: calc(100% + 6px); z-index: 45; border: none; background: var(--accent-fill); color: var(--on-fill); border-radius: 999px; padding: 7px 14px; font-size: 12.5px; font-weight: 700; box-shadow: 0 6px 18px var(--accent-glow); cursor: pointer; align-items: center; gap: 4px; white-space: nowrap; }
   .msg.cancel-note { align-self: center; background: transparent !important; border: none !important; box-shadow: none !important; color: var(--sub) !important; font-size: 12px !important; padding: 2px 8px !important; margin: -6px 0 2px !important; opacity: .8; }
   #plusBtn, #channelTrigger, #expandInputBtn { width: 36px !important; height: 36px !important; }
@@ -790,12 +790,12 @@
   /* #6：侧边栏三功能图标等宽严格对齐 */
   .nav-ico { display: inline-flex; align-items: center; justify-content: center; width: 20px; font-size: 15px; color: var(--accent); flex-shrink: 0; }
   /* #7：输入栏全部控件严格 38px 基线水平对齐 */
-  #row { align-items: flex-end !important; padding: 5px 7px !important; gap: 4px !important; }
+  
   #plusBtn, #expandInputBtn, #channelTrigger { width: 38px !important; height: 38px !important; padding: 0 !important; margin: 0 !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; }
-  #send { height: 38px !important; line-height: 38px !important; padding: 0 16px !important; margin: 0 !important; }
-  #send.cancel { width: 38px !important; height: 38px !important; }
-  #inputWrap { min-height: 38px !important; height: 38px; display: flex; align-items: center; }
-  #input, #inputMirror { padding: 8px 6px !important; line-height: 22px !important; font-size: 15px !important; }
+  #send { margin: 0 !important; }
+  
+  #inputWrap { display: flex; align-items: center; }
+  
   /* #2：侧边栏单角色卡置顶折叠开关组 + 方框勾选 */
   .rc-quick-cfg { border-top: none !important; }
   .rc-grp-hd { width: 100%; display: flex; align-items: center; justify-content: space-between; border: none; background: transparent; color: var(--sub); font-size: 11.5px; font-weight: 600; padding: 4px 4px; border-radius: 7px; cursor: pointer; font-family: inherit; text-align: left; }
@@ -890,7 +890,7 @@
   .agent-sessions { gap: 2px !important; margin-top: 4px !important; }
   /* #7：顶栏小助手与模型绝对水平居中 */
   header { position: relative !important; }
-  .header-title { position: absolute !important; left: 50% !important; transform: translateX(-50%) !important; max-width: 44% !important; pointer-events: none; }
+  
   #status { margin-left: auto !important; }
   /* #9：上下文已压缩可视化折叠条 */
   .comp-card { align-self: stretch; margin: 4px 0 6px; background: var(--accent-soft); border: 1px dashed var(--accent-border); border-radius: 12px; padding: 8px 12px; font-size: 12px; color: var(--sub); }
@@ -1235,7 +1235,7 @@
   body[data-chat-style="story"] .msg.user { font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif !important; letter-spacing: .02em !important; }
 
   /* 4) 底部悬浮输入岛（柔光微影浮岛） */
-  #row { background: var(--surface, var(--panel)) !important; border: 1px solid rgba(15, 23, 42, .08) !important; border-radius: 26px !important; box-shadow: 0 10px 28px rgba(15, 23, 42, .09), 0 2px 6px rgba(15, 23, 42, .04) !important; transition: border-color .18s ease, box-shadow .18s ease !important; }
+  #row { background: var(--surface, var(--panel)) !important; border: 1px solid rgba(15, 23, 42, .08) !important; box-shadow: 0 10px 28px rgba(15, 23, 42, .09), 0 2px 6px rgba(15, 23, 42, .04) !important; transition: border-color .18s ease, box-shadow .18s ease !important; }
   body.dark #row { border-color: rgba(255, 255, 255, .09) !important; box-shadow: 0 12px 32px rgba(0, 0, 0, .42) !important; }
   #row:focus-within { border-color: var(--accent-border) !important; box-shadow: 0 10px 28px rgba(15, 23, 42, .09), 0 0 0 3px var(--accent-soft) !important; }
 
@@ -1253,3 +1253,77 @@
   #appToast { border-radius: 999px !important; padding: 9px 18px !important; font-size: 13px !important; font-weight: 500 !important; letter-spacing: .01em; box-shadow: 0 12px 32px rgba(15, 23, 42, .24) !important; }
   .modal-box { border-radius: 22px !important; border: 1px solid rgba(15, 23, 42, .06) !important; box-shadow: 0 24px 60px rgba(15, 23, 42, .22) !important; }
   body.dark .modal-box { border-color: rgba(255, 255, 255, .08) !important; box-shadow: 0 26px 64px rgba(0, 0, 0, .58) !important; }
+
+  /* ==========================================================================
+     v1.6.3 旗舰 2.0 架构级视觉重塑 · 通透一体顶栏 / 双层悬浮输入岛 / 底部抽屉
+     ========================================================================== */
+  /* 1) 通透一体化单层顶栏（状态栏、顶栏、画布无缝衔接） */
+  header, #flagshipHeader { height: 54px !important; padding: 0 12px !important; background: var(--header-bg) !important; color: var(--header-fg) !important; border-bottom: 1px solid rgba(15, 23, 42, .05) !important; box-shadow: none !important; display: flex !important; align-items: center !important; justify-content: space-between !important; }
+  body.dark header, body.dark #flagshipHeader { border-bottom-color: rgba(255, 255, 255, .06) !important; }
+  .header-left, .header-right { display: flex !important; align-items: center !important; gap: 4px !important; flex-shrink: 0; z-index: 2; }
+  #toggleBtn, header .icon-btn { width: 36px !important; height: 36px !important; padding: 0 !important; border-radius: 50% !important; border: none !important; background: transparent !important; color: var(--header-fg) !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; }
+  #toggleBtn:active, header .icon-btn:active { background: var(--header-btn-bg) !important; }
+  .header-title { position: absolute !important; left: 50% !important; transform: translateX(-50%) !important; max-width: 56% !important; pointer-events: auto !important; display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; gap: 1px !important; }
+  .ht-role-row { display: inline-flex; align-items: center; justify-content: center; gap: 7px; max-width: 100%; }
+  .ht-role-row .ch-ava { width: 24px !important; height: 24px !important; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--accent-border); flex-shrink: 0; }
+  #agentName.title { font-size: 15.5px !important; font-weight: 700 !important; color: var(--header-fg) !important; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -.15px; }
+  #modelSub.sub { font-size: 11px !important; font-weight: 600 !important; color: var(--header-fg-soft) !important; background: var(--header-btn-bg); padding: 1px 8px; border-radius: 999px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; margin-top: 1px; }
+  #modelSub.sub:active { background: var(--accent-soft); color: var(--accent) !important; }
+  .status-dot { width: 7px !important; height: 7px !important; border-radius: 50% !important; background: #94a3b8; display: inline-block; margin-right: 4px !important; padding: 0 !important; flex-shrink: 0; font-size: 0 !important; }
+  .status-dot.ok { background: var(--status-ok, #16a34a) !important; box-shadow: 0 0 0 3px rgba(22, 163, 74, .18); }
+  .status-dot.err { background: #ef4444 !important; box-shadow: 0 0 0 3px rgba(239, 68, 68, .20); }
+
+  /* 2) 侧边栏顶部重塑（品牌标题 + 新建胶囊 / 拖拽完成胶囊） */
+  #sideHead { padding: 14px 12px 12px !important; border-bottom: 1px solid rgba(15, 23, 42, .05) !important; }
+  body.dark #sideHead { border-bottom-color: rgba(255, 255, 255, .06) !important; }
+  #sideHead .sh-title { font-size: 15px !important; font-weight: 800 !important; letter-spacing: -.2px; }
+  #sideHead .sh-sub { font-size: 10.5px !important; opacity: .72; margin-top: 2px !important; }
+  #newAgentBtn { border: none !important; border-radius: 999px !important; padding: 6px 11px !important; background: var(--accent-fill) !important; color: var(--on-fill) !important; font-size: 12px !important; font-weight: 600 !important; flex-shrink: 0; box-shadow: 0 3px 10px var(--accent-glow) !important; }
+  body.dragging #newAgentBtn { display: none !important; }
+
+  /* 3) 双层舒展式旗舰悬浮输入岛（上层通栏打字，下层精简工具栏） */
+  #bar { padding: 4px 12px calc(10px + env(safe-area-inset-bottom)) !important; background: transparent !important; }
+  #row { display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 4px !important; padding: 8px 10px 7px !important; border-radius: 24px !important; }
+  #inputWrap { width: 100% !important; min-height: 36px !important; height: auto !important; padding: 0 4px !important; }
+  #input, #inputMirror { padding: 6px 4px !important; font-size: 15px !important; line-height: 22px !important; }
+  .row-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; }
+  .rt-left, .rt-right { display: flex; align-items: center; gap: 6px; }
+  #plusBtn, #expandInputBtn { width: 34px !important; height: 34px !important; border-radius: 50% !important; background: var(--panel2) !important; color: var(--sub) !important; border: none !important; }
+  #plusBtn:active, #expandInputBtn:active { background: var(--accent-soft) !important; color: var(--accent) !important; }
+  #channelTrigger { width: auto !important; max-width: 150px !important; height: 32px !important; padding: 0 11px 0 9px !important; border-radius: 999px !important; gap: 6px !important; background: var(--panel2) !important; color: var(--text) !important; border: 1px solid rgba(15, 23, 42, .05) !important; font-size: 12px !important; font-weight: 600 !important; }
+  body.dark #channelTrigger { border-color: rgba(255, 255, 255, .07) !important; }
+  #chTrigName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #send { width: 34px !important; height: 34px !important; padding: 0 !important; border-radius: 50% !important; line-height: 1 !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; background: var(--accent-fill) !important; color: var(--on-fill) !important; box-shadow: 0 4px 12px var(--accent-glow) !important; }
+  #send.cancel { width: 34px !important; height: 34px !important; background: #ef4444 !important; box-shadow: 0 4px 12px rgba(239, 68, 68, .32) !important; }
+
+  /* 4) 移动端旗舰底部上滑抽屉（Bottom Sheet：#channelPicker / #plusMenu / #chatMoreMenu / #providerModal / #mtModelModal） */
+  @keyframes sheetUp {
+    from { transform: translate3d(0, 100%, 0); }
+    to { transform: translate3d(0, 0, 0); }
+  }
+  #sheetScrim { display: none; position: fixed; inset: 0; z-index: 88; background: rgba(15, 23, 42, .38); }
+  #sheetScrim.show { display: block; }
+  #channelPicker, #plusMenu, #chatMoreMenu { position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important; top: auto !important; width: 100% !important; min-width: 100% !important; max-width: 100% !important; max-height: 62vh !important; overflow-y: auto !important; z-index: 92 !important; border-radius: 24px 24px 0 0 !important; border: none !important; border-top: 1px solid rgba(15, 23, 42, .06) !important; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)) !important; box-shadow: 0 -12px 40px rgba(15, 23, 42, .16) !important; animation: sheetUp .22s cubic-bezier(.22, 1, .36, 1) !important; }
+  body.dark #channelPicker, body.dark #plusMenu, body.dark #chatMoreMenu { border-top-color: rgba(255, 255, 255, .08) !important; box-shadow: 0 -14px 44px rgba(0, 0, 0, .55) !important; }
+  #channelPicker::before, #plusMenu::before, #chatMoreMenu::before { content: ''; display: block; width: 36px; height: 4px; border-radius: 999px; background: rgba(148, 163, 184, .45); margin: -6px auto 14px; }
+  /* #plusMenu 升级为 4 列圆角图标宫格抽屉 */
+  #plusMenu { grid-template-columns: repeat(4, 1fr) !important; gap: 10px !important; }
+  #plusMenu::before { grid-column: 1 / -1; margin: -6px auto 6px; }
+  #plusMenu button { flex-direction: column !important; align-items: center !important; justify-content: center !important; gap: 7px !important; padding: 12px 4px !important; border-radius: 16px !important; background: var(--panel2) !important; font-size: 12px !important; font-weight: 600 !important; text-align: center !important; }
+  #plusMenu button .pop-ico { width: 36px !important; height: 36px !important; border-radius: 12px; background: var(--accent-soft); color: var(--accent); }
+  /* #chatMoreMenu 底部操作抽屉 */
+  #chatMoreMenu.open { display: flex !important; flex-direction: column !important; gap: 4px !important; }
+  #chatMoreMenu button { padding: 13px 14px !important; border-radius: 14px !important; font-size: 14.5px !important; font-weight: 600 !important; }
+  /* 选择提供商 & 选择填表模型 升级为底部抽屉 */
+  #providerModal, #mtModelModal { align-items: flex-end !important; padding: 0 !important; }
+  #providerModal .modal-box, #mtModelModal .modal-box { width: 100% !important; max-width: 100% !important; border-radius: 24px 24px 0 0 !important; padding: 18px 16px calc(16px + env(safe-area-inset-bottom)) !important; animation: sheetUp .22s cubic-bezier(.22, 1, .36, 1) !important; }
+
+  /* 5) 全站二级页顶栏与底部 Tab 栏统一通透旗舰风格 */
+  #settingsBar, #userBar, #roleCenterBar, #toolsBar, #memTableBar, #wbEntriesBar, #logsBar, #wsFilesBar, #promptBar, #promptOverrideBar { background: var(--header-bg) !important; color: var(--header-fg) !important; border-bottom: 1px solid rgba(15, 23, 42, .05) !important; box-shadow: none !important; }
+  body.dark #settingsBar, body.dark #userBar, body.dark #roleCenterBar, body.dark #toolsBar,
+  body.dark #memTableBar, body.dark #wbEntriesBar { border-bottom-color: rgba(255, 255, 255, .06) !important; }
+  #settingsBar button, #userBar button, #roleCenterBar button, #toolsBar button, #memTableBar button, #wbEntriesBar button { background: var(--header-btn-bg) !important; color: var(--header-fg) !important; border: 1px solid var(--header-btn-bd) !important; border-radius: 999px !important; font-weight: 600 !important; }
+  #settingsTabs, #roleTabs, #toolsTabs { background: var(--surface, var(--panel)) !important; border-top: 1px solid rgba(15, 23, 42, .05) !important; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)) !important; gap: 8px !important; }
+  body.dark #settingsTabs, body.dark #roleTabs, body.dark #toolsTabs { border-top-color: rgba(255, 255, 255, .06) !important; }
+  #settingsTabs button, #roleTabs button, #toolsTabs button { border: none !important; background: transparent !important; color: var(--sub) !important; border-radius: 12px !important; padding: 9px 6px !important; font-size: 13px !important; font-weight: 600 !important; }
+  #settingsTabs button.on, #roleTabs button.on, #toolsTabs button.on { background: var(--accent-soft) !important; color: var(--accent) !important; font-weight: 700 !important; }

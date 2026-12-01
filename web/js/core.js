@@ -102,17 +102,15 @@ function applyAccent(id) {
   st.setProperty('--accent-soft', hexToRgba(color, dark ? 0.14 : 0.08));
   st.setProperty('--accent-soft2', hexToRgba(color, dark ? 0.22 : 0.14));
   st.setProperty('--accent-border', hexToRgba(color, dark ? 0.34 : 0.24));
-  // v1.2.9：顶栏、智能体栏、子页面顶栏与正文画布一体化主题色渐变，消除上下割裂感
+  // v1.6.3 旗舰 2.0：通透一体浅/深画布顶栏（状态栏、顶栏、画布无缝衔接，主题色仅作高雅点睛）
   const accentDeep = mixHex(color, '#0f172a', dark ? 0.22 : 0.14);
-  const headerTop = dark ? mixHex('#0d1424', color, 0.30) : color;
-  const headerBot = dark ? mixHex('#0b1120', color, 0.18) : accentDeep;
-  const subbarBg  = dark ? mixHex('#10192b', color, 0.14) : mixHex('#ffffff', color, 0.09);
-  const bgTop     = dark ? mixHex('#0a0f1c', color, 0.06) : mixHex('#fbfcff', color, 0.04);
-  const bgBot     = dark ? mixHex('#0e1628', color, 0.09) : mixHex('#f3f5fb', color, 0.06);
+  const bgTop      = dark ? mixHex('#0b101b', color, 0.04) : mixHex('#f5f6fa', color, 0.025);
+  const bgBot      = dark ? mixHex('#0e1524', color, 0.06) : mixHex('#eef1f7', color, 0.035);
+  const headerTop  = bgTop;
+  const surface    = dark ? mixHex('#141c2d', color, 0.04) : '#ffffff';
   st.setProperty('--accent-deep', accentDeep);
-  const subbarDark = dark ? mixHex(bgTop, '#000000', 0.24) : mixHex(bgTop, '#0f172a', 0.048);
   st.setProperty('--header-bg', headerTop);
-  st.setProperty('--subbar-dark', subbarDark);
+  st.setProperty('--subbar-dark', surface);
   const hdrEl = document.querySelector('header');
   if (hdrEl) { hdrEl.style.background = headerTop; void hdrEl.offsetHeight; }
   if (window.AppBridge && window.AppBridge.setBars) {
@@ -121,7 +119,6 @@ function applyAccent(id) {
       if (window.AppBridge && window.AppBridge.setBars) window.AppBridge.setBars(_t, _c);
     }));
   }
-  const surface   = dark ? mixHex('#121c30', color, 0.08) : mixHex('#ffffff', color, 0.03);
   st.setProperty('--surface', surface);
   st.setProperty('--panel', surface);
   st.setProperty('--subbar-bg', bgTop);
@@ -130,17 +127,17 @@ function applyAccent(id) {
   st.setProperty('--bg-bot', bgBot);
   const fill = color;
   st.setProperty('--accent-fill', fill);
-  st.setProperty('--user-fill', dark ? mixHex('#1a2438', color, 0.42) : color);
+  st.setProperty('--user-fill', dark ? mixHex('#1a2438', color, 0.45) : color);
   const fillFg = (!dark && p.id === 'lemon') ? '#1e293b' : '#ffffff';
   st.setProperty('--on-fill', fillFg);
   st.setProperty('--on-fill-soft', fillFg === '#ffffff' ? 'rgba(255,255,255,.84)' : 'rgba(15,23,42,.68)');
-  st.setProperty('--header-fg', fillFg);
-  st.setProperty('--header-fg-soft', fillFg === '#ffffff' ? 'rgba(255,255,255,.82)' : 'rgba(15,23,42,.66)');
-  st.setProperty('--header-btn-bg', fillFg === '#ffffff' ? 'rgba(255,255,255,.16)' : 'rgba(15,23,42,.08)');
-  st.setProperty('--header-btn-bd', fillFg === '#ffffff' ? 'rgba(255,255,255,.24)' : 'rgba(15,23,42,.14)');
+  st.setProperty('--header-fg', dark ? '#f1f5f9' : '#181e29');
+  st.setProperty('--header-fg-soft', dark ? '#94a3b8' : '#64748b');
+  st.setProperty('--header-btn-bg', dark ? 'rgba(255,255,255,.07)' : 'rgba(15,23,42,.05)');
+  st.setProperty('--header-btn-bd', dark ? 'rgba(255,255,255,.09)' : 'rgba(15,23,42,.07)');
   st.setProperty('--fill-border', 'transparent');
   st.setProperty('--user-text', fillFg);
-  st.setProperty('--status-ok', (!dark && p.id === 'lemon') ? '#15803d' : '#bbf7d0');
+  st.setProperty('--status-ok', dark ? '#4ade80' : '#16a34a');
 
 }
 function renderAccentChoices() {
@@ -1487,7 +1484,7 @@ async function send() {
     }
   }
   busy = false; pendingAbort = null;
-  sendBtn.textContent = '发送'; sendBtn.classList.remove('cancel'); sendBtn.disabled = false; isModelOutputting = false; activeStreamPartial = ''; activeStreamThink = ''; activeStreamBubble = null; updateForceSendVisibility();
+  sendBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>'; sendBtn.classList.remove('cancel'); sendBtn.disabled = false; isModelOutputting = false; activeStreamPartial = ''; activeStreamThink = ''; activeStreamBubble = null; updateForceSendVisibility();
   scrollBottom();
 }
 /** #8 回复底部标注：只显示真实可测的时间。非流式没有「生成」阶段就不写 0.0 秒；

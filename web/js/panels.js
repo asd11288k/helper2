@@ -235,11 +235,11 @@ if ($('chatSearchClose')) $('chatSearchClose').addEventListener('click', () => {
 if ($('chatSearchInput')) $('chatSearchInput').addEventListener('input', runChatSearch);
 if ($('chatSearchNext')) $('chatSearchNext').addEventListener('click', () => jumpSearchHit(searchCursor + 1));
 // ---------- v1.2.4 顶栏更多菜单 + 开发者沙箱文件页 ----------
-function closeChatMore() { if ($('chatMoreMenu')) $('chatMoreMenu').classList.remove('open'); }
+function closeChatMore() { if ($('chatMoreMenu')) $('chatMoreMenu').classList.remove('open'); if (typeof syncSheetScrim === 'function') syncSheetScrim(); }
 if ($('chatMoreBtn')) $('chatMoreBtn').addEventListener('click', ev => {
   ev.stopPropagation();
   haptic(10);
-  if ($('chatMoreMenu')) $('chatMoreMenu').classList.toggle('open');
+  if ($('chatMoreMenu')) $('chatMoreMenu').classList.toggle('open'); if (typeof syncSheetScrim === 'function') syncSheetScrim();
 });
 if ($('chatMoreMenu')) {
   $('chatMoreMenu').addEventListener('click', () => closeChatMore());
@@ -2546,3 +2546,30 @@ fetch(API + '/prefs').then(r => r.ok ? r.json() : null).then(d => {
   if (d && d.chatStyle) applyChatStyle(d.chatStyle, false);
   else applyChatStyle('minimal', false);
 }).catch(() => applyChatStyle('minimal', false));
+
+
+// ========== v1.6.3：底部抽屉统一暗幕与顶栏模型胶囊快捷切换 ==========
+function syncSheetScrim() {
+  const sc = $('sheetScrim');
+  if (!sc) return;
+  const anyOpen = (channelPicker && channelPicker.style.display === 'block') ||
+    (plusMenuEl && (plusMenuEl.style.display === 'grid' || plusMenuEl.style.display === 'block')) ||
+    ($('chatMoreMenu') && $('chatMoreMenu').classList.contains('open'));
+  sc.classList.toggle('show', !!anyOpen);
+}
+if ($('sheetScrim')) {
+  $('sheetScrim').addEventListener('click', () => {
+    closeChannelPicker();
+    closePlusMenu();
+    closeChatMore();
+    syncSheetScrim();
+  });
+}
+if ($('modelSub')) {
+  $('modelSub').addEventListener('click', ev => {
+    ev.stopPropagation();
+    haptic(8);
+    if (channelPicker && channelPicker.style.display === 'block') closeChannelPicker();
+    else openChannelPicker();
+  });
+}

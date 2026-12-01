@@ -24,19 +24,20 @@ function currentModelLabel() {
 function updateModelSub() {
   const c = currentChannel();
   const m = currentModelLabel();
-  // #1 内置模型没有渠道，只显示「内置模型」，不出现「内置模型·内置模型」
-  if (!c || c.locked || c.id === 'builtin') { modelSubEl.textContent = '模型：内置模型'; return; }
-  modelSubEl.textContent = '模型：' + c.name + (m ? ' · ' + m : '');
+  if (!c || c.locked || c.id === 'builtin') { modelSubEl.textContent = '内置模型 ▾'; return; }
+  modelSubEl.textContent = (m || c.name) + ' ▾';
 }
 function renderChannelTrigger() {
   const c = currentChannel();
-  channelTrigger.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>';
-  channelTrigger.title = (c ? c.name : '内置模型') + ' · ' + (currentModelLabel() || '切换渠道模型');
+  const m = currentModelLabel();
+  const shortLbl = (!c || c.locked || c.id === 'builtin') ? '内置模型' : brief(m || c.name, 14);
+  channelTrigger.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg><span id="chTrigName">' + escHtml(shortLbl) + '</span>';
+  channelTrigger.title = (c ? c.name : '内置模型') + ' · ' + (m || '切换渠道模型');
   updateModelSub();
 }
 let pickerOutsideListener = null;
 function closeChannelPicker() {
-  channelPicker.style.display = 'none';
+  channelPicker.style.display = 'none'; if (typeof syncSheetScrim === 'function') syncSheetScrim();
   channelTrigger.className = '';
   if (pickerOutsideListener && document.removeEventListener) {
     document.removeEventListener('click', pickerOutsideListener, true);
@@ -146,7 +147,7 @@ function openChannelPicker() {
     });
     if (!isBuiltin) channelPicker.appendChild(wrap);
   });
-  channelPicker.style.display = 'block';
+  channelPicker.style.display = 'block'; if (typeof syncSheetScrim === 'function') syncSheetScrim();
   channelTrigger.className = 'on';
 }
 /** ④⑦ 选中渠道下任意模型；options 写入 /prefs，重启后恢复最后一次调用的选择。 */
