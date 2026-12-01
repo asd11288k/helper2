@@ -94,7 +94,7 @@ public final class LocalGateway {
     private final PromptAuditStore promptAudit;
     private volatile JSONObject lastRealRequest = null;
     private volatile JSONArray lastHitWorldbooks = new JSONArray();
-    private volatile List<JSONObject> lastDepthWorldbooks = new ArrayList<JSONObject>();
+    private volatile java.util.List<JSONObject> lastDepthWorldbooks = new java.util.ArrayList<JSONObject>();
     private final SystemPromptEngine promptEngine;
     private final WorkspaceFileSystem workspaceFs;
     private final AttachmentManager attachmentManager;
