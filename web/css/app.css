@@ -35,8 +35,8 @@
   #chatPanel { flex: 1; display: none; flex-direction: column; min-width: 0; }
   #chatHeader { flex-shrink: 0; display: flex; align-items: center; }
   #chatHeader > div { flex: 1; min-width: 0; }
-  #agentName { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #agentSetting { font-size: 12px; color: var(--sub); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #agentName { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #agentSetting { color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #chatHeader button { margin-left: 6px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); border-radius: 8px; cursor: pointer; flex-shrink: 0; }
   #chatHeader #delAgentBtn { color: var(--danger) !important; border-color: transparent; background: transparent; }
   /* #10：清除消息是常用按钮，改用正常文字色；删除类危险操作仍保留红色 */
@@ -92,7 +92,7 @@
   #send:disabled { opacity: .45; }
   #barHint { font-size: 11px; color: var(--sub); margin-top: 6px; text-align: right; }
   #modal { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); display: none; align-items: center; justify-content: center; z-index: 50; }
-  .modal-box { background: var(--panel); border-radius: 16px; padding: 20px; width: 310px; max-height: 88%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  .modal-box { background: var(--panel); padding: 20px; width: 310px; max-height: 88%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
   .modal-box h3 { font-size: 16px; text-align: center; }
   .field { display: flex; align-items: flex-start; gap: 10px; }
   .field label { width: 40px; flex-shrink: 0; font-size: 14px; color: var(--sub); padding-top: 11px; }
@@ -212,7 +212,7 @@
   .att-thumb { width: 32px; height: 32px; object-fit: cover; border-radius: 6px; flex-shrink: 0; border: 1px solid var(--line); }
   .att-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
   .att-del { border: none; background: rgba(239,68,68,.12); color: #ef4444; width: 20px; height: 20px; border-radius: 50%; font-size: 13px; line-height: 20px; text-align: center; cursor: pointer; flex-shrink: 0; padding: 0; }
-  .msg.ai { line-height: 1.66; }
+  
   .md-h { font-weight: 700; margin: 8px 0 4px; color: var(--text); }
   .md-bq { border-left: 3px solid var(--accent); padding: 2px 10px; margin: 6px 0; color: var(--sub); background: var(--panel2); border-radius: 0 6px 6px 0; }
   .md-link { color: var(--accent); text-decoration: underline; word-break: break-all; }
@@ -222,7 +222,7 @@
   :root { --chatFontSize: 15px; }
   .msg { font-size: var(--chatFontSize); }
   #chatHeader button { padding: 5px 8px; font-size: 12px; }
-  #appToast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%) translateY(12px); z-index: 120; background: rgba(15,23,42,.88); color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 13px; pointer-events: none; opacity: 0; transition: opacity .18s ease, transform .18s ease; max-width: 82vw; text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,.22); }
+  #appToast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%) translateY(12px); z-index: 120; background: rgba(15,23,42,.88); color: #fff; pointer-events: none; opacity: 0; transition: opacity .18s ease, transform .18s ease; max-width: 82vw; text-align: center; }
   #appToast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   #imgLightbox { position: fixed; inset: 0; z-index: 110; background: rgba(0,0,0,.88); display: none; align-items: center; justify-content: center; padding: 16px; }
   #imgLightbox img { max-width: 100%; max-height: 90vh; border-radius: 10px; object-fit: contain; }
@@ -230,7 +230,7 @@
   #chatSearchBar input { flex: 1; }
   .msg.search-hit { outline-offset: 2px; }
   .quick-starter { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 28px 12px 12px; }
-  .qs-pill { border-radius: 999px; padding: 7px 14px; font-size: 13px; cursor: pointer; }
+  .qs-pill { font-size: 13px; cursor: pointer; }
   
   .font-seg button { color: var(--text); cursor: pointer; }
   .font-seg button.on { font-weight: 600; }
@@ -241,7 +241,7 @@
   .msg.user { border-bottom-right-radius: 6px; }
   .msg.ai { border-bottom-left-radius: 6px; }
   body.dark .msg.ai { border-color: rgba(255,255,255,.07); }
-  #chatHeader { position: relative; gap: 6px; }
+  #chatHeader { position: relative; }
   .icon-btn { width: 34px; height: 34px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--text); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; padding: 0; transition: background .15s; }
   .icon-btn:active { background: var(--panel2); }
   #chatMoreMenu { position: absolute; right: 12px; top: calc(100% + 4px); min-width: 168px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(15,23,42,.18); padding: 6px; display: none; z-index: 55; flex-direction: column; gap: 2px; }
@@ -284,7 +284,7 @@
   .op-think-body { font-size: 12px; color: var(--sub); line-height: 1.55; margin-top: 4px; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow-y: auto; display: none; opacity: .88; }
   .op-think-fold.open .op-think-body { display: block; }
   /* 空会话优雅欢迎卡 */
-  .empty-hero { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 48px 20px 20px; color: var(--sub); }
+  .empty-hero { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--sub); }
   .empty-avatar { width: 52px; height: 52px; color: #fff; font-size: 22px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; }
   .empty-title { font-size: 17px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
   .empty-sub { font-size: 13px; color: var(--sub); max-width: 280px; line-height: 1.5; margin-bottom: 18px; }
@@ -304,9 +304,9 @@
   
   
   /* 3) 聊天区：AI 回复开放式无框旗舰阅读流 + 用户气泡主题色胶囊 */
-  #chat { padding: 14px 16px 24px !important; gap: 14px !important; }
+  
   .msg.ai { background: transparent !important; border: none !important; box-shadow: none !important; padding: 2px 2px 4px !important; max-width: 100% !important; width: 100%; border-radius: 0 !important; }
-  .msg.user { padding: 10px 15px !important; max-width: 82%; }
+  .msg.user { max-width: 82%; }
   .msg-meta { padding-left: 2px; margin-top: -8px; }
   /* 4) 可点击折叠思考卡（回答中、回答后、历史记录永久可展开！） */
   .think.op-think-card { background: var(--panel) !important; border: 1px solid var(--line) !important; border-left: 3px solid var(--accent) !important; border-radius: 12px !important; padding: 8px 12px !important; margin: 0 0 10px 0 !important; }
@@ -347,13 +347,13 @@
   .header-left #newAgentBtn { border: none !important; border-radius: 12px !important; }
   /* 次级聊天顶栏：极简柔和融合 */
   
-  body.dark #chatHeader { background: rgba(15,23,42,.55) !important; border-bottom-color: rgba(255,255,255,.05) !important; }
+  body.dark #chatHeader { background: rgba(15,23,42,.55) !important; }
   /* 去掉输入框 + 号和渠道模型按钮的灰底圆背景，纯透明通透融入悬浮岛 */
   #plusBtn, #channelTrigger { background: transparent !important; border: none !important; box-shadow: none !important; color: var(--sub) !important; transition: color .15s, transform .12s; }
   #plusBtn.on, #channelTrigger.on { color: var(--accent) !important; }
   #plusBtn:active, #channelTrigger:active { transform: scale(.92); color: var(--accent) !important; }
-  #row { box-shadow: 0 8px 28px rgba(15,23,42,.07) !important; }
-  body.dark #row { border-color: rgba(255,255,255,.08) !important; box-shadow: 0 8px 28px rgba(0,0,0,.4) !important; }
+  
+  
   /* 思考过程前/后 100% 统一唯美样式（流式思考中 .op-think-fold 与回答后 .think.op-think-card 完全一致，零跳变！） */
   
   body.dark .op-think-fold, body.dark .think.op-think-card { background: rgba(255,255,255,.04) !important; }
@@ -362,7 +362,7 @@
   body.dark .op-think-body, body.dark .op-think-bd { border-top-color: rgba(255,255,255,.08); }
   
   /* 唯美用户气泡与柔和微影 */
-  .msg.user { border-radius: 20px 20px 6px 20px !important; }
+  
   
   
   #toolTestModal, #backupModal { position: fixed; inset: 0; z-index: 90; background: rgba(15,23,42,.45); display: none; align-items: center; justify-content: center; padding: 16px; }
@@ -567,9 +567,9 @@
   
   body.dark #sidebar { border-right-color: rgba(255,255,255,.07) !important; }
   #agentList { padding: 10px 10px 6px !important; gap: 8px !important; }
-  .agent-item { padding: 11px 12px !important; border-radius: 14px !important; background: rgba(15,23,42,.03) !important; border: 1px solid transparent !important; }
+  .agent-item { padding: 11px 12px !important; }
   body.dark .agent-item { background: rgba(255,255,255,.04) !important; }
-  .agent-item.active { background: var(--accent-soft) !important; border-color: var(--accent-border) !important; box-shadow: 0 3px 12px var(--accent-glow) !important; }
+  
   .agent-item.active .aname { color: var(--accent) !important; }
   .sess-item { border-radius: 10px !important; padding: 7px 9px !important; background: transparent !important; border: 1px solid transparent !important; }
   .sess-item.on { background: var(--accent-soft) !important; color: var(--accent) !important; border-color: var(--accent-border) !important; font-weight: 600; }
@@ -586,10 +586,10 @@
 
   /* 6) 全页面卡片、表单、按钮、开关、色板统一唯美质感 */
   .sec, #userBody, #skillsBody, #toolsBody, #pluginsBody, #logsBody, #promptBody, #wsFilesBody, #promptOverrideBody { padding: 14px 14px calc(24px + env(safe-area-inset-bottom)) !important; }
-  .card { border: 1px solid rgba(15,23,42,.055) !important; border-radius: 20px !important; padding: 16px !important; margin-bottom: 14px !important; box-shadow: 0 4px 20px rgba(15,23,42,.04) !important; }
-  body.dark .card { border-color: rgba(255,255,255,.065) !important; box-shadow: 0 4px 20px rgba(0,0,0,.25) !important; }
-  .card h4 { font-size: 15px !important; font-weight: 700 !important; letter-spacing: -.1px; margin-bottom: 5px !important; }
-  .card .tip { font-size: 12.5px !important; color: var(--sub) !important; line-height: 1.6 !important; }
+  .card { margin-bottom: 14px !important; }
+  body.dark .card { border-color: rgba(255,255,255,.065) !important; }
+  .card h4 { margin-bottom: 5px !important; }
+  .card .tip { color: var(--sub) !important; }
   /* 按钮统一胶囊化 + 主题色适配 */
   .btn { border-radius: 999px !important; padding: 10px 18px !important; font-weight: 600 !important; transition: transform .12s, opacity .15s; }
   .btn:active { transform: scale(.96); }
@@ -601,7 +601,7 @@
   /* 开关：iOS / Material You 柔美胶囊 */
   .switch { width: 46px !important; height: 26px !important; border-radius: 999px !important; border: none !important; background: rgba(15,23,42,.14) !important; transition: background .2s ease; }
   body.dark .switch { background: rgba(255,255,255,.16) !important; }
-  .switch::after { top: 3px !important; left: 3px !important; width: 20px !important; height: 20px !important; background: #ffffff !important; box-shadow: 0 2px 5px rgba(0,0,0,.18); transition: left .2s cubic-bezier(.34,1.3,.64,1) !important; }
+  .switch::after { top: 3px !important; left: 3px !important; width: 20px !important; height: 20px !important; background: #ffffff !important; box-shadow: 0 2px 5px rgba(0,0,0,.18); }
   .switch.on { background: var(--accent-fill) !important; }
   .switch.on::after { left: 23px !important; }
   /* 主题模式选择卡片 & 圆形唯美主题色板 */
@@ -636,14 +636,14 @@
   body.dark #channelPicker, body.dark #plusMenu, body.dark #atList,
   body.dark #chatMoreMenu, body.dark #msgMenu { border-color: rgba(255,255,255,.09) !important; box-shadow: 0 14px 36px rgba(0,0,0,.45) !important; }
   .empty-avatar { background: linear-gradient(135deg, var(--accent) 0%, var(--accent-fill) 100%) !important; box-shadow: 0 8px 24px var(--accent-glow) !important; border-radius: 20px !important; }
-  .qs-pill { background: rgba(255,255,255,.86) !important; border: 1px solid var(--accent-border) !important; color: var(--text) !important; box-shadow: 0 3px 10px rgba(15,23,42,.04) !important; }
+  .qs-pill { color: var(--text) !important; }
   body.dark .qs-pill { background: rgba(255,255,255,.06) !important; }
-  .qs-pill:active { background: var(--accent-soft2) !important; color: var(--accent) !important; }
+  .qs-pill:active { color: var(--accent) !important; }
   .mem-item { background: var(--accent-soft) !important; border: 1px solid var(--accent-border) !important; border-radius: 14px !important; padding: 11px 12px !important; }
   .opt-row, .ch-item, .sk-item, .about-row { border-top-color: rgba(15,23,42,.06) !important; }
   body.dark .opt-row, body.dark .ch-item, body.dark .sk-item, body.dark .about-row { border-top-color: rgba(255,255,255,.07) !important; }
   #send { background: var(--accent-fill) !important; color: var(--on-fill) !important; box-shadow: 0 4px 12px var(--accent-glow) !important; }
-  .msg.user { background: var(--user-fill) !important; color: var(--user-text) !important; box-shadow: 0 4px 16px var(--accent-glow) !important; }
+  
   .header-left #newAgentBtn { background: var(--accent-fill) !important; color: var(--on-fill) !important; box-shadow: 0 3px 10px var(--accent-glow) !important; }
 
   /* ===== v1.2.9 极致流畅 60fps + 顶栏主题色一体化 + 优雅侧栏列表 + 按钮永不竖排 ===== */
@@ -685,16 +685,16 @@
   .agent-item .aname, .agent-item .acount { pointer-events: none; }
 
   /* 5) 无模糊高性能纯净表面（60fps 零卡顿） */
-  .card { background: var(--panel) !important; }
+  
   body.dark .card { background: #131d31 !important; }
-  #row { background: var(--panel) !important; }
+  
   body.dark #row { background: #162136 !important; }
   #settingsTabs { background: var(--panel) !important; }
   body.dark #settingsTabs { background: #101828 !important; }
 
   /* ===== v1.3.0 整体视觉统一精修 ===== */
   /* #4 & #5：智能体副顶栏与正文画布柔和统一；搜索与更多按钮彻底去边框去背景 */
-  #chatHeader { padding: 9px 14px !important; }
+  
   #chatHeader .icon-btn, #chatSearchBar .icon-btn { border: none !important; background: transparent !important; box-shadow: none !important; color: var(--sub) !important; width: 34px; height: 34px; border-radius: 50% !important; }
   #chatHeader .icon-btn:active, #chatSearchBar .icon-btn:active { background: var(--accent-soft) !important; color: var(--accent) !important; }
 
@@ -719,7 +719,7 @@
   .card, #row, .modal-box, #notifyModal .notify-box, #msgEdit .me-box, #modelPicker .mp-box, .m-box { background: var(--surface, var(--panel)) !important; }
 
   /* #11：输入框与周围按钮彻底解耦，按钮固定精巧高度永不被撑爆 */
-  #row { border-radius: 24px !important; border: 1px solid var(--accent-border) !important; }
+  
   #plusBtn, #channelTrigger { width: 36px !important; height: 36px !important; flex-shrink: 0 !important; display: inline-flex !important; align-items: center; justify-content: center; }
   #send { font-size: 14px !important; flex-shrink: 0 !important; }
   #inputWrap { max-height: 108px !important; position: relative; }
@@ -920,7 +920,7 @@
   #agentList { flex: 1 1 auto !important; min-height: 0 !important; }
   #sideFoot { flex-shrink: 0 !important; margin-top: auto !important; gap: 1px !important; }
   /* #5：对话页顶栏下方角色卡条采用侧边栏「对话与角色卡」同款纯净白/surface */
-  #chatHeader { background: var(--surface, var(--panel)) !important; border-bottom: 1px solid var(--line) !important; }
+  
   /* #7：彻底阻断世界书/所有弹窗横向溢出与手势透传 */
   .uni-modal, #modal { overflow: hidden !important; touch-action: pan-y !important; overscroll-behavior: contain; }
   .uni-modal .modal-box, #modal .modal-box { max-width: calc(100vw - 32px) !important; overflow-x: hidden !important; touch-action: pan-y !important; }
@@ -1171,33 +1171,14 @@
   .av-zoom-row { display: flex; align-items: center; gap: 10px; padding: 4px 2px 0; }
   #avZoomRange { flex: 1; accent-color: var(--accent); }
 
-
   /* ===== v1.6.1 世界书多条目管理页与蓝/绿状态灯 ===== */
-  #wbEntriesPage {
-    position: fixed; inset: 0; z-index: 64; display: none; flex-direction: column;
-    background: var(--bg) !important; will-change: transform; backface-visibility: hidden;
-  }
+  #wbEntriesPage { position: fixed; inset: 0; z-index: 64; display: none; flex-direction: column; background: var(--bg) !important; will-change: transform; backface-visibility: hidden; }
   #wbEntriesPage.slide-r { animation: slideInR .22s cubic-bezier(.22, 1, .36, 1); }
-  #wbEntriesBar {
-    padding: 12px 14px; background: var(--header-bg, var(--accent-fill)); color: var(--header-fg, #fff);
-    display: flex; align-items: center; gap: 10px; flex-shrink: 0;
-  }
+  #wbEntriesBar { padding: 12px 14px; background: var(--header-bg, var(--accent-fill)); color: var(--header-fg, #fff); display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
   #wbEntriesBar .st { flex: 1; font-size: 15.5px; font-weight: 700; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #wbeBackBtn, #wbeAddBtn {
-    border: 1px solid var(--header-btn-bd, rgba(255,255,255,.24));
-    background: var(--header-btn-bg, rgba(255,255,255,.16));
-    color: var(--header-fg, #fff); border-radius: 10px;
-    padding: 6px 11px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; flex-shrink: 0;
-  }
-  #wbEntriesBody {
-    flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
-    padding: 12px 12px calc(22px + env(safe-area-inset-bottom));
-    display: flex; flex-direction: column; gap: 10px;
-  }
-  .wbe-card {
-    background: var(--surface, var(--panel)); border: 1px solid var(--line);
-    border-radius: 14px; padding: 11px 12px; display: flex; flex-direction: column; gap: 6px;
-  }
+  #wbeBackBtn, #wbeAddBtn { border: 1px solid var(--header-btn-bd, rgba(255,255,255,.24)); background: var(--header-btn-bg, rgba(255,255,255,.16)); color: var(--header-fg, #fff); border-radius: 10px; padding: 6px 11px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; flex-shrink: 0; }
+  #wbEntriesBody { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 12px calc(22px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
+  .wbe-card { background: var(--surface, var(--panel)); border: 1px solid var(--line); border-radius: 14px; padding: 11px 12px; display: flex; flex-direction: column; gap: 6px; }
   .wbe-card.disabled { opacity: .56; }
   .wbe-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .wbe-title-wrap { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }
@@ -1209,3 +1190,66 @@
   .wbe-badge { font-size: 10.5px; padding: 2px 7px; border-radius: 999px; background: var(--panel2); color: var(--sub); font-weight: 600; }
   .wbe-preview { font-size: 12px; color: var(--sub); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .wbe-foot { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 2px; }
+
+  /* ==========================================================================
+     v1.6.2 旗舰级统一视觉体系 · 轻盈通透 / 柔和层次 / 角色氛围 / 物理微手感
+     ========================================================================== */
+  /* 1) 三层明暗画布与卡片去硬框化（浅色暖雾白 / 深色深海雾蓝） */
+  body { background: var(--bg, #f4f6fa); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  .card { background: var(--surface, var(--panel)) !important; border: 1px solid rgba(15, 23, 42, .05) !important; border-radius: 18px !important; box-shadow: 0 4px 18px rgba(15, 23, 42, .045), 0 1px 3px rgba(15, 23, 42, .03) !important; padding: 15px 15px !important; }
+  body.dark .card { border: 1px solid rgba(255, 255, 255, .06) !important; box-shadow: 0 8px 24px rgba(0, 0, 0, .28) !important; }
+  .card h4 { font-size: 14.5px !important; font-weight: 700 !important; letter-spacing: -.1px; }
+  .card .tip { font-size: 12px !important; line-height: 1.58 !important; opacity: .86; }
+  .sk-item, .wbe-card { border: 1px solid rgba(15, 23, 42, .055) !important; border-radius: 15px !important; box-shadow: 0 2px 10px rgba(15, 23, 42, .035) !important; transition: transform .1s ease, background .15s ease; }
+  body.dark .sk-item, body.dark .wbe-card { border-color: rgba(255, 255, 255, .06) !important; box-shadow: 0 4px 14px rgba(0, 0, 0, .24) !important; }
+
+  /* 2) 对话副顶栏融合角色头像与专属「角色氛围柔光（Character Aura）」 */
+  #chatPanel { background: radial-gradient(ellipse 110% 34% at 50% 0%, var(--role-aura-soft, transparent) 0%, transparent 72%), var(--bg) !important; }
+  #chatHeader { background: linear-gradient(180deg, var(--role-aura, transparent) 0%, var(--surface, var(--panel)) 100%) !important; background-color: var(--surface, var(--panel)) !important; border-bottom: 1px solid rgba(15, 23, 42, .055) !important; padding: 10px 14px !important; gap: 10px !important; }
+  body.dark #chatHeader { border-bottom-color: rgba(255, 255, 255, .06) !important; }
+  .ch-ava { display: none; width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex-shrink: 0; border: 1.5px solid var(--accent-border); box-shadow: 0 3px 10px var(--role-aura, var(--accent-glow)); }
+  #chatHeader .ch-info { flex: 1; min-width: 0; }
+  #agentName { font-size: 15px !important; font-weight: 700 !important; letter-spacing: -.15px; }
+  #agentSetting { font-size: 11.5px !important; opacity: .78; margin-top: 2px !important; }
+  .empty-hero { background: radial-gradient(circle at 50% 24%, var(--role-aura, var(--accent-soft)) 0%, transparent 64%); border-radius: 24px; padding: 44px 20px 24px !important; }
+  .empty-ava-img, .empty-avatar { box-shadow: 0 12px 28px var(--role-aura, var(--accent-glow)), 0 2px 6px rgba(15, 23, 42, .08) !important; }
+  .qs-pill { border: 1px solid rgba(15, 23, 42, .07) !important; background: var(--surface, var(--panel)) !important; box-shadow: 0 3px 10px rgba(15, 23, 42, .045) !important; border-radius: 999px !important; padding: 8px 14px !important; transition: transform .1s ease, background .15s ease, border-color .15s ease !important; }
+  body.dark .qs-pill { border-color: rgba(255, 255, 255, .08) !important; }
+  .qs-pill:active { transform: scale(.96) !important; background: var(--accent-soft) !important; border-color: var(--accent-border) !important; }
+
+  /* 3) 印刷级阅读排版 + 三套个性化聊天风格（极简流 / 柔雾卡 / 剧本风） */
+  @keyframes msgFadeIn {
+    from { opacity: 0; transform: translate3d(0, 6px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  #chat { padding: 16px 16px 26px !important; gap: 16px !important; }
+  .msg { animation: msgFadeIn .15s cubic-bezier(.22, 1, .36, 1); }
+  .msg.ai { line-height: 1.74 !important; letter-spacing: .01em; font-size: var(--chatFontSize, 15px) !important; }
+  .msg.user { background: linear-gradient(135deg, var(--user-fill, var(--accent)) 0%, var(--accent-deep, var(--accent)) 100%) !important; color: var(--user-text, #fff) !important; border-radius: 20px 20px 6px 20px !important; padding: 10px 15px !important; line-height: 1.62 !important; font-size: var(--chatFontSize, 15px) !important; box-shadow: 0 6px 18px var(--accent-glow), 0 1px 3px rgba(15, 23, 42, .08) !important; }
+  /* 风格 B：柔雾气泡风 */
+  body[data-chat-style="bubble"] .msg.ai { background: var(--surface, var(--panel)) !important; border: 1px solid rgba(15, 23, 42, .055) !important; border-radius: 20px 20px 20px 6px !important; padding: 12px 15px !important; box-shadow: 0 4px 16px rgba(15, 23, 42, .045) !important; max-width: 92% !important; width: auto !important; align-self: flex-start; }
+  body.dark[data-chat-style="bubble"] .msg.ai { border-color: rgba(255, 255, 255, .07) !important; box-shadow: 0 6px 18px rgba(0, 0, 0, .28) !important; }
+  /* 风格 C：沉浸剧本风 */
+  body[data-chat-style="story"] #chat { padding: 18px 20px 28px !important; gap: 20px !important; }
+  body[data-chat-style="story"] .msg.ai { font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif !important; line-height: 1.88 !important; letter-spacing: .025em !important; padding: 4px 2px 6px 12px !important; border-left: 2px solid var(--accent-border) !important; }
+  body[data-chat-style="story"] .msg.user { font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif !important; letter-spacing: .02em !important; }
+
+  /* 4) 底部悬浮输入岛（柔光微影浮岛） */
+  #row { background: var(--surface, var(--panel)) !important; border: 1px solid rgba(15, 23, 42, .08) !important; border-radius: 26px !important; box-shadow: 0 10px 28px rgba(15, 23, 42, .09), 0 2px 6px rgba(15, 23, 42, .04) !important; transition: border-color .18s ease, box-shadow .18s ease !important; }
+  body.dark #row { border-color: rgba(255, 255, 255, .09) !important; box-shadow: 0 12px 32px rgba(0, 0, 0, .42) !important; }
+  #row:focus-within { border-color: var(--accent-border) !important; box-shadow: 0 10px 28px rgba(15, 23, 42, .09), 0 0 0 3px var(--accent-soft) !important; }
+
+  /* 5) 左侧边栏：选中角色卡左侧 3.5px 主题指示竖条 + 轻盈去噪 */
+  .agent-item { position: relative !important; border: 1px solid transparent !important; border-radius: 14px !important; background: transparent !important; }
+  .agent-item.active { background: var(--accent-soft) !important; border-color: transparent !important; box-shadow: none !important; }
+  .agent-item.active::before { content: ''; position: absolute; left: 4px; top: 14px; bottom: 14px; width: 3.5px; border-radius: 999px; background: var(--accent); }
+  .agent-item.active { padding-left: 15px !important; }
+  .agent-item:active { transform: scale(.98); }
+
+  /* 6) 全站控件微手感与统一质感（按钮回弹、弹性开关、磨砂 Toast） */
+  .btn, .pill-act, #send, #newAgentBtn, #mtAddTableBtn, #mtResetBtn, .mt-tab { transition: transform .09s ease, background .15s ease, opacity .15s ease !important; }
+  .btn:active, .pill-act:active, #send:active, #newAgentBtn:active, .mt-tab:active { transform: scale(.96) !important; }
+  .switch::after { transition: transform .22s cubic-bezier(.34, 1.56, .64, 1) !important; }
+  #appToast { border-radius: 999px !important; padding: 9px 18px !important; font-size: 13px !important; font-weight: 500 !important; letter-spacing: .01em; box-shadow: 0 12px 32px rgba(15, 23, 42, .24) !important; }
+  .modal-box { border-radius: 22px !important; border: 1px solid rgba(15, 23, 42, .06) !important; box-shadow: 0 24px 60px rgba(15, 23, 42, .22) !important; }
+  body.dark .modal-box { border-color: rgba(255, 255, 255, .08) !important; box-shadow: 0 26px 64px rgba(0, 0, 0, .58) !important; }

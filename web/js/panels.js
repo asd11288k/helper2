@@ -2524,3 +2524,25 @@ if ($('wbSaveBtn')) {
     await saveCurrentWbEntries(w, entries);
   });
 }
+
+
+// ========== v1.6.2：三套旗舰聊天排版风格（极简流 / 柔雾卡 / 剧本风） ==========
+let currentChatStyle = 'minimal';
+function applyChatStyle(style, save) {
+  const valid = (style === 'bubble' || style === 'story') ? style : 'minimal';
+  currentChatStyle = valid;
+  if (document.body) document.body.setAttribute('data-chat-style', valid);
+  [['csMinimal', 'minimal'], ['csBubble', 'bubble'], ['csStory', 'story']].forEach(([id, key]) => {
+    if ($(id)) $(id).className = (key === valid) ? 'on' : '';
+  });
+  if (save) {
+    fetch(API + '/prefs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chatStyle: valid }) }).catch(() => {});
+  }
+}
+if ($('csMinimal')) $('csMinimal').addEventListener('click', () => applyChatStyle('minimal', true));
+if ($('csBubble')) $('csBubble').addEventListener('click', () => applyChatStyle('bubble', true));
+if ($('csStory')) $('csStory').addEventListener('click', () => applyChatStyle('story', true));
+fetch(API + '/prefs').then(r => r.ok ? r.json() : null).then(d => {
+  if (d && d.chatStyle) applyChatStyle(d.chatStyle, false);
+  else applyChatStyle('minimal', false);
+}).catch(() => applyChatStyle('minimal', false));

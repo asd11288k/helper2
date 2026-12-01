@@ -739,6 +739,7 @@ async function selectAgent(id, sid) {
     agents = agents.map(x => x.id === a.id
       ? Object.assign({}, x, { name: a.name, setting: a.setting, avatar: a.avatar || x.avatar || '', count: (a.messages || []).length }) : x);
     renderList();
+    applyRoleAura(a.avatar || '');
     agentNameEl.textContent = brief(a.name, 20);
     agentNameEl.title = a.name;
     agentSettingEl.textContent = brief(a.setting, 60) || '无设定';
@@ -1526,4 +1527,48 @@ function onSendCancel(customNote) {
       });
     } catch (e) {}
   }
+}
+
+
+function applyRoleAura(avatarUrl) {
+  const avaEl = $('chatHeaderAva');
+  if (avaEl) {
+    if (avatarUrl) { avaEl.src = avatarUrl; avaEl.style.display = 'block'; }
+    else { avaEl.removeAttribute('src'); avaEl.style.display = 'none'; }
+  }
+  const st = document.body && document.body.style;
+  if (!st) return;
+  if (!avatarUrl) {
+    st.removeProperty('--role-aura');
+    st.removeProperty('--role-aura-soft');
+    return;
+  }
+  try {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const cv = document.createElement('canvas');
+        cv.width = 24; cv.height = 24;
+        const ctx = cv.getContext('2d');
+        ctx.drawImage(img, 0, 0, 24, 24);
+        const data = ctx.getImageData(0, 0, 24, 24).data;
+        let rSum = 0, gSum = 0, bSum = 0, wSum = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+          if (a < 120) continue;
+          const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+          const sat = mx > 0 ? (mx - mn) / mx : 0;
+          const w = 0.25 + sat * 2.5;
+          rSum += r * w; gSum += g * w; bSum += b * w; wSum += w;
+        }
+        if (wSum > 0) {
+          const r = Math.round(rSum / wSum), g = Math.round(gSum / wSum), b = Math.round(bSum / wSum);
+          const dark = currentTheme === 'dark';
+          st.setProperty('--role-aura', 'rgba(' + r + ',' + g + ',' + b + ',' + (dark ? '0.16' : '0.10') + ')');
+          st.setProperty('--role-aura-soft', 'rgba(' + r + ',' + g + ',' + b + ',' + (dark ? '0.07' : '0.045') + ')');
+        }
+      } catch (e) {}
+    };
+    img.src = avatarUrl;
+  } catch (e) {}
 }
