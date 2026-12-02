@@ -323,6 +323,9 @@ public final class Store {
                 cur.put("worldbookIds", cfg.optJSONArray("worldbookIds"));
             if (cfg.has("boundWorldbookId")) cur.put("boundWorldbookId", cfg.optString("boundWorldbookId", ""));
             if (cfg.has("regexScripts") && cfg.optJSONArray("regexScripts") != null) cur.put("regexScripts", cfg.optJSONArray("regexScripts"));
+            if (cfg.has("isTavern")) cur.put("isTavern", cfg.optBoolean("isTavern", false));
+            if (cfg.has("helperScripts") && cfg.optJSONArray("helperScripts") != null) cur.put("helperScripts", cfg.optJSONArray("helperScripts"));
+            if (cfg.has("initialVars") && cfg.optJSONObject("initialVars") != null) cur.put("initialVars", cfg.optJSONObject("initialVars"));
             a.put("cardConfig", cur);
             save();
             return cur;

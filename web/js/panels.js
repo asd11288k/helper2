@@ -418,6 +418,8 @@ let editingPresetId = '';
 let editingPresetModules = [];
 let editingPresetSource = 'custom';
 let editingPresetRegexScripts = [];
+let editingPresetHelperScripts = [];
+let editingPresetHelperVars = {};
 let wbAlwaysOn = true;
 let wbEnabledOn = true;
 
@@ -461,6 +463,31 @@ function parsePngCharaJson(arrayBuf) {
   return null;
 }
 
+function extractTavernHelperExt(ext) {
+  let scripts = [], variables = {};
+  if (!ext || typeof ext !== 'object') return { scripts, variables };
+  if (ext.variables && typeof ext.variables === 'object' && !Array.isArray(ext.variables)) {
+    variables = Object.assign({}, ext.variables);
+  }
+  const th = ext.tavern_helper;
+  if (th && typeof th === 'object') {
+    if (Array.isArray(th)) {
+      th.forEach(item => {
+        if (Array.isArray(item) && item.length >= 2) {
+          if (item[0] === 'scripts' && Array.isArray(item[1])) scripts = scripts.concat(item[1]);
+          else if (item[0] === 'variables' && item[1] && typeof item[1] === 'object') variables = Object.assign(variables, item[1]);
+        } else if (item && typeof item === 'object' && (item.content || item.script)) {
+          scripts.push({ id: item.id || ('sc_' + scripts.length), name: item.name || '脚本', enabled: item.enabled !== false, content: item.content || item.script || '' });
+        }
+      });
+    } else {
+      if (Array.isArray(th.scripts)) scripts = scripts.concat(th.scripts);
+      if (th.variables && typeof th.variables === 'object') variables = Object.assign(variables, th.variables);
+    }
+  }
+  return { scripts, variables };
+}
+
 function extractTavernCard(rawObj) {
   if (!rawObj || typeof rawObj !== 'object') return null;
   const d = (rawObj.data && typeof rawObj.data === 'object') ? rawObj.data : rawObj;
@@ -472,7 +499,10 @@ function extractTavernCard(rawObj) {
   if (d.personality) parts.push('【性格】\n' + String(d.personality).trim());
   if (d.scenario) parts.push('【场景背景】\n' + String(d.scenario).trim());
   if (d.mes_example) parts.push('【对话示例】\n' + String(d.mes_example).trim());
-  const firstMes = String(d.first_mes || '').trim();
+  let firstMes = String(d.first_mes || '').trim();
+  if (!firstMes && Array.isArray(d.alternate_greetings) && d.alternate_greetings.length) {
+    firstMes = String(d.alternate_greetings[0] || '').trim();
+  }
   const book = d.character_book || rawObj.character_book || null;
   let wbName = '', wbEntries = [];
   if (book && book.entries) {
@@ -480,7 +510,13 @@ function extractTavernCard(rawObj) {
     const rawEntries = Array.isArray(book.entries) ? book.entries : Object.values(book.entries);
     wbEntries = parseTavernEntries(rawEntries);
   }
-  return { name, setting: parts.join('\n\n'), firstMes, wbName, wbEntries };
+  const ext = (d.extensions && typeof d.extensions === 'object') ? d.extensions : ((rawObj.extensions && typeof rawObj.extensions === 'object') ? rawObj.extensions : {});
+  const thParsed = extractTavernHelperExt(ext);
+  const regexScripts = Array.isArray(ext.regex_scripts) ? ext.regex_scripts : [];
+  return {
+    name, setting: parts.join('\n\n'), firstMes, wbName, wbEntries,
+    regexScripts, helperScripts: thParsed.scripts, initialVars: thParsed.variables
+  };
 }
 
 function triggerImportTavernCard(onDone) {
@@ -712,6 +748,8 @@ function openPresetModal(ps) {
   if ($('psTopP')) $('psTopP').value = String(ps && ps.topP !== undefined ? ps.topP : 1.0);
   if ($('psMaxTok')) $('psMaxTok').value = String(ps && ps.maxTokens !== undefined ? ps.maxTokens : 0);
   editingPresetRegexScripts = (ps && Array.isArray(ps.regexScripts)) ? ps.regexScripts.slice() : [];
+  editingPresetHelperScripts = (ps && Array.isArray(ps.helperScripts)) ? ps.helperScripts.slice() : [];
+  editingPresetHelperVars = (ps && ps.helperVars && typeof ps.helperVars === 'object') ? Object.assign({}, ps.helperVars) : {};
   editingPresetModules = (ps && Array.isArray(ps.prompts) && ps.prompts.length)
     ? ps.prompts.map(x => Object.assign({}, x, { _open: false }))
     : [{ id: 'm1', name: '主提示词', role: 'system', enabled: true, position: 'main', depth: 4, content: '', _open: true }];
@@ -762,10 +800,10 @@ function parseTavernPresetJson(obj, fallbackName) {
   if (!mods.length && obj && typeof obj.content === 'string' && obj.content.trim()) {
     mods.push({ id: 'm1', name: '主提示词', role: 'system', enabled: true, position: 'main', depth: 4, content: obj.content.trim() });
   }
-  const rxs = (obj && obj.extensions && Array.isArray(obj.extensions.regex_scripts))
-    ? obj.extensions.regex_scripts
-    : (Array.isArray(obj && obj.regex_scripts) ? obj.regex_scripts : []);
-  return { name: String(name), source: 'tavern', temperature: isNaN(temp) ? 1.0 : temp, topP: isNaN(topP) ? 1.0 : topP, maxTokens: isNaN(maxTok) ? 0 : maxTok, prompts: mods, regexScripts: rxs };
+  const ext = (obj && obj.extensions && typeof obj.extensions === 'object') ? obj.extensions : {};
+  const rxs = Array.isArray(ext.regex_scripts) ? ext.regex_scripts : (Array.isArray(obj && obj.regex_scripts) ? obj.regex_scripts : []);
+  const th = extractTavernHelperExt(ext);
+  return { name: String(name), source: 'tavern', temperature: isNaN(temp) ? 1.0 : temp, topP: isNaN(topP) ? 1.0 : topP, maxTokens: isNaN(maxTok) ? 0 : maxTok, prompts: mods, regexScripts: rxs, helperScripts: th.scripts, helperVars: th.variables };
 }
 
 if ($('wbAddToggleBtn')) $('wbAddToggleBtn').addEventListener('click', () => {
@@ -822,7 +860,9 @@ if ($('piSaveBtn')) $('piSaveBtn').addEventListener('click', async () => {
     topP: Number($('psTopP') ? $('psTopP').value : 1.0) || 1.0,
     maxTokens: parseInt($('psMaxTok') ? $('psMaxTok').value : '0', 10) || 0,
     prompts: editingPresetModules.map(x => { const o = Object.assign({}, x); delete o._open; return o; }),
-    regexScripts: editingPresetRegexScripts || []
+    regexScripts: editingPresetRegexScripts || [],
+    helperScripts: editingPresetHelperScripts || [],
+    helperVars: editingPresetHelperVars || {}
   };
   const url = editingPresetId ? (API + '/presets/' + encodeURIComponent(editingPresetId)) : (API + '/presets');
   const r = await fetch(url, { method: editingPresetId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
@@ -1271,6 +1311,12 @@ triggerImportTavernCard = function(onDone) {
       const res = await r.json();
       const newAg = res.agent || res;
       if (!r.ok || !newAg || !newAg.id) { showToast(res.error || '导入角色卡失败'); return; }
+      const cfgPayload = {
+        isTavern: true,
+        regexScripts: card.regexScripts || [],
+        helperScripts: card.helperScripts || [],
+        initialVars: card.initialVars || {}
+      };
       if (card.wbEntries && card.wbEntries.length) {
         const wbr = await fetch(API + '/worldbooks', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1280,17 +1326,16 @@ triggerImportTavernCard = function(onDone) {
           })
         });
         const wbd = await wbr.json();
-        if (wbr.ok && wbd.worldbook) {
-          await fetch(API + '/agents/' + newAg.id + '/config', {
-            method: 'PUT', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ boundWorldbookId: wbd.worldbook.id })
-          });
-        }
+        if (wbr.ok && wbd.worldbook) cfgPayload.boundWorldbookId = wbd.worldbook.id;
       }
+      await fetch(API + '/agents/' + newAg.id + '/config', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cfgPayload)
+      });
       await loadAgents();
       await loadRoleResources();
       selectAgent(newAg.id);
-      showToast('已导入酒馆角色卡「' + card.name + '」' + (card.wbContent ? '（含专属世界书）' : ''));
+      showToast('已导入酒馆角色卡「' + card.name + '」' + (card.wbEntries && card.wbEntries.length ? '（含专属世界书）' : ''));
       if (onDone) onDone(newAg);
     } catch (e) { showToast('酒馆卡解析失败：' + (e && e.message ? e.message : e)); }
   });

@@ -576,6 +576,10 @@ public final class RoleResourceStore {
             ps.put("prompts", prompts != null ? prompts : new JSONArray());
             JSONArray rxs = d.optJSONArray("regexScripts");
             ps.put("regexScripts", rxs != null ? rxs : new JSONArray());
+            JSONArray hsc = d.optJSONArray("helperScripts");
+            ps.put("helperScripts", hsc != null ? hsc : new JSONArray());
+            JSONObject hvs = d.optJSONObject("helperVars");
+            ps.put("helperVars", hvs != null ? hvs : new JSONObject());
             ps.put("updatedAt", System.currentTimeMillis());
         } catch (JSONException ignored) {}
         list.add(0, ps);
@@ -597,6 +601,8 @@ public final class RoleResourceStore {
                 if (d.has("maxTokens")) ps.put("maxTokens", d.optInt("maxTokens", 0));
                 if (d.has("prompts") && d.optJSONArray("prompts") != null) ps.put("prompts", d.optJSONArray("prompts"));
                 if (d.has("regexScripts") && d.optJSONArray("regexScripts") != null) ps.put("regexScripts", d.optJSONArray("regexScripts"));
+                if (d.has("helperScripts") && d.optJSONArray("helperScripts") != null) ps.put("helperScripts", d.optJSONArray("helperScripts"));
+                if (d.has("helperVars") && d.optJSONObject("helperVars") != null) ps.put("helperVars", d.optJSONObject("helperVars"));
                 ps.put("updatedAt", System.currentTimeMillis());
             } catch (JSONException ignored) {}
             saveList(presetFile(), list);
