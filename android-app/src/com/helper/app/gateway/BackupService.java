@@ -57,7 +57,7 @@ public final class BackupService {
             out.put("prefs", configStore.readPrefsJson());
             out.put("plugins", pluginManager.listJson());
             out.put("worldbooks", roleResources.listWorldbooks());
-            out.put("promptInserts", roleResources.listPromptInserts());
+            out.put("presets", roleResources.listPresets());
             out.put("memories", memoryStore.listJson());
             if (memoryTableStore != null) out.put("memoryTables", memoryTableStore.exportAll());
             if (channels != null) out.put("channels", channels.channels());
@@ -93,6 +93,11 @@ public final class BackupService {
         if (wbs != null || pis != null) {
             roleResources.replaceAll(wbs, pis);
             restored += (wbs == null ? 0 : wbs.length()) + (pis == null ? 0 : pis.length());
+        }
+        JSONArray pss = d.optJSONArray("presets");
+        if (pss != null) {
+            roleResources.replacePresets(pss);
+            restored += pss.length();
         }
         JSONArray plgs = d.optJSONArray("plugins");
         if (plgs != null) {

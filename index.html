@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>小助手</title>
-<link rel="stylesheet" href="/web/css/app.css?v=1.6.73">
+<link rel="stylesheet" href="/web/css/app.css?v=1.6.74">
 </head>
 <body>
   <header id="flagshipHeader">
@@ -546,10 +546,11 @@
           <div class="rc-hero">
             <div class="rc-hero-top">
               <div>
-                <h4 class="rc-hero-title">提示词插入</h4>
-                <div class="rc-hero-sub">注入在系统提示词下方，可按角色自由多选开启</div>
+                <h4 class="rc-hero-title">预设</h4>
+                <div class="rc-hero-sub">支持导入酒馆预设 JSON，可在侧边栏为每个角色单选启用</div>
               </div>
               <div class="rc-hero-acts">
+                <button id="psImportJsonBtn" class="btn ghost small"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> 导入</button>
                 <button id="piAddToggleBtn" class="btn primary small">＋ 新建</button>
               </div>
             </div>
@@ -561,7 +562,7 @@
     <div id="roleTabs" class="sub-tabs">
       <button id="rBtnCards" class="on">角色卡</button>
       <button id="rBtnWorldbooks">世界书</button>
-      <button id="rBtnInserts">提示词插入</button>
+      <button id="rBtnInserts">预设</button>
     </div>
   </div>
 
@@ -735,12 +736,21 @@
   </div>
   <div id="piModal" class="uni-modal">
     <div class="modal-box">
-      <h3 id="piModalTitle">新建提示词插入</h3>
-      <div class="field"><label>名称</label><input id="piName" placeholder="如：古风文笔增强" /></div>
-      <div class="field"><label>内容</label><textarea id="piContent" rows="6" placeholder="注入在系统提示词正下方的指令内容…"></textarea></div>
+      <h3 id="piModalTitle">新建预设</h3>
+      <div class="field"><label>预设名称</label><input id="piName" placeholder="如：沉浸剧情预设 / 古风文笔预设" /></div>
+      <div class="wb-tri-row">
+        <div class="field"><label>温度 Temp</label><input id="psTemp" type="number" step="0.05" min="0" max="2" value="1.0" /></div>
+        <div class="field"><label>Top-P</label><input id="psTopP" type="number" step="0.05" min="0" max="1" value="1.0" /></div>
+        <div class="field"><label>最大输出</label><input id="psMaxTok" type="number" min="0" max="32768" value="0" placeholder="0=默认" /></div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin:6px 0 8px">
+        <span style="font-size:12px;font-weight:700;color:var(--sub)">提示词模块（按顺序注入）</span>
+        <button id="psAddModBtn" type="button" class="pill-act primary">＋ 添加模块</button>
+      </div>
+      <div id="psModulesList" style="display:flex;flex-direction:column;gap:10px"></div>
       <div class="frow">
         <button id="piCancelBtn" class="btn ghost small">取消</button>
-        <button id="piSaveBtn" class="btn primary small">保存</button>
+        <button id="piSaveBtn" class="btn primary small">保存预设</button>
       </div>
     </div>
   </div>
@@ -954,12 +964,22 @@
     </div>
   </div>
 
+  <!-- v1.6.74：前端代码与酒馆角色卡全屏交互预览画布 -->
+  <div id="htmlPreviewModal">
+    <div id="htmlPreviewBar">
+      <button id="hpCloseBtn" type="button">← 关闭</button>
+      <div class="st" id="hpTitle">实时预览</div>
+      <button id="hpRefreshBtn" type="button">刷新</button>
+    </div>
+    <iframe id="htmlPreviewFrame" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+  </div>
+
   <!-- v1.1.39 #3：长按拖拽删除智能体——右上角显眼垃圾桶 + 跟手幽灵浮层 -->
   <div id="trashBtn" aria-hidden="true"><span class="ti"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></span><span class="tl">拖至此处删除</span></div>
   <div id="dragGhost" aria-hidden="true"></div>
 
-<script src="/web/js/core.js?v=1.6.73"></script>
-<script src="/web/js/chat.js?v=1.6.73"></script>
-<script src="/web/js/panels.js?v=1.6.73"></script>
+<script src="/web/js/core.js?v=1.6.74"></script>
+<script src="/web/js/chat.js?v=1.6.74"></script>
+<script src="/web/js/panels.js?v=1.6.74"></script>
 </body>
 </html>

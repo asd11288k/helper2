@@ -482,4 +482,175 @@ public final class RoleResourceStore {
             }
         } catch (Exception ignored) {}
     }
+
+    // ========== v1.6.74：酒馆预设（Preset）完整持久化与组装（取代提示词插入） ==========
+    private File presetFile() {
+        return new File(piFile.getParentFile(), "presets.json");
+    }
+
+    private List<JSONObject> loadPresetsInternal() {
+        File pf = presetFile();
+        List<JSONObject> list = new ArrayList<JSONObject>();
+        if (pf.exists()) {
+            loadList(pf, list);
+            return list;
+        }
+        // 自动平滑迁移旧 prompt_inserts.json 数据为预设，零数据丢失
+        for (int i = 0; i < promptInserts.size(); i++) {
+            JSONObject oldPi = promptInserts.get(i);
+            if (oldPi == null) continue;
+            try {
+                JSONObject ps = new JSONObject();
+                ps.put("id", oldPi.optString("id", "ps_mig_" + i));
+                ps.put("name", oldPi.optString("name", "未命名预设"));
+                ps.put("source", "custom");
+                ps.put("temperature", 1.0);
+                ps.put("topP", 1.0);
+                ps.put("maxTokens", 0);
+                JSONArray prompts = new JSONArray();
+                String c = oldPi.optString("content", "").trim();
+                if (c.length() > 0) {
+                    prompts.put(new JSONObject()
+                            .put("id", "m1")
+                            .put("name", "主提示词")
+                            .put("role", "system")
+                            .put("enabled", true)
+                            .put("position", "main")
+                            .put("depth", 4)
+                            .put("content", c));
+                }
+                ps.put("prompts", prompts);
+                ps.put("updatedAt", oldPi.optLong("updatedAt", System.currentTimeMillis()));
+                list.add(ps);
+            } catch (JSONException ignored) {}
+        }
+        if (!list.isEmpty()) saveList(pf, list);
+        return list;
+    }
+
+    public synchronized JSONArray listPresets() {
+        List<JSONObject> list = loadPresetsInternal();
+        JSONArray arr = new JSONArray();
+        for (int i = 0; i < list.size(); i++) arr.put(list.get(i));
+        return arr;
+    }
+
+    public synchronized JSONObject findPreset(String id) {
+        if (id == null || id.trim().length() == 0) return null;
+        List<JSONObject> list = loadPresetsInternal();
+        for (int i = 0; i < list.size(); i++) {
+            JSONObject o = list.get(i);
+            if (id.equals(o.optString("id", ""))) return o;
+        }
+        return null;
+    }
+
+    public synchronized JSONObject createPreset(JSONObject d) {
+        if (d == null) return null;
+        String name = d.optString("name", "").trim();
+        if (name.length() == 0) name = "未命名预设";
+        List<JSONObject> list = loadPresetsInternal();
+        JSONObject ps = new JSONObject();
+        try {
+            ps.put("id", "ps_" + System.currentTimeMillis() + "_" + (list.size() + 1));
+            ps.put("name", name);
+            ps.put("source", d.optString("source", "custom"));
+            ps.put("temperature", d.optDouble("temperature", 1.0));
+            ps.put("topP", d.optDouble("topP", 1.0));
+            ps.put("maxTokens", d.optInt("maxTokens", 0));
+            JSONArray prompts = d.optJSONArray("prompts");
+            ps.put("prompts", prompts != null ? prompts : new JSONArray());
+            ps.put("updatedAt", System.currentTimeMillis());
+        } catch (JSONException ignored) {}
+        list.add(0, ps);
+        saveList(presetFile(), list);
+        return ps;
+    }
+
+    public synchronized JSONObject updatePreset(String id, JSONObject d) {
+        if (id == null || d == null) return null;
+        List<JSONObject> list = loadPresetsInternal();
+        for (int i = 0; i < list.size(); i++) {
+            JSONObject ps = list.get(i);
+            if (!id.equals(ps.optString("id", ""))) continue;
+            try {
+                if (d.has("name")) ps.put("name", d.optString("name", ps.optString("name", "")).trim());
+                if (d.has("source")) ps.put("source", d.optString("source", ps.optString("source", "custom")));
+                if (d.has("temperature")) ps.put("temperature", d.optDouble("temperature", 1.0));
+                if (d.has("topP")) ps.put("topP", d.optDouble("topP", 1.0));
+                if (d.has("maxTokens")) ps.put("maxTokens", d.optInt("maxTokens", 0));
+                if (d.has("prompts") && d.optJSONArray("prompts") != null) ps.put("prompts", d.optJSONArray("prompts"));
+                ps.put("updatedAt", System.currentTimeMillis());
+            } catch (JSONException ignored) {}
+            saveList(presetFile(), list);
+            return ps;
+        }
+        return null;
+    }
+
+    public synchronized boolean deletePreset(String id) {
+        if (id == null) return false;
+        List<JSONObject> list = loadPresetsInternal();
+        for (int i = 0; i < list.size(); i++) {
+            if (id.equals(list.get(i).optString("id", ""))) {
+                list.remove(i);
+                saveList(presetFile(), list);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public synchronized void replacePresets(JSONArray arr) {
+        List<JSONObject> list = new ArrayList<JSONObject>();
+        if (arr != null) {
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o != null) list.add(o);
+            }
+        }
+        saveList(presetFile(), list);
+    }
+
+    public synchronized String buildPresetMainText(String presetId) {
+        JSONObject ps = findPreset(presetId);
+        if (ps == null) return "";
+        JSONArray prompts = ps.optJSONArray("prompts");
+        if (prompts == null || prompts.length() == 0) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < prompts.length(); i++) {
+            JSONObject m = prompts.optJSONObject(i);
+            if (m == null || !m.optBoolean("enabled", true)) continue;
+            String pos = m.optString("position", "main");
+            if ("depth".equals(pos)) continue;
+            String content = m.optString("content", "").trim();
+            if (content.length() == 0) continue;
+            if (sb.length() > 0) sb.append("\n\n");
+            sb.append(content);
+        }
+        return sb.toString();
+    }
+
+    public synchronized List<JSONObject> buildPresetDepthInjections(String presetId) {
+        List<JSONObject> out = new ArrayList<JSONObject>();
+        JSONObject ps = findPreset(presetId);
+        if (ps == null) return out;
+        JSONArray prompts = ps.optJSONArray("prompts");
+        if (prompts == null) return out;
+        for (int i = 0; i < prompts.length(); i++) {
+            JSONObject m = prompts.optJSONObject(i);
+            if (m == null || !m.optBoolean("enabled", true)) continue;
+            if (!"depth".equals(m.optString("position", "main"))) continue;
+            String content = m.optString("content", "").trim();
+            if (content.length() == 0) continue;
+            try {
+                out.add(new JSONObject()
+                        .put("depth", Math.max(0, m.optInt("depth", 4)))
+                        .put("order", 1000 + i)
+                        .put("role", m.optString("role", "system"))
+                        .put("content", content));
+            } catch (JSONException ignored) {}
+        }
+        return out;
+    }
 }

@@ -316,6 +316,7 @@ public final class Store {
             if (cur == null) cur = new JSONObject();
             if (cfg.has("useUserProfile")) cur.put("useUserProfile", cfg.optBoolean("useUserProfile", false));
             if (cfg.has("useMemory")) cur.put("useMemory", cfg.optBoolean("useMemory", false));
+            if (cfg.has("presetId")) cur.put("presetId", cfg.optString("presetId", ""));
             if (cfg.has("promptInsertIds") && cfg.optJSONArray("promptInsertIds") != null)
                 cur.put("promptInsertIds", cfg.optJSONArray("promptInsertIds"));
             if (cfg.has("worldbookIds") && cfg.optJSONArray("worldbookIds") != null)

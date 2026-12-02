@@ -11,7 +11,7 @@ const ALL_MODAL_IDS = [
   'notifyModal', 'imgLightbox', 'fullInputModal', 'providerModal',
   'memModal', 'wbModal', 'piModal', 'skModal', 'plgModal',
   'toolTestModal', 'backupModal', 'wsPreviewModal', 'modal', 'msgEdit',
-  'modelPicker', 'chForm', 'skForm', 'mtCellModal', 'mtTableModal', 'mtModelModal', 'avatarCropModal', 'wbNewBookModal'
+  'modelPicker', 'chForm', 'skForm', 'mtCellModal', 'mtTableModal', 'mtModelModal', 'avatarCropModal', 'wbNewBookModal', 'htmlPreviewModal'
 ];
 function topmostFloat() {
   for (let i = 0; i < ALL_MODAL_IDS.length; i++) {
@@ -410,21 +410,23 @@ if ($('forceSendBtn')) $('forceSendBtn').addEventListener('click', () => {
   });
 })();
 
-// 4) 世界书 & 提示词插入全局状态与 API
+// 4) 世界书 & 酒馆预设全局状态与 API
 let worldbooks = [];
-let promptInserts = [];
+let presets = [];
 let editingWbId = '';
-let editingPiId = '';
+let editingPresetId = '';
+let editingPresetModules = [];
+let editingPresetSource = 'custom';
 let wbAlwaysOn = true;
 let wbEnabledOn = true;
 
 async function loadRoleResources() {
   try {
-    const [r1, r2] = await Promise.all([fetch(API + '/worldbooks'), fetch(API + '/prompt_inserts')]);
+    const [r1, r2] = await Promise.all([fetch(API + '/worldbooks'), fetch(API + '/presets')]);
     if (r1.ok) worldbooks = (await r1.json()).worldbooks || [];
-    if (r2.ok) promptInserts = (await r2.json()).promptInserts || [];
+    if (r2.ok) presets = (await r2.json()).presets || [];
     renderWorldbookList();
-    renderPromptInsertList();
+    renderPresetList();
     renderRoleCardManager();
     renderList();
   } catch (e) {}
@@ -572,40 +574,176 @@ function renderRoleCardManager() {
 
 let renderWorldbookList = function() {};
 
-function renderPromptInsertList() {
+function renderPresetList() {
   const box = $('piList'); if (!box) return;
   box.innerHTML = '';
-  if (!promptInserts.length) { box.innerHTML = '<div class="rc-empty-card">暂无提示词插入，新建后可在侧边栏按角色自由开启。</div>'; return; }
-  promptInserts.forEach(p => {
+  if (!presets.length) {
+    box.innerHTML = '<div class="rc-empty-card">暂无预设，点击右上角「新建」或「导入」酒馆预设 JSON。</div>';
+    return;
+  }
+  presets.forEach(ps => {
+    const mods = Array.isArray(ps.prompts) ? ps.prompts : [];
+    const onCnt = mods.filter(m => m && m.enabled !== false && String(m.content || '').trim()).length;
+    const firstMod = mods.find(m => m && m.enabled !== false && String(m.content || '').trim()) || mods[0];
+    const preview = firstMod ? (firstMod.name + '：' + brief(firstMod.content || '', 55)) : '暂无提示词模块，点击编辑添加';
+    const srcLabel = ps.source === 'tavern' ? '酒馆预设' : '自建预设';
+    const tempVal = ps.temperature !== undefined ? Number(ps.temperature).toFixed(2).replace(/\.00$/, '') : '1';
     const row = document.createElement('div');
-    row.className = 'rc-item-card';
+    row.className = 'rc-item-card clickable';
     row.innerHTML =
       '<div class="rc-card-top">' +
-        '<div class="rc-ico-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.7L20 10.5l-5.2 3.4 1.8 6.1L12 16.4 7.4 20l1.8-6.1L4 10.5l6.1-1.8z"/></svg></div>' +
+        '<div class="rc-ico-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></div>' +
         '<div class="rc-card-info">' +
-          '<div class="rc-card-name">' + escHtml(p.name) + '</div>' +
-          '<div class="rc-card-desc">' + escHtml(brief(p.content || '暂无内容', 80)) + '</div>' +
+          '<div class="rc-card-name">' + escHtml(ps.name || '未命名预设') + '</div>' +
+          '<div class="rc-card-desc">' + escHtml(preview) + '</div>' +
         '</div>' +
+      '</div>' +
+      '<div class="rc-badges">' +
+        '<span class="rc-badge accent">' + mods.length + ' 模块 · 已启用 ' + onCnt + '</span>' +
+        '<span class="rc-badge">' + escHtml(srcLabel) + '</span>' +
+        '<span class="rc-badge">Temp ' + escHtml(tempVal) + '</span>' +
       '</div>';
+    row.addEventListener('click', () => openPresetModal(ps));
     const foot = document.createElement('div');
     foot.className = 'rc-card-foot';
-    const bEd = document.createElement('button'); bEd.className = 'pill-act'; bEd.textContent = '编辑';
-    bEd.addEventListener('click', () => {
-      editingPiId = p.id;
-      $('piName').value = p.name || '';
-      $('piContent').value = p.content || '';
-      if ($('piModalTitle')) $('piModalTitle').textContent = '编辑提示词插入'; $('piModal').style.display = 'flex';
-    });
+    const bEd = document.createElement('button'); bEd.className = 'pill-act primary'; bEd.textContent = '编辑预设';
+    bEd.addEventListener('click', ev => { ev.stopPropagation(); openPresetModal(ps); });
     const bDel = document.createElement('button'); bDel.className = 'pill-act danger'; bDel.textContent = '删除';
-    bDel.addEventListener('click', async () => {
-      if (!(await askConfirm('确定删除提示词插入「' + p.name + '」吗？', '删除', '取消'))) return;
-      await fetch(API + '/prompt_inserts/' + encodeURIComponent(p.id), { method: 'DELETE' });
+    bDel.addEventListener('click', async ev => {
+      ev.stopPropagation();
+      if (!(await askConfirm('确定删除预设「' + (ps.name || '') + '」吗？', '删除', '取消'))) return;
+      await fetch(API + '/presets/' + encodeURIComponent(ps.id), { method: 'DELETE' });
       loadRoleResources();
     });
     foot.appendChild(bEd); foot.appendChild(bDel);
     row.appendChild(foot);
     box.appendChild(row);
   });
+}
+
+function renderPresetModules() {
+  const box = $('psModulesList'); if (!box) return;
+  box.innerHTML = '';
+  if (!editingPresetModules.length) {
+    box.innerHTML = '<div class="rc-empty-card" style="padding:16px">暂无模块，点击上方「＋ 添加模块」添加提示词段落。</div>';
+    return;
+  }
+  editingPresetModules.forEach((m, idx) => {
+    const card = document.createElement('div');
+    card.className = 'ps-mod-card' + (m.enabled === false ? ' off' : '');
+    const isDepth = m.position === 'depth';
+    card.innerHTML =
+      '<div class="ps-mod-hd">' +
+        '<input class="ps-mod-name" value="' + escHtml(m.name || '') + '" placeholder="模块名称（如：主提示词 / 文风）" />' +
+        '<div class="switch' + (m.enabled !== false ? ' on' : '') + '" data-pm-sw="' + idx + '" role="switch"></div>' +
+      '</div>' +
+      '<div class="ps-mod-meta">' +
+        '<select class="ps-mod-role">' +
+          '<option value="system"' + ((m.role || 'system') === 'system' ? ' selected' : '') + '>system</option>' +
+          '<option value="user"' + (m.role === 'user' ? ' selected' : '') + '>user</option>' +
+          '<option value="assistant"' + (m.role === 'assistant' ? ' selected' : '') + '>assistant</option>' +
+        '</select>' +
+        '<select class="ps-mod-pos">' +
+          '<option value="main"' + (!isDepth ? ' selected' : '') + '>主提示词</option>' +
+          '<option value="depth"' + (isDepth ? ' selected' : '') + '>指定深度 @D</option>' +
+        '</select>' +
+        '<input class="ps-mod-depth" type="number" min="0" max="20" value="' + (m.depth !== undefined ? m.depth : 4) + '" style="display:' + (isDepth ? 'block' : 'none') + '" title="插入深度" />' +
+        '<button type="button" class="pill-act" data-pm-up="' + idx + '" title="上移">↑</button>' +
+        '<button type="button" class="pill-act" data-pm-dn="' + idx + '" title="下移">↓</button>' +
+        '<button type="button" class="pill-act danger" data-pm-del="' + idx + '">删</button>' +
+      '</div>' +
+      '<textarea class="ps-mod-txt" rows="3" placeholder="模块提示词内容…">' + escHtml(m.content || '') + '</textarea>';
+    card.querySelector('.ps-mod-name').addEventListener('input', e => { m.name = e.target.value; });
+    card.querySelector('.ps-mod-txt').addEventListener('input', e => { m.content = e.target.value; });
+    card.querySelector('.ps-mod-role').addEventListener('change', e => { m.role = e.target.value; });
+    const posSel = card.querySelector('.ps-mod-pos');
+    const depInp = card.querySelector('.ps-mod-depth');
+    posSel.addEventListener('change', e => {
+      m.position = e.target.value;
+      depInp.style.display = m.position === 'depth' ? 'block' : 'none';
+    });
+    depInp.addEventListener('input', e => { m.depth = Math.max(0, parseInt(e.target.value, 10) || 0); });
+    card.querySelector('[data-pm-sw]').addEventListener('click', () => {
+      m.enabled = m.enabled === false ? true : false;
+      renderPresetModules();
+    });
+    card.querySelector('[data-pm-up]').addEventListener('click', () => {
+      if (idx <= 0) return;
+      const t = editingPresetModules[idx - 1]; editingPresetModules[idx - 1] = m; editingPresetModules[idx] = t;
+      renderPresetModules();
+    });
+    card.querySelector('[data-pm-dn]').addEventListener('click', () => {
+      if (idx >= editingPresetModules.length - 1) return;
+      const t = editingPresetModules[idx + 1]; editingPresetModules[idx + 1] = m; editingPresetModules[idx] = t;
+      renderPresetModules();
+    });
+    card.querySelector('[data-pm-del]').addEventListener('click', () => {
+      editingPresetModules.splice(idx, 1);
+      renderPresetModules();
+    });
+    box.appendChild(card);
+  });
+}
+
+function openPresetModal(ps) {
+  editingPresetId = ps ? (ps.id || '') : '';
+  editingPresetSource = ps ? (ps.source || 'custom') : 'custom';
+  if ($('piModalTitle')) $('piModalTitle').textContent = ps ? '编辑预设' : '新建预设';
+  if ($('piName')) $('piName').value = ps ? (ps.name || '') : '';
+  if ($('psTemp')) $('psTemp').value = String(ps && ps.temperature !== undefined ? ps.temperature : 1.0);
+  if ($('psTopP')) $('psTopP').value = String(ps && ps.topP !== undefined ? ps.topP : 1.0);
+  if ($('psMaxTok')) $('psMaxTok').value = String(ps && ps.maxTokens !== undefined ? ps.maxTokens : 0);
+  editingPresetModules = (ps && Array.isArray(ps.prompts) && ps.prompts.length)
+    ? ps.prompts.map(x => Object.assign({}, x))
+    : [{ id: 'm1', name: '主提示词', role: 'system', enabled: true, position: 'main', depth: 4, content: '' }];
+  renderPresetModules();
+  $('piModal').style.display = 'flex';
+  const mb = $('piModal').querySelector('.modal-box');
+  if (mb) mb.scrollTop = 0;
+}
+
+function parseTavernPresetJson(obj, fallbackName) {
+  const name = (obj && (obj.name || obj.preset_name)) || fallbackName || '酒馆预设';
+  const temp = (obj && obj.temperature !== undefined) ? Number(obj.temperature) : 1.0;
+  const topP = (obj && obj.top_p !== undefined) ? Number(obj.top_p) : 1.0;
+  const maxTok = (obj && (obj.openai_max_tokens || obj.max_tokens)) ? Number(obj.openai_max_tokens || obj.max_tokens) : 0;
+  const rawPrompts = Array.isArray(obj && obj.prompts) ? obj.prompts : [];
+  const pMap = {};
+  rawPrompts.forEach(p => { if (p && p.identifier) pMap[p.identifier] = p; });
+  let orderArr = null;
+  if (Array.isArray(obj && obj.prompt_order) && obj.prompt_order.length) {
+    const picked = obj.prompt_order.find(x => x && x.character_id === 100001) || obj.prompt_order[obj.prompt_order.length - 1];
+    if (picked && Array.isArray(picked.order)) orderArr = picked.order;
+  }
+  const mods = [];
+  const pushMod = (p, enOverride) => {
+    if (!p || p.marker) return;
+    const c = String(p.content || '').trim();
+    if (!c) return;
+    const isDepth = Number(p.injection_position) === 1;
+    mods.push({
+      id: p.identifier || ('m_' + (mods.length + 1)),
+      name: p.name || p.identifier || ('模块 ' + (mods.length + 1)),
+      role: (p.role === 'user' || p.role === 'assistant') ? p.role : 'system',
+      enabled: enOverride !== undefined ? !!enOverride : (p.enabled !== false),
+      position: isDepth ? 'depth' : 'main',
+      depth: p.injection_depth !== undefined ? Number(p.injection_depth) : 4,
+      content: c
+    });
+  };
+  if (orderArr) {
+    orderArr.forEach(item => {
+      if (!item || !item.identifier) return;
+      const p = pMap[item.identifier];
+      if (p) pushMod(p, item.enabled);
+    });
+  } else {
+    rawPrompts.forEach(p => pushMod(p, undefined));
+  }
+  if (!mods.length && obj && typeof obj.content === 'string' && obj.content.trim()) {
+    mods.push({ id: 'm1', name: '主提示词', role: 'system', enabled: true, position: 'main', depth: 4, content: obj.content.trim() });
+  }
+  return { name: String(name), source: 'tavern', temperature: isNaN(temp) ? 1.0 : temp, topP: isNaN(topP) ? 1.0 : topP, maxTokens: isNaN(maxTok) ? 0 : maxTok, prompts: mods };
 }
 
 if ($('wbAddToggleBtn')) $('wbAddToggleBtn').addEventListener('click', () => {
@@ -648,17 +786,38 @@ if ($('wbImportJsonBtn')) $('wbImportJsonBtn').addEventListener('click', () => {
   inp.click();
 });
 
-if ($('piAddToggleBtn')) $('piAddToggleBtn').addEventListener('click', () => {
-  editingPiId = ''; $('piName').value = ''; $('piContent').value = '';
-  if ($('piModalTitle')) $('piModalTitle').textContent = '新建提示词插入'; $('piModal').style.display = 'flex';
+if ($('piAddToggleBtn')) $('piAddToggleBtn').addEventListener('click', () => openPresetModal(null));
+if ($('psAddModBtn')) $('psAddModBtn').addEventListener('click', () => {
+  editingPresetModules.push({ id: 'm_' + Date.now(), name: '新模块 ' + (editingPresetModules.length + 1), role: 'system', enabled: true, position: 'main', depth: 4, content: '' });
+  renderPresetModules();
 });
 if ($('piCancelBtn')) $('piCancelBtn').addEventListener('click', () => { $('piModal').style.display = 'none'; });
 if ($('piSaveBtn')) $('piSaveBtn').addEventListener('click', async () => {
-  const payload = { name: $('piName').value.trim(), content: $('piContent').value.trim() };
-  if (!payload.name && !payload.content) return;
-  const url = editingPiId ? (API + '/prompt_inserts/' + encodeURIComponent(editingPiId)) : (API + '/prompt_inserts');
-  const r = await fetch(url, { method: editingPiId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-  if (r.ok) { $('piModal').style.display = 'none'; loadRoleResources(); }
+  const payload = {
+    name: ($('piName') ? $('piName').value.trim() : '') || '未命名预设',
+    source: editingPresetSource || 'custom',
+    temperature: Number($('psTemp') ? $('psTemp').value : 1.0) || 1.0,
+    topP: Number($('psTopP') ? $('psTopP').value : 1.0) || 1.0,
+    maxTokens: parseInt($('psMaxTok') ? $('psMaxTok').value : '0', 10) || 0,
+    prompts: editingPresetModules
+  };
+  const url = editingPresetId ? (API + '/presets/' + encodeURIComponent(editingPresetId)) : (API + '/presets');
+  const r = await fetch(url, { method: editingPresetId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  if (r.ok) { $('piModal').style.display = 'none'; loadRoleResources(); showToast('预设已保存'); }
+});
+if ($('psImportJsonBtn')) $('psImportJsonBtn').addEventListener('click', () => {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0]; if (!f) return;
+    try {
+      const obj = JSON.parse(await f.text());
+      const ps = parseTavernPresetJson(obj, f.name.replace(/\.json$/i, ''));
+      if (!ps.prompts.length) { showToast('未在 JSON 中找到有效提示词模块'); return; }
+      const r = await fetch(API + '/presets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ps) });
+      if (r.ok) { loadRoleResources(); showToast('已导入预设：' + ps.name + '（' + ps.prompts.length + ' 模块）'); }
+    } catch (e) { showToast('解析预设 JSON 失败'); }
+  };
+  inp.click();
 });
 
 // 7) 通用三页跟手左右滑动引擎（与设置页完全同手感：角色卡 3 页 + 工具/技能/插件 3 页！）
@@ -885,14 +1044,22 @@ renderList = function() {
     bd.appendChild(mkChk('记忆库', !!cfg.useMemory, () => saveCfg({ useMemory: !cfg.useMemory })));
   });
 
-  const selPi = Array.isArray(cfg.promptInsertIds) ? cfg.promptInsertIds : [];
-  mkGroup('pi', '提示词插入', selPi.filter(id => promptInserts.some(p => p.id === id)).length, (bd) => {
-    if (!promptInserts.length) { bd.innerHTML = '<div class="rc-empty">暂无提示词插入</div>'; return; }
-    promptInserts.forEach(pi => {
-      const on = selPi.indexOf(pi.id) >= 0;
-      bd.appendChild(mkChk(pi.name, on, () => {
-        const next = on ? selPi.filter(x => x !== pi.id) : selPi.concat([pi.id]);
-        saveCfg({ promptInsertIds: next });
+  const mkRadio = (label, checked, onClick) => {
+    const r = document.createElement('button');
+    r.type = 'button';
+    r.className = 'rc-chk-row' + (checked ? ' on' : '');
+    r.innerHTML = '<span class="rc-radio"></span><span class="rc-lbl">' + escHtml(label) + '</span>';
+    r.addEventListener('click', ev => { ev.stopPropagation(); onClick(); });
+    return r;
+  };
+  const selPsId = cfg.presetId || '';
+  const activePsExists = presets.some(ps => ps.id === selPsId);
+  mkGroup('ps', '预设', activePsExists ? 1 : 0, (bd) => {
+    if (!presets.length) { bd.innerHTML = '<div class="rc-empty">暂无预设</div>'; return; }
+    presets.forEach(ps => {
+      const on = selPsId === ps.id;
+      bd.appendChild(mkRadio(ps.name || '未命名预设', on, () => {
+        saveCfg({ presetId: on ? '' : ps.id });
       }));
     });
   });
@@ -2470,7 +2637,7 @@ if ($('wbeRenameBtn')) $('wbeRenameBtn').addEventListener('click', () => {
   wbNewBookMode = 'rename';
   if ($('wbNewBookTitle')) $('wbNewBookTitle').textContent = '修改世界书名称';
   if ($('wbNewBookName')) $('wbNewBookName').value = w.name || '';
-  if ($('wbNewBookModal')) $('wbNewBookModal').style.display = 'flex';
+  if ($('wbNewBookModal', 'htmlPreviewModal')) $('wbNewBookModal', 'htmlPreviewModal').style.display = 'flex';
 });
 if ($('wbAddToggleBtn')) {
   const nb = $('wbAddToggleBtn').cloneNode(true);
@@ -2479,14 +2646,14 @@ if ($('wbAddToggleBtn')) {
     wbNewBookMode = 'create';
     if ($('wbNewBookTitle')) $('wbNewBookTitle').textContent = '新建世界书';
     if ($('wbNewBookName')) $('wbNewBookName').value = '';
-    if ($('wbNewBookModal')) $('wbNewBookModal').style.display = 'flex';
+    if ($('wbNewBookModal', 'htmlPreviewModal')) $('wbNewBookModal', 'htmlPreviewModal').style.display = 'flex';
   });
 }
-if ($('wbNewBookCancel')) $('wbNewBookCancel').addEventListener('click', () => { $('wbNewBookModal').style.display = 'none'; });
-if ($('wbNewBookModal')) {
-  $('wbNewBookModal').addEventListener('touchstart', ev => ev.stopPropagation(), { passive: true });
-  $('wbNewBookModal').addEventListener('touchmove', ev => ev.stopPropagation(), { passive: true });
-  $('wbNewBookModal').addEventListener('click', ev => { if (ev.target === $('wbNewBookModal')) $('wbNewBookModal').style.display = 'none'; });
+if ($('wbNewBookCancel')) $('wbNewBookCancel').addEventListener('click', () => { $('wbNewBookModal', 'htmlPreviewModal').style.display = 'none'; });
+if ($('wbNewBookModal', 'htmlPreviewModal')) {
+  $('wbNewBookModal', 'htmlPreviewModal').addEventListener('touchstart', ev => ev.stopPropagation(), { passive: true });
+  $('wbNewBookModal', 'htmlPreviewModal').addEventListener('touchmove', ev => ev.stopPropagation(), { passive: true });
+  $('wbNewBookModal', 'htmlPreviewModal').addEventListener('click', ev => { if (ev.target === $('wbNewBookModal', 'htmlPreviewModal')) $('wbNewBookModal', 'htmlPreviewModal').style.display = 'none'; });
 }
 if ($('wbNewBookSave')) $('wbNewBookSave').addEventListener('click', async () => {
   const nm = ($('wbNewBookName').value || '').trim();
@@ -2495,14 +2662,14 @@ if ($('wbNewBookSave')) $('wbNewBookSave').addEventListener('click', async () =>
     const r = await fetch(API + '/worldbooks/' + encodeURIComponent(curOpenWbId), {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nm })
     });
-    if (r.ok) { $('wbNewBookModal').style.display = 'none'; await loadRoleResources(); renderWbEntriesPage(); }
+    if (r.ok) { $('wbNewBookModal', 'htmlPreviewModal').style.display = 'none'; await loadRoleResources(); renderWbEntriesPage(); }
   } else {
     const r = await fetch(API + '/worldbooks', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nm, entries: [], source: 'manual' })
     });
     const d = await r.json();
     if (r.ok && d.worldbook) {
-      $('wbNewBookModal').style.display = 'none';
+      $('wbNewBookModal', 'htmlPreviewModal').style.display = 'none';
       await loadRoleResources();
       openWbEntriesPage(d.worldbook.id);
     }

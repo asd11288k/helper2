@@ -481,33 +481,119 @@ function msgMenuText() {
 }
 /** v1.1.20 #3：气泡文本渲染。无激活 token 时走原 textContent（零行为改变）；
  *  含 @\u200b名\u200b 时转义后把 token 渲染为黄色高亮，且切会话后历史同样重建。 */
+let _liveFrameSeq = 0;
+function buildLiveSrcDoc(code, lang, frameId) {
+  const isSvg = String(lang || '').toLowerCase() === 'svg';
+  const raw = String(code || '').trim();
+  const bridge =
+    '<script>(function(){' +
+    'var fid=' + JSON.stringify(frameId || '') + ';' +
+    'function sendH(){try{var h=Math.max(document.body?document.body.scrollHeight:0,document.documentElement?document.documentElement.scrollHeight:0);if(h>0&&window.parent)window.parent.postMessage({type:"helper_iframe_resize",id:fid,height:h},"*");}catch(e){}}' +
+    'window.addEventListener("load",function(){sendH();setTimeout(sendH,120);setTimeout(sendH,450);});' +
+    'if(typeof ResizeObserver!=="undefined"){try{new ResizeObserver(sendH).observe(document.documentElement);}catch(e){}}' +
+    'setInterval(sendH,900);' +
+    'function dispatchChat(txt){if(!txt)return;try{window.parent.postMessage({type:"helper_iframe_send",text:String(txt)},"*");}catch(e){}}' +
+    'window.sendToChat=dispatchChat;' +
+    'window.triggerSlash=function(cmd){var c=String(cmd||"").trim();if(/^\/send\s+/i.test(c))dispatchChat(c.replace(/^\/send\s+/i,""));else if(/^\/echo\s+/i.test(c)){}else if(c&&c[0]!=="/")dispatchChat(c);};' +
+    'window.TavernHelper={triggerSlash:window.triggerSlash,sendMessage:dispatchChat};' +
+    '})();<\/script>';
+  if (isSvg && !/<html/i.test(raw)) {
+    return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<style>html,body{margin:0;padding:8px;display:flex;justify-content:center;align-items:center;background:transparent;overflow:hidden}svg{max-width:100%;height:auto}</style>' +
+      bridge + '</head><body>' + raw + '</body></html>';
+  }
+  if (/<html/i.test(raw) || /<!doctype/i.test(raw)) {
+    if (/<head[^>]*>/i.test(raw)) return raw.replace(/<head[^>]*>/i, m => m + bridge);
+    if (/<body[^>]*>/i.test(raw)) return raw.replace(/<body[^>]*>/i, m => bridge + m);
+    return bridge + raw;
+  }
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<style>html,body{margin:0;padding:10px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;box-sizing:border-box}*,*::before,*::after{box-sizing:border-box}img{max-width:100%;height:auto}</style>' +
+    bridge + '</head><body>' + raw + '</body></html>';
+}
+let _curFullHtml = { code: '', lang: 'html' };
+function openHtmlPreviewModal(code, lang, title) {
+  const m = $('htmlPreviewModal'), f = $('htmlPreviewFrame');
+  if (!m || !f) return;
+  _curFullHtml = { code: code || '', lang: lang || 'html' };
+  if ($('hpTitle')) $('hpTitle').textContent = title || '实时预览';
+  f.srcdoc = buildLiveSrcDoc(_curFullHtml.code, _curFullHtml.lang, 'full_preview');
+  m.style.display = 'flex';
+}
+if ($('hpCloseBtn')) $('hpCloseBtn').addEventListener('click', () => {
+  const m = $('htmlPreviewModal'), f = $('htmlPreviewFrame');
+  if (m) m.style.display = 'none';
+  if (f) f.srcdoc = '';
+});
+if ($('hpRefreshBtn')) $('hpRefreshBtn').addEventListener('click', () => {
+  const f = $('htmlPreviewFrame');
+  if (f) f.srcdoc = buildLiveSrcDoc(_curFullHtml.code, _curFullHtml.lang, 'full_preview');
+});
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('message', ev => {
+    const d = ev && ev.data;
+    if (!d || typeof d !== 'object') return;
+    if (d.type === 'helper_iframe_resize' && d.id && d.height) {
+      const fr = document.querySelector('iframe.md-live-frame[data-fid="' + d.id + '"]');
+      if (fr) {
+        const h = Math.max(84, Math.min(640, Math.ceil(Number(d.height) || 180) + 4));
+        fr.style.height = h + 'px';
+      }
+    } else if (d.type === 'helper_iframe_send' && d.text) {
+      const m = $('htmlPreviewModal'), f = $('htmlPreviewFrame');
+      if (m && m.style.display === 'flex') { m.style.display = 'none'; if (f) f.srcdoc = ''; }
+      if (typeof inputEl !== 'undefined' && inputEl && typeof send === 'function') {
+        inputEl.value = String(d.text);
+        send();
+      }
+    }
+  });
+}
+
 function renderSafeMarkdown(raw) {
   const s = String(raw || '');
   const blocks = [];
   const links = [];
+  const imgs = [];
+  // 1) 已闭合代码块（html / htm / svg 默认开启实时可视化渲染）
   let tmp = s.replace(/```([a-zA-Z0-9_+-]*)\n?([\s\S]*?)```/g, function(_, lang, code) {
     const idx = blocks.length;
-    blocks.push({ lang: (lang || '').trim() || 'code', code: code });
+    const lg = (lang || '').trim().toLowerCase() || 'code';
+    const isLive = (lg === 'html' || lg === 'htm' || lg === 'svg') && code.trim().length > 0;
+    blocks.push({ lang: lg, code: code, live: isLive });
     return '@@CODEBLOCK_' + idx + '@@';
   });
-  // 流式输出中尚未闭合的代码块也立即按旗舰代码块渲染，避免先出简陋文本再突变
+  // 2) 流式输出中尚未闭合的代码块：先渲染为碳黑代码卡，闭合后自动切为实时渲染
   tmp = tmp.replace(/```([a-zA-Z0-9_+-]*)\n([\s\S]*)$/, function(_, lang, code) {
     const idx = blocks.length;
-    blocks.push({ lang: (lang || '').trim() || 'code', code: code });
+    blocks.push({ lang: (lang || '').trim().toLowerCase() || 'code', code: code, live: false });
     return '@@CODEBLOCK_' + idx + '@@';
   });
+  // 3) 酒馆角色卡裸输出完整 HTML 文档或带 <style> 的前端状态栏（自动默认渲染）
+  tmp = tmp.replace(/(<!DOCTYPE\s+html[\s\S]*?<\/html>|<html[\s\S]*?<\/html>|<style[\s\S]*?<\/style>\s*<[a-zA-Z][^>]*>[\s\S]*?<\/[a-zA-Z]+>)/gi, function(match) {
+    const idx = blocks.length;
+    blocks.push({ lang: 'html', code: match, live: true });
+    return '@@CODEBLOCK_' + idx + '@@';
+  });
+
   let out = escHtml(tmp);
   out = out.replace(/@\u200b([^\u200b]+)\u200b/g, '<span class="hl">@$1</span>');
-  // 1) Markdown 链接 [title](https://...)
+  // 4) Markdown 图片 ![alt](https://...) 直出（支持酒馆多女主图床立绘）
+  out = out.replace(/!\[([^\]\n]*)\]\((https?:\/\/[^\s)<>"']+)\)/g, function(_, alt, url) {
+    const idx = imgs.length;
+    imgs.push('<img class="md-img" src="' + url + '" alt="' + alt + '" loading="lazy" />');
+    return '@@MDIMG_' + idx + '@@';
+  });
+  // 5) Markdown 链接 [title](https://...)
   out = out.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)<>"']+)\)/g, function(_, label, url) {
     const idx = links.length;
     links.push('<a class="md-link" href="' + url + '" data-href="' + url + '">' + label + '</a>');
     return '@@MDLINK_' + idx + '@@';
   });
-  // 2) 加粗与行内代码（先处理加粗，确保 **https://...** 内裸链接也能独立识别）
+  // 6) 加粗与行内代码
   out = out.replace(/`([^`\n]+)`/g, '<code class="md-code">$1</code>');
   out = out.replace(/\*\*([^\n*]+?)\*\*/g, '<strong>$1</strong>');
-  // 3) 裸 URL 自动转为可点击蓝链（剔除末尾常见中文/英文标点）
+  // 7) 裸 URL 自动转为可点击蓝链
   out = out.replace(/(https?:\/\/[A-Za-z0-9._~:\/?#\[\]@!$&'()*+,;=%\-]+)/g, function(url) {
     let clean = url;
     let tail = '';
@@ -517,22 +603,42 @@ function renderSafeMarkdown(raw) {
     }
     return '<a class="md-link" href="' + clean + '" data-href="' + clean + '">' + clean + '</a>' + tail;
   });
-  // 还原 Markdown 链接占位
+  for (let i = 0; i < imgs.length; i++) out = out.replace('@@MDIMG_' + i + '@@', imgs[i]);
   for (let i = 0; i < links.length; i++) out = out.replace('@@MDLINK_' + i + '@@', links[i]);
-  // 标题与引用块
+  // 8) 标题与引用块
   out = out.replace(/^#{1,3}\s+(.+)$/gm, '<div class="md-h">$1</div>');
   out = out.replace(/^&gt;\s?(.*)$/gm, '<div class="md-bq">$1</div>');
+  // 9) 还原代码块 / 默认实时渲染卡片
   for (let i = 0; i < blocks.length; i++) {
     const blk = blocks[i];
-    const codeHtml = '<div class="md-pre-wrap"><div class="md-pre-bar"><span class="md-lang">' + escHtml(blk.lang) + '</span><button class="md-copy-btn" data-cb="' + i + '">复制</button></div><pre class="md-pre">' + escHtml(blk.code) + '</pre></div>';
-    out = out.replace('@@CODEBLOCK_' + i + '@@', codeHtml);
+    if (blk.live) {
+      const fid = 'lf_' + (++_liveFrameSeq);
+      blk.fid = fid;
+      const liveHtml =
+        '<div class="md-live-card" data-cb="' + i + '">' +
+          '<div class="md-live-bar">' +
+            '<span class="md-live-tag">' + (blk.lang === 'svg' ? 'SVG 预览' : '实时渲染') + '</span>' +
+            '<div class="md-live-ops">' +
+              '<button type="button" class="md-live-btn" data-live-toggle="' + i + '">源码</button>' +
+              '<button type="button" class="md-live-btn primary" data-live-full="' + i + '">全屏</button>' +
+              '<button type="button" class="md-live-btn md-copy-btn" data-cb="' + i + '">复制</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="md-live-stage"><iframe class="md-live-frame" data-fid="' + fid + '" data-cb-frame="' + i + '" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></div>' +
+          '<div class="md-live-src" style="display:none"><pre class="md-pre">' + escHtml(blk.code) + '</pre></div>' +
+        '</div>';
+      out = out.replace('@@CODEBLOCK_' + i + '@@', liveHtml);
+    } else {
+      const codeHtml = '<div class="md-pre-wrap"><div class="md-pre-bar"><span class="md-lang">' + escHtml(blk.lang) + '</span><button class="md-copy-btn" data-cb="' + i + '">复制</button></div><pre class="md-pre">' + escHtml(blk.code) + '</pre></div>';
+      out = out.replace('@@CODEBLOCK_' + i + '@@', codeHtml);
+    }
   }
   return { html: out, blocks: blocks };
 }
 function setBubbleText(d, text) {
   const s = String(text || '');
   const isAi = d && d.className && (d.className.indexOf('ai') >= 0 || d.className.indexOf('ans') >= 0);
-  if (isAi && (s.indexOf('**') >= 0 || s.indexOf('`') >= 0 || s.indexOf('http://') >= 0 || s.indexOf('https://') >= 0 || s.indexOf('](') >= 0 || /^#{1,3}\s|^>\s/m.test(s))) {
+  if (isAi && (s.indexOf('**') >= 0 || s.indexOf('`') >= 0 || s.indexOf('http://') >= 0 || s.indexOf('https://') >= 0 || s.indexOf('](') >= 0 || s.indexOf('<style') >= 0 || s.indexOf('<!DOCTYPE') >= 0 || s.indexOf('<html') >= 0 || /^#{1,3}\s|^>\s/m.test(s))) {
     const r = renderSafeMarkdown(s);
     d.innerHTML = r.html;
     if (d.querySelectorAll) {
@@ -541,6 +647,39 @@ function setBubbleText(d, text) {
         btn.addEventListener('click', ev => {
           ev.stopPropagation();
           copyTextSafe((r.blocks[idx] && r.blocks[idx].code !== undefined) ? r.blocks[idx].code : (r.blocks[idx] || ''), btn);
+        });
+      });
+      d.querySelectorAll('iframe[data-cb-frame]').forEach(fr => {
+        const idx = parseInt(fr.getAttribute('data-cb-frame'), 10);
+        const blk = r.blocks[idx];
+        if (blk && blk.live) fr.srcdoc = buildLiveSrcDoc(blk.code, blk.lang, blk.fid || '');
+      });
+      d.querySelectorAll('[data-live-toggle]').forEach(btn => {
+        btn.addEventListener('click', ev => {
+          ev.stopPropagation();
+          const card = btn.closest('.md-live-card');
+          if (!card) return;
+          const st = card.querySelector('.md-live-stage'), sc = card.querySelector('.md-live-src');
+          if (!st || !sc) return;
+          const showSrc = sc.style.display === 'none';
+          sc.style.display = showSrc ? 'block' : 'none';
+          st.style.display = showSrc ? 'none' : 'block';
+          btn.textContent = showSrc ? '预览' : '源码';
+        });
+      });
+      d.querySelectorAll('[data-live-full]').forEach(btn => {
+        btn.addEventListener('click', ev => {
+          ev.stopPropagation();
+          const idx = parseInt(btn.getAttribute('data-live-full'), 10);
+          const blk = r.blocks[idx];
+          if (blk) openHtmlPreviewModal(blk.code, blk.lang, blk.lang === 'svg' ? 'SVG 全屏预览' : 'HTML 实时预览');
+        });
+      });
+      d.querySelectorAll('img.md-img').forEach(img => {
+        img.addEventListener('click', ev => {
+          ev.stopPropagation();
+          const lb = $('imgLightbox'), lbi = $('imgLightboxImg');
+          if (lb && lbi) { lbi.src = img.src; lb.style.display = 'flex'; }
         });
       });
       d.querySelectorAll('a.md-link').forEach(a => {
@@ -876,7 +1015,7 @@ async function selectAgent(id, sid) {
   } catch (e) { setStatus('加载智能体失败', 'err'); }
 }
 let pendingModalAvatar = '';
-const DEFAULT_AVATAR_SVG = '<svg width="100%" height="100%" viewBox="0 0 24 24" fill="currentColor" style="display:block;opacity:.45"><circle cx="12" cy="9.2" r="4.8"/><path d="M2 24c1-5.6 4.8-8.8 10-8.8s9 3.2 10 8.8z"/></svg>';
+const DEFAULT_AVATAR_SVG = '<svg width="100%" height="100%" viewBox="0 0 24 24" fill="currentColor" style="display:block;opacity:.45"><circle cx="12" cy="8.0" r="4.3"/><path d="M3 22.6c1-5.1 4.5-8.0 9-8.0s8 2.9 9 8.0z"/></svg>';
 const SIDE_AVATAR_PLACEHOLDER_SVG = '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="display:block;opacity:.42"><circle cx="12" cy="8.8" r="4.3"/><path d="M3.5 22c.8-4.8 4.1-7.6 8.5-7.6s7.7 2.8 8.5 7.6z"/></svg>';
 function syncModalAvatarPreview() {
   const prev = $('fAvatarPreview'), clr = $('fClearAvatarBtn');

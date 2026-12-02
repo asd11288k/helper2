@@ -53,7 +53,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.6.73";
+    public static final String KERNEL_VERSION = "1.6.74";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 内置引擎架构能力手册。 */
@@ -413,6 +413,8 @@ public final class LocalGateway {
         if (path.startsWith("/worldbooks/")) return worldbooksRoute(method, path.substring("/worldbooks/".length()), body);
         if ("/prompt_inserts".equals(path)) return promptInsertsRoute(method, null, body);
         if (path.startsWith("/prompt_inserts/")) return promptInsertsRoute(method, path.substring("/prompt_inserts/".length()), body);
+        if ("/presets".equals(path)) return presetsRoute(method, null, body);
+        if (path.startsWith("/presets/")) return presetsRoute(method, path.substring("/presets/".length()), body);
         if ("/attachments".equals(path)) {
             if (!"GET".equals(method)) return err(405, "method not allowed");
             JSONObject o = new JSONObject();
@@ -945,6 +947,30 @@ public final class LocalGateway {
         }
         if ("DELETE".equals(method) && rest != null && rest.length() > 0) {
             if (!roleResources.deletePromptInsert(rest)) return err(404, "promptInsert not found");
+            return okJson();
+        }
+        return err(405, "method not allowed");
+    }
+
+    private Response presetsRoute(String method, String rest, byte[] body) {
+        if ("GET".equals(method) && (rest == null || rest.length() == 0)) {
+            try { return json(200, new JSONObject().put("presets", roleResources.listPresets())); }
+            catch (JSONException e) { return err(500, e.getMessage()); }
+        }
+        if ("POST".equals(method) && (rest == null || rest.length() == 0)) {
+            JSONObject ps = roleResources.createPreset(parse(body));
+            if (ps == null) return err(400, "invalid preset");
+            try { return json(200, new JSONObject().put("ok", true).put("preset", ps)); }
+            catch (JSONException e) { return err(500, e.getMessage()); }
+        }
+        if ("PUT".equals(method) && rest != null && rest.length() > 0) {
+            JSONObject ps = roleResources.updatePreset(rest, parse(body));
+            if (ps == null) return err(404, "preset not found");
+            try { return json(200, new JSONObject().put("ok", true).put("preset", ps)); }
+            catch (JSONException e) { return err(500, e.getMessage()); }
+        }
+        if ("DELETE".equals(method) && rest != null && rest.length() > 0) {
+            if (!roleResources.deletePreset(rest)) return err(404, "preset not found");
             return okJson();
         }
         return err(405, "method not allowed");
@@ -1511,12 +1537,20 @@ public final class LocalGateway {
             }
         }
         JSONArray extraWbs = cardCfg == null ? null : cardCfg.optJSONArray("worldbookIds");
-        String piText = roleResources.buildPromptInsertsText(cardCfg == null ? null : cardCfg.optJSONArray("promptInsertIds"));
+        String activePresetId = cardCfg == null ? "" : cardCfg.optString("presetId", "").trim();
+        String piText = activePresetId.length() > 0
+                ? roleResources.buildPresetMainText(activePresetId)
+                : roleResources.buildPromptInsertsText(cardCfg == null ? null : cardCfg.optJSONArray("promptInsertIds"));
         java.util.List<String> hitWbs = new java.util.ArrayList<String>();
         String wbAfterSys = roleResources.buildWorldbooksText(agentId, extraWbs, userPromptText, wbHist, "after_sys", hitWbs);
         String wbBeforeChar = roleResources.buildWorldbooksText(agentId, extraWbs, userPromptText, wbHist, "before_char", hitWbs);
         String wbAfterChar = roleResources.buildWorldbooksText(agentId, extraWbs, userPromptText, wbHist, "after_char", hitWbs);
-        this.lastDepthWorldbooks = roleResources.buildDepthInjections(agentId, extraWbs, userPromptText, wbHist, hitWbs);
+        java.util.List<JSONObject> depthList = roleResources.buildDepthInjections(agentId, extraWbs, userPromptText, wbHist, hitWbs);
+        if (activePresetId.length() > 0) {
+            java.util.List<JSONObject> psDepth = roleResources.buildPresetDepthInjections(activePresetId);
+            if (psDepth != null && !psDepth.isEmpty()) depthList.addAll(psDepth);
+        }
+        this.lastDepthWorldbooks = depthList;
         JSONArray hitArr = new JSONArray();
         for (int hi = 0; hi < hitWbs.size(); hi++) hitArr.put(hitWbs.get(hi));
         this.lastHitWorldbooks = hitArr;

@@ -2332,5 +2332,192 @@
   body.dark .mt-table tbody tr:nth-child(even) td { background: rgba(255, 255, 255, .02); }
 
   /* v1.6.72 头像占位满圆 & 侧栏无外框占位小人 */
-  .ag-ava-prev { overflow: hidden !important; padding: 0 !important; display: inline-flex !important; align-items: flex-end !important; justify-content: center !important; }
+  .ag-ava-prev { overflow: hidden !important; padding: 0 !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; }
   .ag-ava-sm-ph { width: 34px; height: 34px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: transparent !important; border: none !important; border-radius: 0 !important; color: var(--sub); }
+
+  /* ==========================================================================
+     v1.6.74 预设单选圆钮 / 前端代码默认实时渲染 / 全屏预览 / 预设模块编辑器
+     ========================================================================== */
+
+  /* 1) 侧边栏预设单选圆形选项（样式与多选方框完全协调，单选圆点） */
+  .rc-radio {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 1.5px solid var(--sub);
+    background: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .rc-chk-row.on .rc-radio {
+    border-color: var(--accent);
+    background: transparent;
+  }
+  .rc-chk-row.on .rc-radio::after {
+    content: '';
+    width: 7.5px;
+    height: 7.5px;
+    border-radius: 50%;
+    background: var(--accent);
+    display: block;
+  }
+
+  /* 2) 对话内图床立绘图片直出 + 默认前端实时渲染卡片 + 全屏预览画布 */
+  .md-img {
+    display: block;
+    max-width: 100%;
+    max-height: 420px;
+    border-radius: 14px;
+    margin: 8px 0;
+    object-fit: cover;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, .10);
+  }
+  .md-live-card {
+    margin: 10px 0;
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--surface, var(--panel));
+    border: 1px solid rgba(15, 23, 42, .08);
+    box-shadow: 0 6px 22px rgba(15, 23, 42, .06);
+  }
+  body.dark .md-live-card {
+    border-color: rgba(255, 255, 255, .09);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, .36);
+  }
+  .md-live-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--panel2);
+    border-bottom: 1px solid rgba(15, 23, 42, .06);
+  }
+  body.dark .md-live-bar { border-bottom-color: rgba(255, 255, 255, .07); }
+  .md-live-tag {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: .2px;
+  }
+  .md-live-ops { display: flex; align-items: center; gap: 6px; }
+  .md-live-btn {
+    border: 1px solid rgba(15, 23, 42, .09);
+    background: var(--surface, var(--panel));
+    color: var(--sub);
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  body.dark .md-live-btn { border-color: rgba(255, 255, 255, .10); }
+  .md-live-btn.primary {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent);
+  }
+  .md-live-stage { width: 100%; background: #ffffff; overflow: hidden; }
+  body.dark .md-live-stage { background: #141822; }
+  .md-live-frame {
+    display: block;
+    width: 100%;
+    height: 220px;
+    border: none;
+    background: transparent;
+  }
+  .md-live-src { background: #131722; }
+  .md-live-src pre {
+    margin: 0 !important;
+    padding: 12px 14px !important;
+    color: #e2e8f0 !important;
+    font-family: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace !important;
+    font-size: 12px !important;
+    line-height: 1.6 !important;
+    overflow-x: auto !important;
+    background: transparent !important;
+  }
+  #htmlPreviewModal {
+    position: fixed;
+    inset: 0;
+    z-index: 125;
+    display: none;
+    flex-direction: column;
+    background: var(--bg);
+  }
+  #htmlPreviewBar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 14px;
+    background: var(--header-bg);
+    color: var(--header-fg);
+    border-bottom: 1px solid rgba(15, 23, 42, .06);
+    flex-shrink: 0;
+  }
+  #htmlPreviewBar .st { flex: 1; text-align: center; font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #htmlPreviewBar button {
+    background: var(--header-btn-bg);
+    color: var(--header-fg);
+    border: 1px solid var(--header-btn-bd);
+    border-radius: 999px;
+    padding: 6px 13px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  #htmlPreviewFrame { flex: 1; width: 100%; border: none; background: #ffffff; }
+
+  /* 3) 预设模块编辑卡片 */
+  .ps-mod-card {
+    background: var(--panel2);
+    border: 1px solid rgba(15, 23, 42, .06);
+    border-radius: 15px;
+    padding: 10px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  body.dark .ps-mod-card { border-color: rgba(255, 255, 255, .07); }
+  .ps-mod-card.off { opacity: .58; }
+  .ps-mod-hd { display: flex; align-items: center; gap: 8px; }
+  .ps-mod-name {
+    flex: 1;
+    min-width: 0;
+    border: none !important;
+    background: var(--surface, var(--panel)) !important;
+    border-radius: 10px !important;
+    padding: 7px 10px !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    color: var(--text) !important;
+  }
+  .ps-mod-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .ps-mod-role, .ps-mod-pos, .ps-mod-depth {
+    border: none !important;
+    background: var(--surface, var(--panel)) !important;
+    color: var(--text) !important;
+    border-radius: 9px !important;
+    padding: 5px 8px !important;
+    font-size: 11.5px !important;
+    font-weight: 600 !important;
+    width: auto !important;
+  }
+  .ps-mod-depth { width: 50px !important; text-align: center; }
+  .ps-mod-txt {
+    width: 100% !important;
+    border: none !important;
+    background: var(--surface, var(--panel)) !important;
+    border-radius: 11px !important;
+    padding: 8px 10px !important;
+    font-size: 13px !important;
+    line-height: 1.55 !important;
+    color: var(--text) !important;
+    resize: vertical;
+  }
