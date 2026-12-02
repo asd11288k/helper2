@@ -432,6 +432,9 @@ async function loadRoleResources() {
     renderPresetList();
     renderRoleCardManager();
     renderList();
+    if (typeof currentId !== 'undefined' && currentId && typeof mountTavernHelperScripts === 'function') {
+      mountTavernHelperScripts();
+    }
   } catch (e) {}
 }
 
@@ -469,19 +472,36 @@ function extractTavernHelperExt(ext) {
   if (ext.variables && typeof ext.variables === 'object' && !Array.isArray(ext.variables)) {
     variables = Object.assign({}, ext.variables);
   }
+  const collectScripts = (node) => {
+    if (!node) return;
+    if (Array.isArray(node)) { node.forEach(collectScripts); return; }
+    if (typeof node !== 'object') return;
+    if (Array.isArray(node.scripts)) collectScripts(node.scripts);
+    if (Array.isArray(node.children)) collectScripts(node.children);
+    if (Array.isArray(node.items)) collectScripts(node.items);
+    const code = node.content || node.script || '';
+    if (typeof code === 'string' && code.trim()) {
+      scripts.push({
+        id: node.id || ('sc_' + scripts.length),
+        name: node.name || '脚本',
+        enabled: node.enabled !== false,
+        content: code
+      });
+    }
+  };
   const th = ext.tavern_helper;
   if (th && typeof th === 'object') {
     if (Array.isArray(th)) {
       th.forEach(item => {
         if (Array.isArray(item) && item.length >= 2) {
-          if (item[0] === 'scripts' && Array.isArray(item[1])) scripts = scripts.concat(item[1]);
+          if (item[0] === 'scripts') collectScripts(item[1]);
           else if (item[0] === 'variables' && item[1] && typeof item[1] === 'object') variables = Object.assign(variables, item[1]);
-        } else if (item && typeof item === 'object' && (item.content || item.script)) {
-          scripts.push({ id: item.id || ('sc_' + scripts.length), name: item.name || '脚本', enabled: item.enabled !== false, content: item.content || item.script || '' });
+        } else {
+          collectScripts(item);
         }
       });
     } else {
-      if (Array.isArray(th.scripts)) scripts = scripts.concat(th.scripts);
+      if (th.scripts) collectScripts(th.scripts);
       if (th.variables && typeof th.variables === 'object') variables = Object.assign(variables, th.variables);
     }
   }
@@ -638,9 +658,9 @@ function renderPresetList() {
         '</div>' +
       '</div>' +
       '<div class="rc-badges">' +
-        '<span class="rc-badge accent">' + mods.length + ' 模块 · 已启用 ' + onCnt + '</span>' +
-        '<span class="rc-badge">' + escHtml(srcLabel) + '</span>' +
-        '<span class="rc-badge">Temp ' + escHtml(tempVal) + '</span>' +
+        '<span class="rc-badge accent">' + mods.length + ' 模块（开 ' + onCnt + '）</span>' +
+        '<span class="rc-badge">' + (Array.isArray(ps.regexScripts) ? ps.regexScripts.length : 0) + ' 正则 · ' + (Array.isArray(ps.helperScripts) ? ps.helperScripts.length : 0) + ' 脚本</span>' +
+        '<span class="rc-badge">' + escHtml(srcLabel) + ' · T=' + escHtml(tempVal) + '</span>' +
       '</div>';
     row.addEventListener('click', () => openPresetModal(ps));
     const foot = document.createElement('div');
@@ -1133,7 +1153,7 @@ renderList = function() {
     presets.forEach(ps => {
       const on = selPsId === ps.id;
       bd.appendChild(mkRadio(ps.name || '未命名预设', on, () => {
-        saveCfg({ presetId: on ? '' : ps.id });
+        saveCfg({ presetId: on ? '' : ps.id }).then(() => { if (typeof mountTavernHelperScripts === 'function') mountTavernHelperScripts(); });
       }));
     });
   });
@@ -2717,7 +2737,7 @@ if ($('wbeRenameBtn')) $('wbeRenameBtn').addEventListener('click', () => {
   wbNewBookMode = 'rename';
   if ($('wbNewBookTitle')) $('wbNewBookTitle').textContent = '修改世界书名称';
   if ($('wbNewBookName')) $('wbNewBookName').value = w.name || '';
-  if ($('wbNewBookModal', 'htmlPreviewModal')) $('wbNewBookModal', 'htmlPreviewModal').style.display = 'flex';
+  if ($('wbNewBookModal')) $('wbNewBookModal').style.display = 'flex';
 });
 if ($('wbAddToggleBtn')) {
   const nb = $('wbAddToggleBtn').cloneNode(true);
@@ -2726,14 +2746,14 @@ if ($('wbAddToggleBtn')) {
     wbNewBookMode = 'create';
     if ($('wbNewBookTitle')) $('wbNewBookTitle').textContent = '新建世界书';
     if ($('wbNewBookName')) $('wbNewBookName').value = '';
-    if ($('wbNewBookModal', 'htmlPreviewModal')) $('wbNewBookModal', 'htmlPreviewModal').style.display = 'flex';
+    if ($('wbNewBookModal')) $('wbNewBookModal').style.display = 'flex';
   });
 }
-if ($('wbNewBookCancel')) $('wbNewBookCancel').addEventListener('click', () => { $('wbNewBookModal', 'htmlPreviewModal').style.display = 'none'; });
-if ($('wbNewBookModal', 'htmlPreviewModal')) {
-  $('wbNewBookModal', 'htmlPreviewModal').addEventListener('touchstart', ev => ev.stopPropagation(), { passive: true });
-  $('wbNewBookModal', 'htmlPreviewModal').addEventListener('touchmove', ev => ev.stopPropagation(), { passive: true });
-  $('wbNewBookModal', 'htmlPreviewModal').addEventListener('click', ev => { if (ev.target === $('wbNewBookModal', 'htmlPreviewModal')) $('wbNewBookModal', 'htmlPreviewModal').style.display = 'none'; });
+if ($('wbNewBookCancel')) $('wbNewBookCancel').addEventListener('click', () => { $('wbNewBookModal').style.display = 'none'; });
+if ($('wbNewBookModal')) {
+  $('wbNewBookModal').addEventListener('touchstart', ev => ev.stopPropagation(), { passive: true });
+  $('wbNewBookModal').addEventListener('touchmove', ev => ev.stopPropagation(), { passive: true });
+  $('wbNewBookModal').addEventListener('click', ev => { if (ev.target === $('wbNewBookModal')) $('wbNewBookModal').style.display = 'none'; });
 }
 if ($('wbNewBookSave')) $('wbNewBookSave').addEventListener('click', async () => {
   const nm = ($('wbNewBookName').value || '').trim();
@@ -2742,14 +2762,14 @@ if ($('wbNewBookSave')) $('wbNewBookSave').addEventListener('click', async () =>
     const r = await fetch(API + '/worldbooks/' + encodeURIComponent(curOpenWbId), {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nm })
     });
-    if (r.ok) { $('wbNewBookModal', 'htmlPreviewModal').style.display = 'none'; await loadRoleResources(); renderWbEntriesPage(); }
+    if (r.ok) { $('wbNewBookModal').style.display = 'none'; await loadRoleResources(); renderWbEntriesPage(); }
   } else {
     const r = await fetch(API + '/worldbooks', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nm, entries: [], source: 'manual' })
     });
     const d = await r.json();
     if (r.ok && d.worldbook) {
-      $('wbNewBookModal', 'htmlPreviewModal').style.display = 'none';
+      $('wbNewBookModal').style.display = 'none';
       await loadRoleResources();
       openWbEntriesPage(d.worldbook.id);
     }

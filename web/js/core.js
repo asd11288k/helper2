@@ -622,7 +622,122 @@ function collectActiveHelperScripts() {
   return out;
 }
 
+function installHostJQueryIfNeeded() {
+  if (window.jQuery) return;
+  function JQ(sel, ctx) {
+    if (!(this instanceof JQ)) return new JQ(sel, ctx);
+    let els = [];
+    if (!sel) {}
+    else if (typeof sel === 'function') { setTimeout(sel, 0); return this; }
+    else if (typeof sel === 'string') {
+      const t = sel.trim();
+      if (t[0] === '<') { const d = document.createElement('div'); d.innerHTML = t; els = Array.prototype.slice.call(d.children); }
+      else { try { els = Array.prototype.slice.call((ctx || document).querySelectorAll(t)); } catch (e) {} }
+    } else if (sel instanceof JQ) { els = sel.els.slice(); }
+    else if (sel.nodeType || sel === window) { els = [sel]; }
+    else if (sel.length !== undefined) { els = Array.prototype.slice.call(sel); }
+    this.els = els; this.length = els.length;
+    for (let i = 0; i < els.length; i++) this[i] = els[i];
+  }
+  JQ.prototype = {
+    each: function(fn) { for (let i = 0; i < this.els.length; i++) fn.call(this.els[i], i, this.els[i]); return this; },
+    on: function(ev, sel, fn) {
+      if (typeof sel === 'function') { fn = sel; sel = null; }
+      const evs = String(ev).split(/\s+/);
+      return this.each(function() {
+        const el = this;
+        evs.forEach(e => {
+          if (!e) return;
+          el.addEventListener(e.split('.')[0], function(evt) {
+            if (!sel) fn.call(el, evt);
+            else { const t = evt.target && evt.target.closest ? evt.target.closest(sel) : null; if (t && el.contains(t)) fn.call(t, evt); }
+          });
+        });
+      });
+    },
+    click: function(fn) { if (fn) return this.on('click', fn); return this.each(function() { if (this.click) this.click(); }); },
+    find: function(sel) { let out = []; this.each(function() { try { out = out.concat(Array.prototype.slice.call(this.querySelectorAll(sel))); } catch (e) {} }); return new JQ(out); },
+    append: function(c) { return this.each(function() { if (typeof c === 'string') this.insertAdjacentHTML('beforeend', c); else if (c instanceof JQ) c.each(ch => this.appendChild(ch)); else if (c && c.nodeType) this.appendChild(c); }); },
+    prepend: function(c) { return this.each(function() { if (typeof c === 'string') this.insertAdjacentHTML('afterbegin', c); else if (c && c.nodeType) this.insertBefore(c, this.firstChild); }); },
+    html: function(v) { if (v === undefined) return this.els[0] ? this.els[0].innerHTML : ''; return this.each(function() { this.innerHTML = v; }); },
+    text: function(v) { if (v === undefined) return this.els[0] ? this.els[0].textContent : ''; return this.each(function() { this.textContent = v; }); },
+    val: function(v) { if (v === undefined) return this.els[0] ? this.els[0].value : ''; return this.each(function() { this.value = v; }); },
+    attr: function(k, v) { if (v === undefined) return this.els[0] ? this.els[0].getAttribute(k) : undefined; return this.each(function() { this.setAttribute(k, v); }); },
+    css: function(k, v) { if (typeof k === 'object') return this.each(function() { Object.keys(k).forEach(p => { this.style[p] = k[p]; }); }); if (v === undefined) return this.els[0] ? getComputedStyle(this.els[0])[k] : ''; return this.each(function() { this.style[k] = v; }); },
+    addClass: function(c) { const cs = String(c).split(/\s+/); return this.each(function() { cs.forEach(x => { if (x) this.classList.add(x); }); }); },
+    removeClass: function(c) { const cs = String(c).split(/\s+/); return this.each(function() { cs.forEach(x => { if (x) this.classList.remove(x); }); }); },
+    toggleClass: function(c, f) { return this.each(function() { if (f === undefined) this.classList.toggle(c); else this.classList.toggle(c, !!f); }); },
+    show: function() { return this.each(function() { this.style.display = ''; }); },
+    hide: function() { return this.each(function() { this.style.display = 'none'; }); },
+    remove: function() { return this.each(function() { if (this.parentNode) this.parentNode.removeChild(this); }); },
+    empty: function() { return this.html(''); }
+  };
+  window.jQuery = function(s, c) { return new JQ(s, c); };
+}
+
+function execHostSlashCommands(rawCmd) {
+  const full = String(rawCmd || '').trim();
+  if (!full) return Promise.resolve('');
+  const parts = full.split(/\s*\|\s*/);
+  let lastRes = '';
+  let pendingInput = '';
+  const curAg = agents.find(x => x.id === currentId);
+  const cfg = curAg && curAg.cardConfig ? curAg.cardConfig : {};
+  const doSend = (txt) => {
+    const t = String(txt || '').trim();
+    if (!t) return;
+    if (typeof inputEl !== 'undefined' && inputEl && typeof send === 'function') {
+      inputEl.value = t;
+      send();
+    }
+  };
+  for (let i = 0; i < parts.length; i++) {
+    const c = parts[i].trim();
+    if (!c) continue;
+    if (/^\/send\s+/i.test(c)) {
+      const txt = c.replace(/^\/send\s+/i, '').trim();
+      doSend(txt);
+      lastRes = txt;
+    } else if (/^\/setinput\s+/i.test(c)) {
+      pendingInput = c.replace(/^\/setinput\s+/i, '').trim();
+      if (typeof inputEl !== 'undefined' && inputEl) inputEl.value = pendingInput;
+      lastRes = pendingInput;
+    } else if (/^\/(?:trigger|gen|continue)\b/i.test(c)) {
+      const txt = pendingInput || (typeof inputEl !== 'undefined' && inputEl && inputEl.value.trim()) || '开始';
+      pendingInput = '';
+      doSend(txt);
+      lastRes = txt;
+    } else if (/^\/swipes?\s+(\d+)/i.test(c)) {
+      const m = c.match(/^\/swipes?\s+(\d+)/i);
+      const idx = m ? parseInt(m[1], 10) : 0;
+      const alts = Array.isArray(cfg.alternateGreetings) ? cfg.alternateGreetings : [];
+      const nextText = idx === 0 ? (curAg && curAg.firstMes ? curAg.firstMes : '') : (alts[idx - 1] || '');
+      if (nextText && currentId && currentSessionId) {
+        fetch(API + '/agents/' + encodeURIComponent(currentId) + '/sessions/' + encodeURIComponent(currentSessionId) + '/messages/0', {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: nextText })
+        }).then(() => selectAgent(currentId, currentSessionId)).catch(() => {});
+      }
+      lastRes = nextText;
+    } else if (/^\/setvar\s+/i.test(c)) {
+      const m = c.match(/^\/setvar\s+key=([^\s]+)\s+([\s\S]+)$/i);
+      if (m) { const o = {}; o[m[1]] = m[2]; saveSessionVars(o, false); lastRes = m[2]; }
+    } else if (/^\/getvar\s+/i.test(c)) {
+      const k = c.replace(/^\/getvar\s+/i, '').trim();
+      lastRes = (currentSessionVars && currentSessionVars[k] !== undefined) ? String(currentSessionVars[k]) : '';
+    } else if (/^\/echo\s+/i.test(c)) {
+      const msg = c.replace(/^\/echo\s+/i, '').trim();
+      if (typeof showToast === 'function' && msg) showToast(msg);
+      lastRes = msg;
+    } else if (c[0] !== '/') {
+      doSend(c);
+      lastRes = c;
+    }
+  }
+  return Promise.resolve(lastRes);
+}
+
 function getHostTavernHelperApi() {
+  installHostJQueryIfNeeded();
   const curAg = agents.find(x => x.id === currentId);
   const cfg = curAg && curAg.cardConfig ? curAg.cardConfig : {};
   const charName = (curAg && curAg.name) || '小助手';
@@ -660,14 +775,11 @@ function getHostTavernHelperApi() {
     }
   };
   const api = {
-    triggerSlash: function(cmd) {
-      const c = String(cmd || '').trim();
-      if (/^\/send\s+/i.test(c)) dispatchChat(c.replace(/^\/send\s+/i, ''));
-      else if (/^\/setvar\s+/i.test(c)) {
-        const m = c.match(/^\/setvar\s+key=([^\s]+)\s+([\s\S]+)$/i);
-        if (m) { const o = {}; o[m[1]] = m[2]; saveSessionVars(o, false); }
-      } else if (c && c[0] !== '/') dispatchChat(c);
-    },
+    triggerSlash: execHostSlashCommands,
+    triggerSlashWithResult: execHostSlashCommands,
+    executeSlashCommandsWithOptions: execHostSlashCommands,
+    executeSlashCommands: execHostSlashCommands,
+    STscript: execHostSlashCommands,
     sendMessage: dispatchChat,
     getVariables: cloneV,
     getAllVariables: cloneV,
@@ -755,9 +867,26 @@ function getHostTavernHelperApi() {
   };
   window.TavernHelper = api;
   window.Mvu = { getAllVariables: api.getAllVariables };
-  window.SillyTavern = { getContext: function() { return { name1: '用户', name2: charName, chat: api.getChatMessages(), variables: cloneV() }; } };
+  window.SillyTavern = {
+    getContext: function() {
+      return {
+        name1: '用户',
+        name2: charName,
+        chat: api.getChatMessages(),
+        variables: cloneV(),
+        executeSlashCommandsWithOptions: execHostSlashCommands,
+        executeSlashCommands: execHostSlashCommands,
+        triggerSlash: execHostSlashCommands
+      };
+    }
+  };
   window.tavern_events = { APP_READY: 'app_ready', MESSAGE_SENT: 'message_sent', MESSAGE_RECEIVED: 'message_received', MESSAGE_EDITED: 'message_edited', MESSAGE_SWIPED: 'message_swiped', CHAT_CHANGED: 'chat_id_changed', PRESET_CHANGED: 'preset_changed', CHARACTER_MESSAGE_RENDERED: 'character_message_rendered', USER_MESSAGE_RENDERED: 'user_message_rendered' };
   window.iframe_events = { MESSAGE_IFRAME_RENDER_STARTED: 'message_iframe_render_started', MESSAGE_IFRAME_RENDER_ENDED: 'message_iframe_render_ended', GENERATION_ENDED: 'js_generation_ended' };
+  window.triggerSlash = execHostSlashCommands;
+  window.triggerSlashWithResult = execHostSlashCommands;
+  window.executeSlashCommandsWithOptions = execHostSlashCommands;
+  window.executeSlashCommands = execHostSlashCommands;
+  window.STscript = execHostSlashCommands;
   window.eventOn = api.eventOn; window.eventEmit = api.eventEmit;
   window.getVariables = api.getVariables; window.getAllVariables = api.getAllVariables;
   window.insertOrAssignVariables = api.insertOrAssignVariables; window.replaceVariables = api.replaceVariables;
@@ -767,7 +896,7 @@ function getHostTavernHelperApi() {
 }
 
 function mountTavernHelperScripts() {
-  getHostTavernHelperApi();
+  const api = getHostTavernHelperApi();
   const old = document.getElementById('tavernHelperRunner');
   if (old) old.remove();
   const scripts = collectActiveHelperScripts();
@@ -778,9 +907,10 @@ function mountTavernHelperScripts() {
   fr.style.cssText = 'position:fixed;width:0;height:0;border:none;opacity:0;pointer-events:none;';
   const combined = scripts.map(sc => '<script>try{\n' + String(sc.content || '').replace(/<\/script>/gi, '<\\/script>') + '\n}catch(e){}<\/script>').join('\n');
   const probe =
-    '<script>(function(){function scan(){try{var els=document.querySelectorAll("button,[role=button],.fab,.floating-ball,[id*=ball],[id*=menu],[class*=float],[class*=ball],[class*=widget]");if(els.length&&window.TavernHelper){var b=els[0];var lbl=(b.textContent||b.getAttribute("title")||"面板").trim().slice(0,6)||"面板";window.TavernHelper.mountFloatingButton(lbl,document.documentElement.outerHTML);}}catch(e){}}setTimeout(scan,350);setTimeout(scan,1100);})();<\/script>';
+    '<script>(function(){setTimeout(function(){try{if(window.eventEmit)window.eventEmit("app_ready");}catch(e){}},80);function scan(){try{var els=document.querySelectorAll("button,[role=button],.fab,.floating-ball,[id*=ball],[id*=menu],[class*=float],[class*=ball],[class*=widget]");if(els.length&&window.TavernHelper){var b=els[0];var lbl=(b.textContent||b.getAttribute("title")||"面板").trim().slice(0,6)||"面板";window.TavernHelper.mountFloatingButton(lbl,document.documentElement.outerHTML);}}catch(e){}}setTimeout(scan,350);setTimeout(scan,1100);})();<\/script>';
   fr.srcdoc = buildLiveSrcDoc(combined + probe, 'html', 'helper_runner', true);
   document.body.appendChild(fr);
+  setTimeout(() => { try { api.eventEmit('app_ready'); } catch (e) {} }, 150);
 }
 
 function applyTavernRegex(text) {
@@ -884,7 +1014,10 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
   const isSvg = String(lang || '').toLowerCase() === 'svg';
   let raw = String(code || '').trim();
   if (!isDailyPreview) {
-    raw = raw.replace(/\b100(?:d|s|l)?vh\b/gi, 'auto');
+    const _vhBase = Math.max(540, Math.round((window.innerHeight || 780) * 0.78));
+    raw = raw.replace(/(\d+(?:\.\d+)?)(?:d|s|l)?vh\b/gi, function(_, n) {
+      return Math.max(24, Math.round(_vhBase * (parseFloat(n) || 100) / 100)) + 'px';
+    });
   }
   const curAg = agents.find(x => x.id === currentId);
   const charName = (curAg && curAg.name) || '小助手';
@@ -913,7 +1046,7 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
     'var _vars=' + initVarsJson + ';' +
     'var _ev={};' +
     'var _lastH=0;' +
-    'function unlockTree(){try{var all=document.querySelectorAll("body, body *");for(var i=0;i<all.length;i++){var el=all[i];var cs=getComputedStyle(el);if(cs.position==="fixed"){el.style.position="relative";el.style.top="auto";el.style.bottom="auto";el.style.left="auto";el.style.right="auto";}if((cs.overflowY==="auto"||cs.overflowY==="scroll"||cs.overflowY==="hidden")&&el.scrollHeight>el.clientHeight+10&&el.clientHeight>=60){el.style.height="auto";el.style.maxHeight="none";el.style.overflowY="visible";}}}catch(e){}}' +
+    'function unlockTree(){try{var all=document.querySelectorAll("body, body *");for(var i=0;i<all.length;i++){var el=all[i];var cs=getComputedStyle(el);if((cs.overflowY==="auto"||cs.overflowY==="scroll"||cs.overflowY==="hidden")&&el.scrollHeight>el.clientHeight+10&&el.clientHeight>=60){el.style.height="auto";el.style.maxHeight="none";el.style.overflowY="visible";}}}catch(e){}}' +
     'function calcH(){try{var b=document.body,de=document.documentElement;var h=Math.max(b?b.scrollHeight:0,b?b.offsetHeight:0,de?de.scrollHeight:0);if(b){var ch=b.children;for(var i=0;i<ch.length;i++){var r=ch[i].getBoundingClientRect();if(r&&r.bottom>h)h=Math.ceil(r.bottom);}}return h;}catch(e){return 0;}}' +
     'function sendH(){if(' + (isDailyPreview ? 'true' : 'false') + ')return;unlockTree();var h=calcH();if(h>0&&Math.abs(h-_lastH)>2&&window.parent){_lastH=h;window.parent.postMessage({type:"helper_iframe_resize",id:fid,height:h},"*");}}' +
     'window.addEventListener("load",function(){sendH();setTimeout(sendH,120);setTimeout(sendH,450);setTimeout(sendH,1200);});' +
@@ -931,10 +1064,11 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
     'window.iframe_events={MESSAGE_IFRAME_RENDER_STARTED:"message_iframe_render_started",MESSAGE_IFRAME_RENDER_ENDED:"message_iframe_render_ended",GENERATION_ENDED:"js_generation_ended"};' +
     'window.eventOn=function(n,fn){(_ev[n]=_ev[n]||[]).push(fn);};' +
     'window.eventEmit=function(n){var a=Array.prototype.slice.call(arguments,1);(_ev[n]||[]).forEach(function(fn){try{fn.apply(null,a);}catch(e){}});};' +
-    'window.triggerSlash=function(cmd){var c=String(cmd||"").trim();if(/^\/send\s+/i.test(c))dispatchChat(c.replace(/^\/send\s+/i,""));else if(/^\/swipes?\s+(\d+)/i.test(c)){var m=c.match(/^\/swipes?\s+(\d+)/i);if(m)dispatchSwipe(parseInt(m[1],10),null);}else if(/^\/setvar\s+/i.test(c)){var m2=c.match(/^\/setvar\s+key=([^\s]+)\s+([\s\S]+)$/i);if(m2){_vars[m2[1]]=m2[2];syncVars(false);}}else if(c&&c[0]!=="/")dispatchChat(c);};' +
-    'window.SillyTavern={getContext:function(){return {name1:"用户",name2:' + JSON.stringify(charName) + ',chat:[],variables:_vars};}};' +
+    'function runSlash(cmd){try{if(window.parent&&typeof window.parent.executeSlashCommandsWithOptions==="function")return window.parent.executeSlashCommandsWithOptions(cmd);}catch(e){}var c=String(cmd||"").trim();if(/^\/send\s+/i.test(c))dispatchChat(c.replace(/^\/send\s+/i,""));else if(/^\/swipes?\s+(\d+)/i.test(c)){var m=c.match(/^\/swipes?\s+(\d+)/i);if(m)dispatchSwipe(parseInt(m[1],10),null);}else if(c&&c[0]!=="/")dispatchChat(c);return Promise.resolve("");}' +
+    'window.triggerSlash=runSlash;window.triggerSlashWithResult=runSlash;window.executeSlashCommandsWithOptions=runSlash;window.executeSlashCommands=runSlash;window.STscript=runSlash;' +
+    'window.SillyTavern={getContext:function(){return {name1:"用户",name2:' + JSON.stringify(charName) + ',chat:[],variables:_vars,executeSlashCommandsWithOptions:runSlash,executeSlashCommands:runSlash,triggerSlash:runSlash};}};' +
     'var TH={' +
-      'triggerSlash:window.triggerSlash,' +
+      'triggerSlash:runSlash,triggerSlashWithResult:runSlash,executeSlashCommandsWithOptions:runSlash,executeSlashCommands:runSlash,STscript:runSlash,' +
       'sendMessage:dispatchChat,' +
       'getVariables:function(){return cloneV();},' +
       'getAllVariables:function(){return cloneV();},' +
