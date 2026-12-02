@@ -124,8 +124,8 @@ public final class OperitAgentExecutor {
                                 argsObj.optString("text", argsObj.optString("message", argsObj.optString("reply", ""))));
                         if (direct.trim().length() > 0) {
                             String out = direct;
-                            if (resp.thinking != null && resp.thinking.trim().length() > 0) {
-                                out = "<think>" + resp.thinking.trim() + "</think>\n" + direct;
+                            if (resp.reasoning != null && resp.reasoning.trim().length() > 0) {
+                                out = "<think>" + resp.reasoning.trim() + "</think>\n" + direct;
                             }
                             if (sink != null) sink.onDelta(direct);
                             return out;
