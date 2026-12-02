@@ -2134,8 +2134,7 @@
     border: none !important;
     border-top: 1px solid rgba(15, 23, 42, .06) !important;
     box-shadow: 0 -8px 24px rgba(15, 23, 42, .14) !important;
-    animation: modalSoftIn .12s ease-out !important;
-    contain: layout style;
+    animation: none !important;
   }
   body.dark #modal .modal-box, body.dark .uni-modal .modal-box,
   body.dark #providerModal .modal-box, body.dark #mtModelModal .modal-box {
@@ -2331,3 +2330,7 @@
   body.dark .mt-table td { border-bottom-color: rgba(255, 255, 255, .055) !important; }
   .mt-table tbody tr:nth-child(even) td { background: rgba(15, 23, 42, .018); }
   body.dark .mt-table tbody tr:nth-child(even) td { background: rgba(255, 255, 255, .02); }
+
+  /* v1.6.72 头像占位满圆 & 侧栏无外框占位小人 */
+  .ag-ava-prev { overflow: hidden !important; padding: 0 !important; display: inline-flex !important; align-items: flex-end !important; justify-content: center !important; }
+  .ag-ava-sm-ph { width: 34px; height: 34px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: transparent !important; border: none !important; border-radius: 0 !important; color: var(--sub); }

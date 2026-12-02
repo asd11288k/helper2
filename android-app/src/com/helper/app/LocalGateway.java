@@ -53,7 +53,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.6.71";
+    public static final String KERNEL_VERSION = "1.6.73";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 内置引擎架构能力手册。 */
@@ -828,15 +828,14 @@ public final class LocalGateway {
 
         boolean failed = isFailureAnswer(answer);
         long elapsedMs = failed ? 0 : (System.currentTimeMillis() - t0);
-        String persisted = failed
-                ? "（本轮回答未完成：" + briefFail(answer) + "；用户的问题已保留在上下文，请勿假装已经回答过）"
-                : answer;
         JSONObject done = new JSONObject();
         try {
             done.put("answer", answer).put("elapsedMs", elapsedMs);
             synchronized (store) {
-                store.appendMessage(id, sessionId, "assistant", persisted, elapsedMs, failed ? null : toolTrace);
-                if (!failed) maybeAutoTitleSession(id, sessionId, upPrompt);
+                if (!failed) {
+                    store.appendMessage(id, sessionId, "assistant", answer, elapsedMs, toolTrace);
+                    maybeAutoTitleSession(id, sessionId, upPrompt);
+                }
                 JSONObject a2 = store.find(id);
                 if (a2 != null) done.put("agent", publicAgent(a2));
             }
@@ -1684,15 +1683,14 @@ public final class LocalGateway {
             logger.info("CHAT", "Chat request completed", doneMeta);
         }
 
-        String persisted = failed
-                ? "（本轮回答未完成：" + briefFail(answer) + "；用户的问题已保留在上下文，请勿假装已经回答过）"
-                : answer;
         JSONObject o = new JSONObject();
         try {
             o.put("answer", answer);
             synchronized (store) {
-                store.appendMessage(id, sessionId, "assistant", persisted, elapsedMs, failed ? null : toolTrace);
-                if (!failed) maybeAutoTitleSession(id, sessionId, upPrompt);
+                if (!failed) {
+                    store.appendMessage(id, sessionId, "assistant", answer, elapsedMs, toolTrace);
+                    maybeAutoTitleSession(id, sessionId, upPrompt);
+                }
                 JSONObject a2 = store.find(id);
                 if (a2 != null) o.put("agent", publicAgent(a2));
             }

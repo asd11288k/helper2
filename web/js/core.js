@@ -431,7 +431,7 @@ function bindLongPress(d) {
     longPressTimer = setTimeout(() => {
       const idx = messageIndexOf(d);
       if (idx >= 0) openMsgMenu(d, idx, x, y);
-    }, 360);
+    }, 620);
   });
   d.addEventListener('touchend', clearLongPress);
   d.addEventListener('touchmove', clearLongPress);
@@ -629,17 +629,21 @@ function renderList() {
     const _totalCnt = (Array.isArray(a.sessions) && a.sessions.length) ? a.sessions.reduce((s, x) => s + (Number(x.count) || 0), 0) : (a.count || 0);
     cnt.textContent = _totalCnt + ' 条';
     d.title = a.setting || '';
+    d.classList.add('has-ava');
     if (a.avatar) {
-      d.classList.add('has-ava');
       const ava = document.createElement('img');
       ava.className = 'ag-ava-sm'; ava.src = a.avatar; ava.alt = '';
-      const txtWrap = document.createElement('div');
-      txtWrap.style.cssText = 'flex:1;min-width:0;display:flex;flex-direction:column;gap:2px';
-      txtWrap.appendChild(name); txtWrap.appendChild(cnt);
-      d.appendChild(ava); d.appendChild(txtWrap);
+      d.appendChild(ava);
     } else {
-      d.appendChild(name); d.appendChild(cnt);
+      const ph = document.createElement('div');
+      ph.className = 'ag-ava-sm-ph';
+      ph.innerHTML = SIDE_AVATAR_PLACEHOLDER_SVG;
+      d.appendChild(ph);
     }
+    const txtWrap = document.createElement('div');
+    txtWrap.style.cssText = 'flex:1;min-width:0;display:flex;flex-direction:column;gap:2px';
+    txtWrap.appendChild(name); txtWrap.appendChild(cnt);
+    d.appendChild(txtWrap);
     d.addEventListener('click', () => {
       if (dragMode) return;   // v1.1.39 #3：拖拽删除模式下点击不切换（只用于拖拽）
       haptic(10);
@@ -810,6 +814,7 @@ async function selectAgent(id, sid) {
           frag.appendChild(cDiv);
           return frag;
         }
+        if (rawStr.indexOf('（本轮回答未完成：') === 0 && rawStr.indexOf('请勿假装已经回答过') >= 0) return frag;
         const cleanRaw = rawStr.replace(/\n*（系统记录：[\s\S]*$/, '').trim();
         const wasCanceled = !!m.interrupted || String(m.content || '').indexOf('（系统记录：') >= 0;
         if (cleanRaw) {
@@ -871,7 +876,8 @@ async function selectAgent(id, sid) {
   } catch (e) { setStatus('加载智能体失败', 'err'); }
 }
 let pendingModalAvatar = '';
-const DEFAULT_AVATAR_SVG = '<svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor" style="opacity:.48;margin-top:4px"><circle cx="12" cy="8.5" r="4.2"/><path d="M4.2 21c.6-4.2 3.7-6.8 7.8-6.8s7.2 2.6 7.8 6.8z"/></svg>';
+const DEFAULT_AVATAR_SVG = '<svg width="100%" height="100%" viewBox="0 0 24 24" fill="currentColor" style="display:block;opacity:.45"><circle cx="12" cy="9.2" r="4.8"/><path d="M2 24c1-5.6 4.8-8.8 10-8.8s9 3.2 10 8.8z"/></svg>';
+const SIDE_AVATAR_PLACEHOLDER_SVG = '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="display:block;opacity:.42"><circle cx="12" cy="8.8" r="4.3"/><path d="M3.5 22c.8-4.8 4.1-7.6 8.5-7.6s7.7 2.8 8.5 7.6z"/></svg>';
 function syncModalAvatarPreview() {
   const prev = $('fAvatarPreview'), clr = $('fClearAvatarBtn');
   if (!prev) return;
@@ -916,7 +922,7 @@ function openModal(a) {
   $('agFormTip').textContent = '';
   modalEl.style.display = 'flex';
   const _mb = modalEl.querySelector('.modal-box');
-  if (_mb) { _mb.scrollTop = 0; requestAnimationFrame(() => { _mb.scrollTop = 0; }); }
+  if (_mb) _mb.scrollTop = 0;
 }
 function openEdit() {
   if (!currentId) return;

@@ -157,7 +157,6 @@ function openChannelPicker() {
       arrow.innerHTML = isCurCh ? '<span class="pk-m-chk">✓</span>' : '';
     } else {
       arrow.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>';
-      if (isCurCh) arrow.style.transform = 'rotate(90deg)';
     }
     btn.appendChild(arrow);
 
@@ -173,7 +172,7 @@ function openChannelPicker() {
 
     if (!isBuiltin) {
       const wrap = document.createElement('div');
-      wrap.className = 'pk-models' + (isCurCh ? ' open' : '');
+      wrap.className = 'pk-models';
       wrap.setAttribute('data-models-for', c.id);
       models.forEach(m => {
         const mb = document.createElement('button');
@@ -1351,7 +1350,7 @@ async function loadMemories() {
         $('memSaveBtn').textContent = '更新记忆';
         $('memModal').style.display = 'flex';
         const _mmb = $('memModal').querySelector('.modal-box');
-        if (_mmb) { _mmb.scrollTop = 0; requestAnimationFrame(() => { _mmb.scrollTop = 0; }); }
+        if (_mmb) _mmb.scrollTop = 0;
       });
       const del = document.createElement('button');
       del.className = 'pill-act danger';
@@ -1378,7 +1377,7 @@ if ($('memAddToggleBtn')) $('memAddToggleBtn').addEventListener('click', () => {
   $('memSaveBtn').textContent = '保存记忆';
   $('memModal').style.display = 'flex';
   const _mmb = $('memModal').querySelector('.modal-box');
-  if (_mmb) { _mmb.scrollTop = 0; requestAnimationFrame(() => { _mmb.scrollTop = 0; }); }
+  if (_mmb) _mmb.scrollTop = 0;
 });
 if ($('memCancelBtn')) $('memCancelBtn').addEventListener('click', () => { $('memModal').style.display = 'none'; });
 if ($('memSaveBtn')) $('memSaveBtn').addEventListener('click', async () => {
