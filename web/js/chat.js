@@ -24,8 +24,8 @@ function currentModelLabel() {
 function updateModelSub() {
   const c = currentChannel();
   const m = currentModelLabel();
-  if (!c || c.locked || c.id === 'builtin') { modelSubEl.textContent = '内置模型 ▾'; return; }
-  modelSubEl.textContent = (m || c.name) + ' ▾';
+  if (!c || c.locked || c.id === 'builtin') { modelSubEl.textContent = '内置模型'; return; }
+  modelSubEl.textContent = (m || c.name);
 }
 function renderChannelTrigger() {
   const c = currentChannel();
@@ -135,19 +135,22 @@ function openChannelPicker() {
         arrow.style.transform = open ? 'rotate(90deg)' : '';
       }
     });
-    channelPicker.appendChild(btn);
+    const grp = document.createElement('div');
+    grp.className = 'pk-group' + (c.id === selectedChannelId ? ' active' : '');
+    grp.appendChild(btn);
     const wrap = document.createElement('div');
-    wrap.className = 'pk-models';
+    wrap.className = 'pk-models' + (c.id === selectedChannelId && !isBuiltin ? ' open' : '');
     wrap.setAttribute('data-models-for', c.id);
     channelModels(c).forEach(m => {
       const mb = document.createElement('button');
       const isSelModel = (c.id === selectedChannelId && m === currentModelLabel());
       mb.className = 'pk-model' + (isSelModel ? ' on' : '');
-      mb.innerHTML = '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">' + escHtml(m) + '</span>' + (isSelModel ? '<span style="color:var(--accent);font-weight:800;margin-left:6px">✓</span>' : '');
+      mb.innerHTML = '<span class="pk-m-txt">' + escHtml(m) + '</span>' + (isSelModel ? '<span class="pk-m-chk">✓</span>' : '');
       mb.addEventListener('click', () => { chooseChannel(c.id, m); closeChannelPicker(); });
       wrap.appendChild(mb);
     });
-    if (!isBuiltin) channelPicker.appendChild(wrap);
+    if (!isBuiltin) grp.appendChild(wrap);
+    channelPicker.appendChild(grp);
   });
   channelPicker.style.display = 'block'; if (typeof syncSheetScrim === 'function') syncSheetScrim();
   channelTrigger.className = 'on';
@@ -1276,17 +1279,25 @@ async function loadMemories() {
     const items = (await r.json()).memories || [];
     box.innerHTML = '';
     if (!items.length) {
-      box.innerHTML = '<div class="tip" style="margin-top:8px">暂无长期记忆。聊天时对小助手说“记住……”或点右上角「+ 记一条」即可添加。</div>';
+      box.innerHTML = '<div class="rc-empty-card">暂无长期记忆。聊天时说“记住……”或点击右上角「记一条」添加。</div>';
       return;
     }
     items.forEach(m => {
       const el = document.createElement('div');
-      el.className = 'mem-item';
-      el.innerHTML = '<div class="mem-head"><span>' + escHtml(m.title || '未命名记忆') + '</span></div>' +
-        '<div class="mem-body">' + escHtml(m.content || '') + '</div>' +
-        (m.tags ? '<div class="mem-tags">#' + escHtml(m.tags) + '</div>' : '');
-      const ops = document.createElement('div');
-      ops.style.cssText = 'display:flex;gap:6px;flex-shrink:0';
+      el.className = 'rc-item-card';
+      const tagsHtml = m.tags
+        ? ('<div class="rc-badges">' + String(m.tags).split(/[,，]/).filter(Boolean).map(t => '<span class="rc-badge accent">#' + escHtml(t.trim()) + '</span>').join('') + '</div>')
+        : '';
+      el.innerHTML =
+        '<div class="rc-card-top">' +
+          '<div class="rc-ico-box"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></div>' +
+          '<div class="rc-card-info">' +
+            '<div class="rc-card-name">' + escHtml(m.title || '未命名记忆') + '</div>' +
+            '<div class="rc-card-desc" style="-webkit-line-clamp:3">' + escHtml(m.content || '') + '</div>' +
+          '</div>' +
+        '</div>' + tagsHtml;
+      const foot = document.createElement('div');
+      foot.className = 'rc-card-foot';
       const ed = document.createElement('button');
       ed.className = 'pill-act';
       ed.textContent = '编辑';
@@ -1306,8 +1317,8 @@ async function loadMemories() {
         const r2 = await fetch(API + '/memory/' + encodeURIComponent(m.id), { method: 'DELETE' });
         if (r2.ok) loadMemories();
       });
-      ops.appendChild(ed); ops.appendChild(del);
-      el.querySelector('.mem-head').appendChild(ops);
+      foot.appendChild(ed); foot.appendChild(del);
+      el.appendChild(foot);
       box.appendChild(el);
     });
   } catch (e) {}
@@ -2063,12 +2074,7 @@ function openPromptPage(mode) {
         .then(pv => renderRealPayloadCards(body, pv))
         .catch(() => renderRealPayloadCards(body, null));
     };
-    fetch(API + '/prompt_last').then(r => r.json())
-      .then(d => {
-        if (d && d.hasData && d.payload) renderRealPayloadCards(body, d.payload);
-        else runVirtualPreview();
-      })
-      .catch(() => runVirtualPreview());
+    runVirtualPreview();
     return;
   }
   body.innerHTML = '<div class="tip">加载中…</div>';

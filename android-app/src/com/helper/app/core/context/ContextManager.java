@@ -41,7 +41,7 @@ public final class ContextManager {
                 String iNote = m.optString("interruptNote", "用户取消了本轮生成");
                 content = content.length() > 0
                         ? (content + "\n\n（系统记录：以上是你刚输出到一半的内容，随后" + iNote + "，请结合半成品与上下文自然续接）")
-                        : ("（系统记录：" + iNote + "；上一条用户消息已保留在上下文中，请知悉）");
+                        : ("（系统记录：" + iNote + "，尚未输出任何内容，也未完成上一条用户请求。若用户下一条发送「开始」「继续」「重新生成」等简短指令，请直接执行用户的上一条请求，不要反问或误以为已完成）");
             }
             if (content.length() == 0) continue;
             if (isDirtySystemPlaceholder(role, content)) {

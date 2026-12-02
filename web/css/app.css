@@ -1948,3 +1948,325 @@
     font-size: 14px !important;
     font-weight: 700 !important;
   }
+
+  /* ==========================================================================
+     v1.6.6 旗舰 3.6 深度精修 · 碳黑代码卡 / 吸底表单 / 分组模型页 / 记忆表格 & 侧栏重塑
+     ========================================================================== */
+
+  /* 1) 顶栏纯圆点状态灯（彻底压制旧 #status 药丸文字样式） + 清晰可见的角色氛围光晕 */
+  #status, #status.status-dot {
+    width: 7px !important;
+    height: 7px !important;
+    min-width: 7px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 50% !important;
+    font-size: 0 !important;
+    line-height: 0 !important;
+    overflow: hidden !important;
+    color: transparent !important;
+    background: #94a3b8 !important;
+    display: inline-block !important;
+    flex-shrink: 0 !important;
+  }
+  #status.ok, #status.status-dot.ok { background: #16a34a !important; box-shadow: 0 0 0 3px rgba(22, 163, 74, .22) !important; }
+  #status.err, #status.status-dot.err { background: #ef4444 !important; box-shadow: 0 0 0 3px rgba(239, 68, 68, .24) !important; }
+  #chatPanel {
+    background: radial-gradient(ellipse 120% 42% at 50% -4%, var(--role-aura-soft, rgba(59, 130, 246, .13)) 0%, transparent 68%), var(--bg) !important;
+  }
+  .ht-role-row .ch-ava {
+    width: 26px !important;
+    height: 26px !important;
+    border: 2px solid var(--accent-border) !important;
+    box-shadow: 0 0 0 4px var(--role-aura-soft, var(--accent-soft)), 0 4px 14px var(--role-aura, var(--accent-glow)) !important;
+  }
+
+  /* 2) Mac / VSCode 碳黑旗舰代码块（精准命中真实类名 .md-pre-wrap / .md-pre-bar / .md-copy-btn） */
+  .md-pre-wrap {
+    margin: 12px 0 !important;
+    border-radius: 16px !important;
+    overflow: hidden !important;
+    background: #131722 !important;
+    border: 1px solid rgba(255, 255, 255, .08) !important;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, .16), 0 2px 6px rgba(15, 23, 42, .08) !important;
+  }
+  body.dark .md-pre-wrap {
+    background: #0d111a !important;
+    border-color: rgba(255, 255, 255, .09) !important;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .48) !important;
+  }
+  .md-pre-bar {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 9px 13px !important;
+    background: #1c2233 !important;
+    border-bottom: 1px solid rgba(255, 255, 255, .07) !important;
+  }
+  body.dark .md-pre-bar { background: #161b28 !important; }
+  .md-lang {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+    letter-spacing: .4px !important;
+    text-transform: uppercase !important;
+    color: #93c5fd !important;
+  }
+  .md-lang::before {
+    content: '';
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ff5f56;
+    box-shadow: 13px 0 0 #ffbd2e, 26px 0 0 #27c93f;
+    margin-right: 28px;
+  }
+  .md-copy-btn {
+    border: 1px solid rgba(255, 255, 255, .14) !important;
+    background: rgba(255, 255, 255, .08) !important;
+    color: #e2e8f0 !important;
+    border-radius: 999px !important;
+    padding: 4px 11px !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+    transition: transform .1s ease, background .15s ease !important;
+  }
+  .md-copy-btn:active { transform: scale(.94); background: rgba(255, 255, 255, .18) !important; }
+  .md-pre-wrap pre {
+    margin: 0 !important;
+    padding: 13px 14px !important;
+    background: transparent !important;
+    color: #e2e8f0 !important;
+    font-family: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace !important;
+    font-size: 12.5px !important;
+    line-height: 1.64 !important;
+    overflow-x: auto !important;
+    border: none !important;
+  }
+  .md-pre-wrap code { background: transparent !important; color: inherit !important; padding: 0 !important; }
+
+  /* 3) 选择模型页分组卡片重塑（清晰分组卡片 + 舒适双列圆角芯片） */
+  #channelPicker { padding: 16px 14px calc(22px + env(safe-area-inset-bottom)) !important; }
+  #channelPicker .pk-group {
+    background: var(--panel2) !important;
+    border: 1px solid rgba(15, 23, 42, .05) !important;
+    border-radius: 18px !important;
+    padding: 6px !important;
+    margin-bottom: 10px !important;
+  }
+  body.dark #channelPicker .pk-group {
+    background: rgba(255, 255, 255, .04) !important;
+    border-color: rgba(255, 255, 255, .06) !important;
+  }
+  #channelPicker .pk-group.active {
+    border-color: var(--accent-border) !important;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, .05) !important;
+  }
+  #channelPicker .pk-ch {
+    background: transparent !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 9px 10px !important;
+    border-radius: 12px !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+  }
+  #channelPicker .pk-ch.on { background: transparent !important; color: var(--accent) !important; }
+  #channelPicker .pk-models.open {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+    padding: 4px 4px 6px !important;
+  }
+  #channelPicker .pk-models button {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+    padding: 10px 11px !important;
+    border-radius: 12px !important;
+    background: var(--surface, var(--panel)) !important;
+    border: 1.5px solid rgba(15, 23, 42, .05) !important;
+    color: var(--text) !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    text-align: left !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .04) !important;
+  }
+  body.dark #channelPicker .pk-models button {
+    background: rgba(255, 255, 255, .055) !important;
+    border-color: rgba(255, 255, 255, .06) !important;
+  }
+  #channelPicker .pk-models button.on {
+    background: var(--accent-soft) !important;
+    border-color: var(--accent-border) !important;
+    color: var(--accent) !important;
+    font-weight: 700 !important;
+  }
+  .pk-m-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+  .pk-m-chk { color: var(--accent); font-weight: 800; font-size: 13px; flex-shrink: 0; }
+
+  /* 4) 全站新建/编辑表单抽屉升级：顶部固定感 + 底部「取消/保存」永久吸底一眼可见 */
+  #modal .modal-box, .uni-modal .modal-box {
+    padding: 18px 18px 0 !important;
+    max-height: 86vh !important;
+    overflow-y: auto !important;
+  }
+  #modal .frow, .uni-modal .frow {
+    position: sticky !important;
+    bottom: 0 !important;
+    z-index: 5 !important;
+    margin: 14px -18px 0 !important;
+    padding: 12px 18px calc(16px + env(safe-area-inset-bottom)) !important;
+    background: var(--surface, var(--panel)) !important;
+    border-top: 1px solid rgba(15, 23, 42, .06) !important;
+    box-shadow: 0 -8px 20px rgba(15, 23, 42, .04) !important;
+    gap: 10px !important;
+  }
+  body.dark #modal .frow, body.dark .uni-modal .frow {
+    border-top-color: rgba(255, 255, 255, .08) !important;
+    box-shadow: 0 -8px 22px rgba(0, 0, 0, .35) !important;
+  }
+  .seg-pick {
+    display: flex !important;
+    gap: 4px !important;
+    padding: 4px !important;
+    border-radius: 13px !important;
+    background: var(--panel2) !important;
+    border: none !important;
+    width: 100% !important;
+  }
+  .seg-pick button {
+    flex: 1 !important;
+    border: none !important;
+    background: transparent !important;
+    color: var(--sub) !important;
+    border-radius: 10px !important;
+    padding: 8px 4px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    transition: background .15s ease, color .15s ease, box-shadow .15s ease !important;
+  }
+  .seg-pick button.on {
+    background: var(--surface, var(--panel)) !important;
+    color: var(--accent) !important;
+    font-weight: 700 !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, .08) !important;
+  }
+  body.dark .seg-pick button.on { background: var(--accent-soft2) !important; }
+
+  /* 5) 用户页面重塑 */
+  #userBody { padding: 14px 14px calc(26px + env(safe-area-inset-bottom)) !important; }
+  .user-profile-card { padding: 12px !important; gap: 8px !important; }
+  #userSetting {
+    width: 100% !important;
+    border: none !important;
+    background: var(--panel2) !important;
+    border-radius: 14px !important;
+    padding: 12px 13px !important;
+    font-size: 14px !important;
+    line-height: 1.65 !important;
+    color: var(--text) !important;
+    resize: vertical;
+  }
+
+  /* 6) 侧边栏整体精致度重塑 */
+  #sidebar { background: var(--surface, var(--panel)) !important; }
+  #agentList { padding: 8px 10px !important; gap: 5px !important; }
+  .agent-item {
+    padding: 9px 12px !important;
+    border-radius: 16px !important;
+    gap: 11px !important;
+  }
+  .agent-item.active {
+    background: var(--accent-soft) !important;
+    box-shadow: inset 0 0 0 1px var(--accent-border) !important;
+  }
+  .agent-item.active::before { left: 4px; top: 13px; bottom: 13px; width: 3.5px; }
+  .agent-item .ag-ava, .agent-item .ag-ava-txt {
+    width: 38px !important;
+    height: 38px !important;
+    border-radius: 13px !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, .08);
+  }
+  .agent-item .ag-name { font-size: 14.5px !important; font-weight: 700 !important; }
+  .agent-item .ag-sub { font-size: 11.5px !important; opacity: .72; }
+
+  /* 7) 记忆表格页面全面旗舰重塑 */
+  #memTableBody { padding: 14px 14px calc(26px + env(safe-area-inset-bottom)) !important; gap: 14px !important; }
+  .mt-cfg-card {
+    border-radius: 20px !important;
+    padding: 14px 15px !important;
+    border: 1px solid rgba(15, 23, 42, .055) !important;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, .045) !important;
+  }
+  body.dark .mt-cfg-card { border-color: rgba(255, 255, 255, .07) !important; }
+  #mtRoundsInput {
+    width: 44px !important;
+    padding: 4px 6px !important;
+    border-radius: 10px !important;
+    border: 1px solid rgba(15, 23, 42, .08) !important;
+    background: var(--panel2) !important;
+    text-align: center !important;
+    font-weight: 700 !important;
+    color: var(--text) !important;
+  }
+  .mt-model-pill {
+    border-radius: 999px !important;
+    padding: 6px 12px !important;
+    background: var(--panel2) !important;
+    border: 1px solid rgba(15, 23, 42, .06) !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    color: var(--text) !important;
+  }
+  .mt-tab {
+    padding: 7px 14px !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    border: 1px solid rgba(15, 23, 42, .06) !important;
+    background: var(--surface, var(--panel)) !important;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, .035) !important;
+  }
+  .mt-tab.on {
+    background: var(--accent-fill) !important;
+    color: var(--on-fill) !important;
+    border-color: transparent !important;
+    box-shadow: 0 4px 12px var(--accent-glow) !important;
+  }
+  .mt-sheet-card {
+    border-radius: 20px !important;
+    padding: 15px !important;
+    border: 1px solid rgba(15, 23, 42, .055) !important;
+    box-shadow: 0 6px 22px rgba(15, 23, 42, .05) !important;
+  }
+  .mt-table-wrap {
+    border: 1px solid rgba(15, 23, 42, .06) !important;
+    border-radius: 14px !important;
+    overflow-x: auto !important;
+    background: var(--surface, var(--panel)) !important;
+  }
+  body.dark .mt-table-wrap { border-color: rgba(255, 255, 255, .07) !important; }
+  .mt-table th {
+    background: var(--panel2) !important;
+    color: var(--sub) !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    padding: 10px 12px !important;
+    border-right: none !important;
+    border-bottom: 1px solid rgba(15, 23, 42, .06) !important;
+  }
+  .mt-table td {
+    padding: 10px 12px !important;
+    font-size: 13px !important;
+    border-right: none !important;
+    border-bottom: 1px solid rgba(15, 23, 42, .045) !important;
+  }
+  body.dark .mt-table td { border-bottom-color: rgba(255, 255, 255, .055) !important; }
+  .mt-table tbody tr:nth-child(even) td { background: rgba(15, 23, 42, .018); }
+  body.dark .mt-table tbody tr:nth-child(even) td { background: rgba(255, 255, 255, .02); }

@@ -102,6 +102,8 @@ function applyAccent(id) {
   st.setProperty('--accent-soft', hexToRgba(color, dark ? 0.14 : 0.08));
   st.setProperty('--accent-soft2', hexToRgba(color, dark ? 0.22 : 0.14));
   st.setProperty('--accent-border', hexToRgba(color, dark ? 0.34 : 0.24));
+  st.setProperty('--role-aura', hexToRgba(color, dark ? 0.36 : 0.26));
+  st.setProperty('--role-aura-soft', hexToRgba(color, dark ? 0.18 : 0.13));
   // v1.6.3 旗舰 2.0：通透一体浅/深画布顶栏（状态栏、顶栏、画布无缝衔接，主题色仅作高雅点睛）
   const accentDeep = mixHex(color, '#0f172a', dark ? 0.24 : 0.16);
   const bgTop      = dark ? mixHex('#0b0e15', color, 0.032) : mixHex('#f7f8fb', color, 0.02);
@@ -200,8 +202,10 @@ const EFFORT_LEVELS = [
 const API = (location.protocol === 'http:' ? '' : 'http://127.0.0.1:8000');
 
 function setStatus(text, cls) {
-  statusEl.textContent = text;
-  statusEl.className = cls || '';
+  if (!statusEl) return;
+  statusEl.textContent = '';
+  statusEl.title = text || '';
+  statusEl.className = 'status-dot' + (cls ? ' ' + cls : '');
 }
 // v1.1.42 #1：统一对话框组件——取代所有系统 confirm/alert/原生退出框。
 // 显示时压暗系统状态栏(方案C,经原生桥接 setStatusbarDim)、隐藏还原。alert=单"我知道了"，confirm=取消/确定(确定=主题色)→Promise<boolean>。
@@ -1023,7 +1027,6 @@ function enterDragMode() {
   if (dragMode) return;
   dragMode = true;
   document.body.classList.add('dragging');
-  const t = $('trashBtn'); if (t) t.classList.add('show');
 }
 function stopDragMode() {
   dragMode = false; dragActiveId = null;
@@ -1085,6 +1088,7 @@ function bindAgentDrag(d, a) {   // 长按拖拽：进入抖动模式时不主�
       const dx = t.clientX - downX, dy = t.clientY - downY;
       if (dx * dx + dy * dy < 36) return;
       ghostShown = true;
+      const trShow = $('trashBtn'); if (trShow) trShow.classList.add('show');
       if (expandedAgentId === a.id) { expandedAgentId = ''; renderList(); }
       const freshEl = agentListEl && agentListEl.querySelector('.agent-item[data-agent-id="' + a.id + '"]');
       if (freshEl) freshEl.classList.add('dragging-src');
@@ -1143,7 +1147,7 @@ function bindAgentDrag(d, a) {   // 长按拖拽：进入抖动模式时不主�
       const aid = dragActiveId; dragActiveId = null;
       const hitTrash = ghostShown && overTrash(x, y);
       hideGhost();
-      const tr = $('trashBtn'); if (tr) tr.classList.remove('armed');
+      const tr = $('trashBtn'); if (tr) { tr.classList.remove('armed'); tr.classList.remove('show'); }
       if (hitTrash) { dropDrag(aid); }
       else if (orderDirty) { persistAgentOrder(); }
     }
