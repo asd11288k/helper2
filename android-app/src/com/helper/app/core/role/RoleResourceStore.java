@@ -681,7 +681,7 @@ public final class RoleResourceStore {
         out = out.replace("{{char}}", cn).replace("{{CHAR}}", cn).replace("{{user}}", un).replace("{{USER}}", un);
         if (vars != null) {
             // {{getvar::key}}
-            java.util.regex.Matcher m1 = java.util.regex.Pattern.compile("\{\{getvar::([^}]+)\}\}").matcher(out);
+            java.util.regex.Matcher m1 = java.util.regex.Pattern.compile("\\{\\{getvar::([^}]+)\\}\\}").matcher(out);
             StringBuffer sb1 = new StringBuffer();
             while (m1.find()) {
                 String k = m1.group(1).trim();
@@ -692,7 +692,7 @@ public final class RoleResourceStore {
             out = sb1.toString();
 
             // <%= getvar('key') %>
-            java.util.regex.Matcher m2 = java.util.regex.Pattern.compile("<%=\s*getvar\(['"]([^'"]+)['"]\)\s*%>").matcher(out);
+            java.util.regex.Matcher m2 = java.util.regex.Pattern.compile("<%=\\s*getvar\\(['\"]([^'\"]+)['\"]\\)\\s*%>").matcher(out);
             StringBuffer sb2 = new StringBuffer();
             while (m2.find()) {
                 String k = m2.group(1).trim();
@@ -704,7 +704,7 @@ public final class RoleResourceStore {
 
             // <% if (getvar('key') OP val) { %>A<% } else { %>B<% } %> / <% if (getvar('key')) { %>A<% } %>
             java.util.regex.Matcher m3 = java.util.regex.Pattern.compile(
-                    "<%\s*if\s*\(\s*getvar\(['"]([^'"]+)['"]\)\s*(?:(>=|<=|==|!=|>|<)\s*([^)]+))?\)\s*\{\s*%>([\s\S]*?)(?:<%\s*\}\s*else\s*\{\s*%>([\s\S]*?))?<%\s*\}\s*%>")
+                    "<%\\s*if\\s*\\(\\s*getvar\\(['\"]([^'\"]+)['\"]\\)\\s*(?:(>=|<=|==|!=|>|<)\\s*([^)]+))?\\)\\s*\\{\\s*%>([\\s\\S]*?)(?:<%\\s*\\}\\s*else\\s*\\{\\s*%>([\\s\\S]*?))?<%\\s*\\}\\s*%>")
                     .matcher(out);
             StringBuffer sb3 = new StringBuffer();
             while (m3.find()) {
@@ -731,7 +731,7 @@ public final class RoleResourceStore {
             return ls.length() > 0 && !"false".equalsIgnoreCase(ls) && !"0".equals(ls);
         }
         String rhs = rhsRaw.trim();
-        if ((rhs.startsWith("'") && rhs.endsWith("'")) || (rhs.startsWith(""") && rhs.endsWith("""))) {
+        if ((rhs.startsWith("'") && rhs.endsWith("'")) || (rhs.startsWith("\"") && rhs.endsWith("\""))) {
             rhs = rhs.substring(1, rhs.length() - 1);
         }
         String ls = lhs == null ? "" : String.valueOf(lhs).trim();
