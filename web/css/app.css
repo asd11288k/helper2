@@ -199,7 +199,6 @@
   .md-code { background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; font-family: monospace; font-size: 12px; }
   
   .md-pre { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow-x: auto; font-family: monospace; font-size: 12px; line-height: 1.5; margin: 0; white-space: pre; }
-  .md-copy-btn { position: absolute; top: 6px; right: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--sub); border-radius: 6px; padding: 2px 7px; font-size: 11px; cursor: pointer; }
   .tool-cat { display: inline-block; font-size: 10px; padding: 1px 5px; border-radius: 5px; background: var(--panel2); color: var(--sub); border: 1px solid var(--line); margin-left: 6px; }
   .mem-item { margin-top: 8px; }
   .mem-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
@@ -2429,7 +2428,8 @@
   .md-live-frame {
     display: block;
     width: 100%;
-    height: 180px;
+    height: 360px;
+    min-height: 60px;
     border: none !important;
     background: transparent !important;
     overflow: hidden;
@@ -2614,8 +2614,12 @@
     font-family: inherit;
   }
 
-  /* v1.6.78 精致深色玻璃感复制按钮 & 预览按钮统一美化 */
+  /* v1.6.79 彻底根除按钮重叠（position: static）+ 深色玻璃感复制/预览按钮 */
   .md-pre-bar .md-copy-btn, .md-copy-btn {
+    position: static !important;
+    top: auto !important;
+    right: auto !important;
+    margin: 0 !important;
     display: inline-flex !important;
     align-items: center !important;
     gap: 5px !important;

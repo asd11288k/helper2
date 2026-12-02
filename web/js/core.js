@@ -504,7 +504,60 @@ function isCurrentTavernCard() {
   if (typeof worldbooks !== 'undefined' && Array.isArray(worldbooks)) {
     if (worldbooks.some(w => w && w.boundAgentId === a.id && w.source === 'tavern')) return true;
   }
+  // 兼容旧版已导入但无世界书的酒馆前端卡：若开场白本身含 HTML/SVG 前端结构则自动识别为酒馆卡
+  const fm = String(a.firstMes || '');
+  if (fm && (/<(?:!doctype|html|style|div\s+[^>]*(?:style|class|id)=|section\s+[^>]*(?:style|class|id)=)/i.test(fm) || /```(?:html|htm|svg)\b/i.test(fm))) {
+    return true;
+  }
   return false;
+}
+
+// 完整轻量 EJS 提示词模板引擎（对齐开源 ST-Prompt-Template：<% %> / <%= %> / <%- %> / -%> / getvar / setvar / this.getvar）
+function renderEjsTemplate(src) {
+  const raw = String(src || '');
+  if (raw.indexOf('<%') < 0) return raw;
+  try {
+    const a = agents.find(x => x.id === currentId);
+    const charName = (a && a.name) || '小助手';
+    let code = 'var __out=[];function __p(s){if(s!==undefined&&s!==null)__out.push(String(s));}\n';
+    const re = /<%([=#\-_]?)([\s\S]*?)([\-_]?)%>/g;
+    let last = 0, m;
+    while ((m = re.exec(raw)) !== null) {
+      const lit = raw.slice(last, m.index);
+      if (lit) code += '__p(' + JSON.stringify(lit) + ');\n';
+      const flag = m[1];
+      const body = m[2];
+      if (flag === '#') { /* comment */ }
+      else if (flag === '=' || flag === '-') { code += '__p(' + body + ');\n'; }
+      else { code += body + '\n'; }
+      last = re.lastIndex;
+      if (m[3] === '-' && raw[last] === '\n') last++;
+    }
+    const tail = raw.slice(last);
+    if (tail) code += '__p(' + JSON.stringify(tail) + ');\n';
+    code += 'return __out.join("");';
+
+    const ctx = {
+      variables: currentSessionVars,
+      getvar: function(k, opts) {
+        const key = String(k || '');
+        if (currentSessionVars && currentSessionVars[key] !== undefined) return currentSessionVars[key];
+        return (opts && opts.defaults !== undefined) ? opts.defaults : '';
+      },
+      setvar: function(k, v) {
+        currentSessionVars[String(k || '')] = v;
+        saveSessionVars(currentSessionVars, false);
+        return v;
+      },
+      getchar: function() { return charName; },
+      getwi: function() { return ''; }
+    };
+    const fn = new Function('variables', 'getvar', 'setvar', 'getchar', 'getwi', code);
+    const res = fn.call(ctx, ctx.variables, ctx.getvar, ctx.setvar, ctx.getchar, ctx.getwi);
+    return typeof res === 'string' ? res : raw;
+  } catch (e) {
+    return raw;
+  }
 }
 
 function getMergedInitialVars() {
@@ -576,11 +629,12 @@ function mountTavernHelperScripts() {
   if (!scripts.length) return;
   const fr = document.createElement('iframe');
   fr.id = 'tavernHelperRunner';
-  fr.setAttribute('sandbox', 'allow-scripts');
+  fr.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-modals');
   fr.style.cssText = 'position:fixed;width:0;height:0;border:none;opacity:0;pointer-events:none;';
   const combined = scripts.map(sc => '<script>try{\n' + String(sc.content || '').replace(/<\/script>/gi, '<\\/script>') + '\n}catch(e){}<\/script>').join('\n');
-  const doc = buildLiveSrcDoc(combined + '<script>(function(){setTimeout(function(){var btns=document.querySelectorAll("button,[role=button],.fab,.floating-ball,[id*=ball],[id*=menu],[class*=float]");if(btns.length&&window.TavernHelper){var b=btns[0];window.TavernHelper.mountFloatingButton((b.textContent||"面板").trim().slice(0,6)||"面板",document.documentElement.outerHTML);}},600);})();<\/script>', 'html', 'helper_runner', true);
-  fr.srcdoc = doc;
+  const probe =
+    '<script>(function(){function scan(){try{var els=document.querySelectorAll("button,[role=button],.fab,.floating-ball,[id*=ball],[id*=menu],[class*=float],[class*=ball],[class*=widget]");if(els.length&&window.TavernHelper){var b=els[0];var lbl=(b.textContent||b.getAttribute("title")||"面板").trim().slice(0,6)||"面板";window.TavernHelper.mountFloatingButton(lbl,document.documentElement.outerHTML);}}catch(e){}}setTimeout(scan,400);setTimeout(scan,1200);})();<\/script>';
+  fr.srcdoc = buildLiveSrcDoc(combined + probe, 'html', 'helper_runner', true);
   document.body.appendChild(fr);
 }
 
@@ -618,14 +672,12 @@ function applyTavernRegex(text) {
 
 function extractBalancedHtmlBlocks(text, blocks) {
   let out = String(text || '');
-  // 1) Full HTML documents first
   out = out.replace(/(<!DOCTYPE\s+html[\s\S]*?<\/html>|<html\b[\s\S]*?<\/html>)/gi, function(match) {
     const idx = blocks.length;
     blocks.push({ lang: 'html', code: match, nativeLive: true, previewable: false });
     return '@@CODEBLOCK_' + idx + '@@';
   });
 
-  // 2) Balanced tag-depth scanner for <style>...</style> + root container or nested <div>/<section>/<main> + optional trailing <script>
   const openRe = /(?:<style\b[^>]*>[\s\S]*?<\/style>\s*)*<(div|section|main|article|details|svg|table)\b[^>]*>/gi;
   let result = '';
   let pos = 0;
@@ -636,7 +688,6 @@ function extractBalancedHtmlBlocks(text, blocks) {
     const start = m.index;
     const tag = m[1].toLowerCase();
     const matchedLead = m[0];
-    // Only treat as frontend card if it has <style> or style=/class=/id= attribute or <svg>
     const looksFrontend = /<style\b/i.test(matchedLead) || tag === 'svg' || /\b(?:style|class|id)\s*=/i.test(matchedLead);
     if (!looksFrontend) {
       result += out.slice(pos, openRe.lastIndex);
@@ -645,8 +696,7 @@ function extractBalancedHtmlBlocks(text, blocks) {
     }
     const tagScan = new RegExp('<(\\/?)' + tag + '\\b[^>]*>', 'gi');
     let depth = 1;
-    let cursor = openRe.lastIndex;
-    tagScan.lastIndex = cursor;
+    tagScan.lastIndex = openRe.lastIndex;
     let endIdx = -1;
     let tm;
     while ((tm = tagScan.exec(out)) !== null) {
@@ -655,10 +705,8 @@ function extractBalancedHtmlBlocks(text, blocks) {
       if (depth === 0) { endIdx = tagScan.lastIndex; break; }
     }
     if (endIdx < 0) {
-      // Unclosed tag: capture to end of text so card is never silently dropped
       endIdx = out.length;
     } else {
-      // Also capture any immediately following <script>...</script> or <style>...</style> belonging to this card
       const tailRe = /^\s*(?:<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>)+/i;
       const tailM = out.slice(endIdx).match(tailRe);
       if (tailM) endIdx += tailM[0].length;
@@ -676,7 +724,6 @@ function extractBalancedHtmlBlocks(text, blocks) {
 function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
   const isSvg = String(lang || '').toLowerCase() === 'svg';
   let raw = String(code || '').trim();
-  // Rewrite 100vh / 100dvh / 100svh in inline styles when embedded seamlessly so iframe never locks to initial viewport height
   if (!isDailyPreview) {
     raw = raw.replace(/\b100(?:d|s|l)?vh\b/gi, 'auto');
   }
@@ -692,21 +739,22 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
        '</style>');
   const bridge =
     '<script>(function(){' +
-    // 1) Safe in-memory localStorage / sessionStorage polyfill for sandboxed iframe
+    // 1) Safe localStorage / sessionStorage polyfill
     'try{var _t=window.localStorage;_t.setItem("_x","1");_t.removeItem("_x");}catch(e){var _mem={};var _st={getItem:function(k){return _mem.hasOwnProperty(k)?_mem[k]:null;},setItem:function(k,v){_mem[String(k)]=String(v);},removeItem:function(k){delete _mem[String(k)];},clear:function(){_mem={};}};try{Object.defineProperty(window,"localStorage",{value:_st});Object.defineProperty(window,"sessionStorage",{value:_st});}catch(e2){}}' +
-    // 2) Lightweight jQuery ($) shim so SillyTavern cards & preset scripts never fail with "$ is not defined"
+    // 2) Lightweight jQuery ($) + lodash (_) + toastr shims matching JS-Slash-Runner predefine.js
     'if(!window.jQuery){' +
       'function JQ(sel,ctx){if(!(this instanceof JQ))return new JQ(sel,ctx);var els=[];if(!sel){}else if(typeof sel==="function"){if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",sel);else setTimeout(sel,0);return this;}else if(typeof sel==="string"){var t=sel.trim();if(t[0]==="<"){var d=document.createElement("div");d.innerHTML=t;els=Array.prototype.slice.call(d.children);}else{try{els=Array.prototype.slice.call((ctx||document).querySelectorAll(t));}catch(e){}}}else if(sel instanceof JQ){els=sel.els.slice();}else if(sel.nodeType||sel===window){els=[sel];}else if(sel.length!==undefined){els=Array.prototype.slice.call(sel);}this.els=els;this.length=els.length;for(var i=0;i<els.length;i++)this[i]=els[i];}' +
       'JQ.prototype={each:function(fn){for(var i=0;i<this.els.length;i++)fn.call(this.els[i],i,this.els[i]);return this;},on:function(ev,sel,fn){if(typeof sel==="function"){fn=sel;sel=null;}var evs=String(ev).split(/\\s+/);return this.each(function(){var el=this;evs.forEach(function(e){if(!e)return;el.addEventListener(e.split(".")[0],function(evt){if(!sel){fn.call(el,evt);}else{var t=evt.target&&evt.target.closest?evt.target.closest(sel):null;if(t&&el.contains(t))fn.call(t,evt);}});});});},click:function(fn){if(fn)return this.on("click",fn);return this.each(function(){if(this.click)this.click();});},find:function(s){var out=[];this.each(function(){try{out=out.concat(Array.prototype.slice.call(this.querySelectorAll(s)));}catch(e){}});return new JQ(out);},append:function(c){return this.each(function(){if(typeof c==="string")this.insertAdjacentHTML("beforeend",c);else if(c instanceof JQ)c.each(function(){this.parentNode!==arguments[0]&&arguments[0].appendChild(this);}.bind(null,this));else if(c&&c.nodeType)this.appendChild(c);});},prepend:function(c){return this.each(function(){if(typeof c==="string")this.insertAdjacentHTML("afterbegin",c);else if(c&&c.nodeType)this.insertBefore(c,this.firstChild);});},html:function(v){if(v===undefined)return this.els[0]?this.els[0].innerHTML:"";return this.each(function(){this.innerHTML=v;});},text:function(v){if(v===undefined)return this.els[0]?this.els[0].textContent:"";return this.each(function(){this.textContent=v;});},val:function(v){if(v===undefined)return this.els[0]?this.els[0].value:"";return this.each(function(){this.value=v;});},attr:function(k,v){if(v===undefined)return this.els[0]?this.els[0].getAttribute(k):undefined;return this.each(function(){this.setAttribute(k,v);});},data:function(k,v){return this.attr("data-"+k,v);},css:function(k,v){if(typeof k==="object")return this.each(function(){Object.keys(k).forEach(function(p){this.style[p]=k[p];},this);});if(v===undefined)return this.els[0]?getComputedStyle(this.els[0])[k]:"";return this.each(function(){this.style[k]=v;});},addClass:function(c){var cs=String(c).split(/\\s+/);return this.each(function(){cs.forEach(function(x){if(x)this.classList.add(x);},this);});},removeClass:function(c){var cs=String(c).split(/\\s+/);return this.each(function(){cs.forEach(function(x){if(x)this.classList.remove(x);},this);});},toggleClass:function(c,f){return this.each(function(){if(f===undefined)this.classList.toggle(c);else this.classList.toggle(c,!!f);});},hasClass:function(c){return !!(this.els[0]&&this.els[0].classList.contains(c));},show:function(){return this.each(function(){this.style.display="";});},hide:function(){return this.each(function(){this.style.display="none";});},remove:function(){return this.each(function(){if(this.parentNode)this.parentNode.removeChild(this);});},empty:function(){return this.html("");},eq:function(i){return new JQ(this.els[i]||[]);},closest:function(s){return new JQ(this.els[0]&&this.els[0].closest?this.els[0].closest(s):[]);},parent:function(){return new JQ(this.els[0]?this.els[0].parentElement:[]);}};' +
       'window.jQuery=window.$=function(s,c){return new JQ(s,c);};' +
     '}' +
+    'if(!window._){window._={get:function(o,p,d){var ks=Array.isArray(p)?p:String(p||"").split(".");var cur=o;for(var i=0;i<ks.length;i++){if(cur==null)return d;cur=cur[ks[i]];}return cur===undefined?d:cur;},set:function(o,p,v){var ks=Array.isArray(p)?p:String(p||"").split(".");var cur=o;for(var i=0;i<ks.length-1;i++){if(!cur[ks[i]]||typeof cur[ks[i]]!=="object")cur[ks[i]]={};cur=cur[ks[i]];}cur[ks[ks.length-1]]=v;return o;},cloneDeep:function(v){try{return JSON.parse(JSON.stringify(v));}catch(e){return v;}},merge:function(t,s){return Object.assign(t||{},s||{});},isNil:function(v){return v===null||v===undefined;},isEmpty:function(v){return !v||(Array.isArray(v)?v.length===0:(typeof v==="object"?Object.keys(v).length===0:false));}};}' +
     'if(!window.toastr){window.toastr={info:function(){},success:function(){},warning:function(){},error:function(){}};}' +
-    // 3) Auto-height & TavernHelper bridge
+    // 3) Deep height unlocker & TavernHelper API
     'var fid=' + JSON.stringify(frameId || '') + ';' +
     'var _vars=' + initVarsJson + ';' +
     'var _ev={};' +
     'var _lastH=0;' +
-    'function unlockTree(){try{var all=document.querySelectorAll("body, body *");for(var i=0;i<all.length;i++){var el=all[i];var cs=getComputedStyle(el);if(cs.position==="fixed"){el.style.position="relative";el.style.top="auto";el.style.bottom="auto";el.style.left="auto";el.style.right="auto";}if((cs.overflowY==="auto"||cs.overflowY==="scroll"||cs.overflowY==="hidden")&&el.scrollHeight>el.clientHeight+12&&el.clientHeight>=80){el.style.height="auto";el.style.maxHeight="none";el.style.overflowY="visible";}}}catch(e){}}' +
+    'function unlockTree(){try{var all=document.querySelectorAll("body, body *");for(var i=0;i<all.length;i++){var el=all[i];var cs=getComputedStyle(el);if(cs.position==="fixed"){el.style.position="relative";el.style.top="auto";el.style.bottom="auto";el.style.left="auto";el.style.right="auto";}if((cs.overflowY==="auto"||cs.overflowY==="scroll"||cs.overflowY==="hidden")&&el.scrollHeight>el.clientHeight+10&&el.clientHeight>=60){el.style.height="auto";el.style.maxHeight="none";el.style.overflowY="visible";}}}catch(e){}}' +
     'function calcH(){try{var b=document.body,de=document.documentElement;var h=Math.max(b?b.scrollHeight:0,b?b.offsetHeight:0,de?de.scrollHeight:0);if(b){var ch=b.children;for(var i=0;i<ch.length;i++){var r=ch[i].getBoundingClientRect();if(r&&r.bottom>h)h=Math.ceil(r.bottom);}}return h;}catch(e){return 0;}}' +
     'function sendH(){if(' + (isDailyPreview ? 'true' : 'false') + ')return;unlockTree();var h=calcH();if(h>0&&Math.abs(h-_lastH)>2&&window.parent){_lastH=h;window.parent.postMessage({type:"helper_iframe_resize",id:fid,height:h},"*");}}' +
     'window.addEventListener("load",function(){sendH();setTimeout(sendH,120);setTimeout(sendH,450);setTimeout(sendH,1200);});' +
@@ -790,7 +838,7 @@ if (typeof window !== 'undefined' && window.addEventListener) {
     if (d.type === 'helper_iframe_resize' && d.id && d.height) {
       const fr = document.querySelector('iframe.md-live-frame[data-fid="' + d.id + '"]');
       if (fr) {
-        const h = Math.max(48, Math.min(20000, Math.ceil(Number(d.height) || 240) + 6));
+        const h = Math.max(60, Math.min(20000, Math.ceil(Number(d.height) || 360) + 6));
         fr.style.height = h + 'px';
       }
     } else if (d.type === 'helper_iframe_send' && d.text) {
@@ -837,11 +885,12 @@ if (typeof window !== 'undefined' && window.addEventListener) {
 
 function renderSafeMarkdown(raw) {
   const isTavern = isCurrentTavernCard();
-  const s = applyTavernRegex(String(raw || ''));
+  // 先跑真实 EJS 模板引擎，再跑酒馆正则（对齐 ST-Prompt-Template + SillyTavern 真实管线顺序）
+  const ejsOut = isTavern ? renderEjsTemplate(String(raw || '')) : String(raw || '');
+  const s = applyTavernRegex(ejsOut);
   const blocks = [];
   const links = [];
   const imgs = [];
-  // 1) 已闭合围栏代码块：仅导入酒馆卡直接纯画面无按钮渲染；其他角色卡走碳黑代码卡 + 按钮
   let tmp = s.replace(/```([a-zA-Z0-9_+-]*)\n?([\s\S]*?)```/g, function(_, lang, code) {
     const idx = blocks.length;
     const lg = (lang || '').trim().toLowerCase() || 'code';
@@ -854,35 +903,29 @@ function renderSafeMarkdown(raw) {
     });
     return '@@CODEBLOCK_' + idx + '@@';
   });
-  // 2) 流式未闭合代码块：碳黑代码卡
   tmp = tmp.replace(/```([a-zA-Z0-9_+-]*)\n([\s\S]*)$/, function(_, lang, code) {
     const idx = blocks.length;
     blocks.push({ lang: (lang || '').trim().toLowerCase() || 'code', code: code, nativeLive: false, previewable: false });
     return '@@CODEBLOCK_' + idx + '@@';
   });
-  // 3) 仅导入酒馆卡：使用平衡标签深度解析器完整提取嵌套 HTML 前端卡（彻底解决嵌套 div 被截断）
   if (isTavern) {
     tmp = extractBalancedHtmlBlocks(tmp, blocks);
   }
 
   let out = escHtml(tmp);
   out = out.replace(/@\u200b([^\u200b]+)\u200b/g, '<span class="hl">@$1</span>');
-  // 4) Markdown 图片直出
   out = out.replace(/!\[([^\]\n]*)\]\((https?:\/\/[^\s)<>"']+)\)/g, function(_, alt, url) {
     const idx = imgs.length;
     imgs.push('<img class="md-img" src="' + url + '" alt="' + alt + '" loading="lazy" />');
     return '@@MDIMG_' + idx + '@@';
   });
-  // 5) Markdown 链接
   out = out.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)<>"']+)\)/g, function(_, label, url) {
     const idx = links.length;
     links.push('<a class="md-link" href="' + url + '" data-href="' + url + '">' + label + '</a>');
     return '@@MDLINK_' + idx + '@@';
   });
-  // 6) 加粗与行内代码
   out = out.replace(/`([^`\n]+)`/g, '<code class="md-code">$1</code>');
   out = out.replace(/\*\*([^\n*]+?)\*\*/g, '<strong>$1</strong>');
-  // 7) 裸 URL 自动转蓝链
   out = out.replace(/(https?:\/\/[A-Za-z0-9._~:\/?#\[\]@!$&'()*+,;=%\-]+)/g, function(url) {
     let clean = url;
     let tail = '';
@@ -894,10 +937,8 @@ function renderSafeMarkdown(raw) {
   });
   for (let i = 0; i < imgs.length; i++) out = out.replace('@@MDIMG_' + i + '@@', imgs[i]);
   for (let i = 0; i < links.length; i++) out = out.replace('@@MDLINK_' + i + '@@', links[i]);
-  // 8) 标题与引用块
   out = out.replace(/^#{1,3}\s+(.+)$/gm, '<div class="md-h">$1</div>');
   out = out.replace(/^&gt;\s?(.*)$/gm, '<div class="md-bq">$1</div>');
-  // 9) 还原
   for (let i = 0; i < blocks.length; i++) {
     const blk = blocks[i];
     if (blk.nativeLive) {
@@ -905,7 +946,7 @@ function renderSafeMarkdown(raw) {
       blk.fid = fid;
       const liveHtml =
         '<div class="md-live-card" data-cb="' + i + '">' +
-          '<div class="md-live-stage"><iframe class="md-live-frame" data-fid="' + fid + '" data-cb-frame="' + i + '" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></div>' +
+          '<div class="md-live-stage"><iframe class="md-live-frame" data-fid="' + fid + '" data-cb-frame="' + i + '" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups" referrerpolicy="no-referrer"></iframe></div>' +
         '</div>';
       out = out.replace('@@CODEBLOCK_' + i + '@@', liveHtml);
     } else {
@@ -922,7 +963,7 @@ function renderSafeMarkdown(raw) {
 function setBubbleText(d, text) {
   const s = String(text || '');
   const isAi = d && d.className && (d.className.indexOf('ai') >= 0 || d.className.indexOf('ans') >= 0);
-  if (isAi && (s.indexOf('**') >= 0 || s.indexOf('`') >= 0 || s.indexOf('http://') >= 0 || s.indexOf('https://') >= 0 || s.indexOf('](') >= 0 || s.indexOf('<style') >= 0 || s.indexOf('<!DOCTYPE') >= 0 || s.indexOf('<html') >= 0 || s.indexOf('<div ') >= 0 || /^#{1,3}\s|^>\s/m.test(s))) {
+  if (isAi && (s.indexOf('**') >= 0 || s.indexOf('`') >= 0 || s.indexOf('http://') >= 0 || s.indexOf('https://') >= 0 || s.indexOf('](') >= 0 || s.indexOf('<style') >= 0 || s.indexOf('<!DOCTYPE') >= 0 || s.indexOf('<html') >= 0 || s.indexOf('<div ') >= 0 || s.indexOf('<%') >= 0 || /^#{1,3}\s|^>\s/m.test(s))) {
     const r = renderSafeMarkdown(s);
     d.innerHTML = r.html;
     if (d.querySelectorAll) {
@@ -936,7 +977,18 @@ function setBubbleText(d, text) {
       d.querySelectorAll('iframe[data-cb-frame]').forEach(fr => {
         const idx = parseInt(fr.getAttribute('data-cb-frame'), 10);
         const blk = r.blocks[idx];
-        if (blk && blk.nativeLive) fr.srcdoc = buildLiveSrcDoc(blk.code, blk.lang, blk.fid || '', false);
+        if (blk && blk.nativeLive) {
+          fr.addEventListener('load', () => {
+            try {
+              const doc = fr.contentDocument;
+              if (doc && doc.body) {
+                const h = Math.max(doc.body.scrollHeight || 0, doc.documentElement ? doc.documentElement.scrollHeight : 0);
+                if (h > 40) fr.style.height = Math.min(20000, h + 8) + 'px';
+              }
+            } catch (e) {}
+          });
+          fr.srcdoc = buildLiveSrcDoc(blk.code, blk.lang, blk.fid || '', false);
+        }
       });
       d.querySelectorAll('[data-daily-pv]').forEach(btn => {
         btn.addEventListener('click', ev => {
