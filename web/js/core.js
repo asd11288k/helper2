@@ -622,7 +622,152 @@ function collectActiveHelperScripts() {
   return out;
 }
 
+function getHostTavernHelperApi() {
+  const curAg = agents.find(x => x.id === currentId);
+  const cfg = curAg && curAg.cardConfig ? curAg.cardConfig : {};
+  const charName = (curAg && curAg.name) || '小助手';
+  const cloneV = () => { try { return JSON.parse(JSON.stringify(currentSessionVars || {})); } catch (e) { return Object.assign({}, currentSessionVars || {}); } };
+  const getBoundWb = () => {
+    if (typeof worldbooks === 'undefined' || !Array.isArray(worldbooks)) return [];
+    const out = [];
+    worldbooks.forEach(w => {
+      if (!w) return;
+      const isBound = (curAg && w.boundAgentId === curAg.id) || (Array.isArray(cfg.worldbookIds) && cfg.worldbookIds.indexOf(w.id) >= 0);
+      if (!isBound) return;
+      const ents = Array.isArray(w.entries) ? w.entries : [];
+      ents.forEach((en, idx) => {
+        if (!en) return;
+        out.push({
+          uid: en.id || idx,
+          name: en.title || ('条目 ' + (idx + 1)),
+          content: en.content || '',
+          enabled: en.enabled !== false,
+          strategy: { type: en.alwaysOn !== false ? 'constant' : 'selective', keys: String(en.keywords || '').split(/[,，]/).filter(Boolean) },
+          position: { type: en.position || 'after_char', depth: en.insertDepth !== undefined ? Number(en.insertDepth) : 4, order: en.order !== undefined ? Number(en.order) : 100 },
+          probability: en.probability !== undefined ? Number(en.probability) : 100,
+          world: w.name || ''
+        });
+      });
+    });
+    return out;
+  };
+  const hostEv = window.__helperTavernEv || (window.__helperTavernEv = {});
+  const dispatchChat = (txt) => {
+    if (!txt) return;
+    if (typeof inputEl !== 'undefined' && inputEl && typeof send === 'function') {
+      inputEl.value = String(txt);
+      send();
+    }
+  };
+  const api = {
+    triggerSlash: function(cmd) {
+      const c = String(cmd || '').trim();
+      if (/^\/send\s+/i.test(c)) dispatchChat(c.replace(/^\/send\s+/i, ''));
+      else if (/^\/setvar\s+/i.test(c)) {
+        const m = c.match(/^\/setvar\s+key=([^\s]+)\s+([\s\S]+)$/i);
+        if (m) { const o = {}; o[m[1]] = m[2]; saveSessionVars(o, false); }
+      } else if (c && c[0] !== '/') dispatchChat(c);
+    },
+    sendMessage: dispatchChat,
+    getVariables: cloneV,
+    getAllVariables: cloneV,
+    replaceVariables: function(o) { saveSessionVars((o && typeof o === 'object') ? o : {}, true); },
+    insertOrAssignVariables: function(o) { saveSessionVars((o && typeof o === 'object') ? o : {}, false); return cloneV(); },
+    insertVariables: function(o) {
+      if (o && typeof o === 'object') {
+        const patch = {};
+        Object.keys(o).forEach(k => { if (currentSessionVars[k] === undefined) patch[k] = o[k]; });
+        saveSessionVars(patch, false);
+      }
+      return cloneV();
+    },
+    updateVariablesWith: function(fn) {
+      const c = cloneV();
+      const r = typeof fn === 'function' ? fn(c) : c;
+      if (r && typeof r.then === 'function') {
+        return r.then(nv => { saveSessionVars(nv || c, true); return cloneV(); });
+      }
+      saveSessionVars(r || c, true);
+      return cloneV();
+    },
+    deleteVariable: function(path) {
+      let ok = false;
+      if (path && currentSessionVars[path] !== undefined) {
+        const copy = cloneV(); delete copy[path]; ok = true; saveSessionVars(copy, true);
+      }
+      return { variables: cloneV(), delete_occurred: ok };
+    },
+    getChatMessages: function() {
+      const msgs = [];
+      if (curAg && curAg.firstMes) msgs.push({ message_id: 0, name: charName, role: 'assistant', is_user: false, message: curAg.firstMes, data: cloneV() });
+      return msgs;
+    },
+    getLastMessageId: function() { return 0; },
+    getCurrentMessageId: function() { return 0; },
+    setChatMessage: function(a, b, c) {
+      const alts = Array.isArray(cfg.alternateGreetings) ? cfg.alternateGreetings : [];
+      let nextText = typeof a === 'string' ? a : (a && a.message ? String(a.message) : '');
+      const swIdx = typeof a === 'string' ? (c && c.swipe_id) : (a && a.swipe_id);
+      if (!nextText && swIdx !== undefined && swIdx !== null) {
+        const idx = Number(swIdx);
+        if (idx === 0 && curAg && curAg.firstMes) nextText = curAg.firstMes;
+        else if (idx > 0 && alts[idx - 1]) nextText = alts[idx - 1];
+      }
+      if (nextText && currentId && currentSessionId) {
+        fetch(API + '/agents/' + encodeURIComponent(currentId) + '/sessions/' + encodeURIComponent(currentSessionId) + '/messages/0', {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: nextText })
+        }).then(() => selectAgent(currentId, currentSessionId)).catch(() => {});
+      }
+    },
+    setChatMessages: function(list) { if (Array.isArray(list) && list[0]) api.setChatMessage(list[0]); },
+    createChatMessages: function(list) { if (Array.isArray(list) && list[0] && list[0].message) dispatchChat(list[0].message); },
+    generate: function(opts) { dispatchChat((opts && opts.user_input) ? opts.user_input : '开始'); },
+    getWorldbook: function() { return Promise.resolve(getBoundWb()); },
+    getLorebookEntries: function() { return Promise.resolve(getBoundWb()); },
+    getCharWorldbookNames: function() {
+      const p = (typeof worldbooks !== 'undefined' && Array.isArray(worldbooks)) ? worldbooks.find(w => curAg && w.boundAgentId === curAg.id) : null;
+      return { primary: p ? p.name : null, additional: [] };
+    },
+    getPreset: function() {
+      if (cfg.presetId && typeof presets !== 'undefined' && Array.isArray(presets)) {
+        return presets.find(x => x.id === cfg.presetId) || null;
+      }
+      return null;
+    },
+    getLoadedPresetName: function() { const p = api.getPreset(); return p ? p.name : ''; },
+    eventOn: function(n, fn) { (hostEv[n] = hostEv[n] || []).push(fn); },
+    eventEmit: function(n) { const a = Array.prototype.slice.call(arguments, 1); (hostEv[n] || []).forEach(fn => { try { fn.apply(null, a); } catch (e) {} }); },
+    substParams: function(str) { return String(str || '').replace(/\{\{char\}\}/gi, charName).replace(/\{\{user\}\}/gi, '用户'); },
+    mountFloatingButton: function(label, html) {
+      const w = $('tavernFabWrap');
+      if (!w) return;
+      w.innerHTML = '';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tavern-fab-btn';
+      btn.textContent = String(label || '菜单').slice(0, 6);
+      btn.addEventListener('click', () => {
+        if (html && typeof openDailyCodePreview === 'function') openDailyCodePreview(html, 'html', String(label || '面板'));
+      });
+      w.appendChild(btn);
+      w.style.display = 'block';
+    }
+  };
+  window.TavernHelper = api;
+  window.Mvu = { getAllVariables: api.getAllVariables };
+  window.SillyTavern = { getContext: function() { return { name1: '用户', name2: charName, chat: api.getChatMessages(), variables: cloneV() }; } };
+  window.tavern_events = { APP_READY: 'app_ready', MESSAGE_SENT: 'message_sent', MESSAGE_RECEIVED: 'message_received', MESSAGE_EDITED: 'message_edited', MESSAGE_SWIPED: 'message_swiped', CHAT_CHANGED: 'chat_id_changed', PRESET_CHANGED: 'preset_changed', CHARACTER_MESSAGE_RENDERED: 'character_message_rendered', USER_MESSAGE_RENDERED: 'user_message_rendered' };
+  window.iframe_events = { MESSAGE_IFRAME_RENDER_STARTED: 'message_iframe_render_started', MESSAGE_IFRAME_RENDER_ENDED: 'message_iframe_render_ended', GENERATION_ENDED: 'js_generation_ended' };
+  window.eventOn = api.eventOn; window.eventEmit = api.eventEmit;
+  window.getVariables = api.getVariables; window.getAllVariables = api.getAllVariables;
+  window.insertOrAssignVariables = api.insertOrAssignVariables; window.replaceVariables = api.replaceVariables;
+  window.updateVariablesWith = api.updateVariablesWith; window.getChatMessages = api.getChatMessages;
+  window.getWorldbook = api.getWorldbook; window.getLorebookEntries = api.getLorebookEntries;
+  return api;
+}
+
 function mountTavernHelperScripts() {
+  getHostTavernHelperApi();
   const old = document.getElementById('tavernHelperRunner');
   if (old) old.remove();
   const scripts = collectActiveHelperScripts();
@@ -633,40 +778,54 @@ function mountTavernHelperScripts() {
   fr.style.cssText = 'position:fixed;width:0;height:0;border:none;opacity:0;pointer-events:none;';
   const combined = scripts.map(sc => '<script>try{\n' + String(sc.content || '').replace(/<\/script>/gi, '<\\/script>') + '\n}catch(e){}<\/script>').join('\n');
   const probe =
-    '<script>(function(){function scan(){try{var els=document.querySelectorAll("button,[role=button],.fab,.floating-ball,[id*=ball],[id*=menu],[class*=float],[class*=ball],[class*=widget]");if(els.length&&window.TavernHelper){var b=els[0];var lbl=(b.textContent||b.getAttribute("title")||"面板").trim().slice(0,6)||"面板";window.TavernHelper.mountFloatingButton(lbl,document.documentElement.outerHTML);}}catch(e){}}setTimeout(scan,400);setTimeout(scan,1200);})();<\/script>';
+    '<script>(function(){function scan(){try{var els=document.querySelectorAll("button,[role=button],.fab,.floating-ball,[id*=ball],[id*=menu],[class*=float],[class*=ball],[class*=widget]");if(els.length&&window.TavernHelper){var b=els[0];var lbl=(b.textContent||b.getAttribute("title")||"面板").trim().slice(0,6)||"面板";window.TavernHelper.mountFloatingButton(lbl,document.documentElement.outerHTML);}}catch(e){}}setTimeout(scan,350);setTimeout(scan,1100);})();<\/script>';
   fr.srcdoc = buildLiveSrcDoc(combined + probe, 'html', 'helper_runner', true);
   document.body.appendChild(fr);
 }
 
 function applyTavernRegex(text) {
   let out = String(text || '');
-  try {
-    const scripts = [];
-    const curAg = agents.find(x => x.id === currentId);
-    const cfg = curAg && curAg.cardConfig ? curAg.cardConfig : null;
-    if (cfg && Array.isArray(cfg.regexScripts)) {
-      cfg.regexScripts.forEach(x => { if (x) scripts.push(x); });
+  const scripts = [];
+  const curAg = agents.find(x => x.id === currentId);
+  const cfg = curAg && curAg.cardConfig ? curAg.cardConfig : null;
+  if (cfg && Array.isArray(cfg.regexScripts)) {
+    cfg.regexScripts.forEach(x => { if (x) scripts.push(x); });
+  }
+  if (cfg && cfg.presetId && typeof presets !== 'undefined' && Array.isArray(presets)) {
+    const ps = presets.find(x => x.id === cfg.presetId);
+    if (ps && Array.isArray(ps.regexScripts)) {
+      ps.regexScripts.forEach(x => { if (x) scripts.push(x); });
     }
-    if (cfg && cfg.presetId && typeof presets !== 'undefined' && Array.isArray(presets)) {
-      const ps = presets.find(x => x.id === cfg.presetId);
-      if (ps && Array.isArray(ps.regexScripts)) {
-        ps.regexScripts.forEach(x => { if (x) scripts.push(x); });
-      }
-    }
-    for (let i = 0; i < scripts.length; i++) {
+  }
+  for (let i = 0; i < scripts.length; i++) {
+    try {
       const sc = scripts[i];
       if (!sc || sc.disabled) continue;
-      if (Array.isArray(sc.placement) && sc.placement.length && sc.placement.indexOf(2) < 0) continue;
+      if (Array.isArray(sc.placement) && sc.placement.length) {
+        const hasAi = sc.placement.some(p => Number(p) === 2);
+        if (!hasAi) continue;
+      }
       const find = String(sc.findRegex || '').trim();
       if (!find) continue;
       let re = null;
       const m = find.match(/^\/([\s\S]+)\/([gimsuy]*)$/);
       if (m) re = new RegExp(m[1], m[2] || 'g');
       else re = new RegExp(find, 'g');
-      const rep = String(sc.replaceString || '').replace(/\{\{match\}\}/g, '$&');
-      out = out.replace(re, rep);
-    }
-  } catch (e) {}
+      const repTpl = String(sc.replaceString || '');
+      const trims = Array.isArray(sc.trimStrings) ? sc.trimStrings : [];
+      out = out.replace(re, function() {
+        let matched = arguments[0];
+        for (let ti = 0; ti < trims.length; ti++) {
+          if (trims[ti]) matched = matched.split(String(trims[ti])).join('');
+        }
+        let res = repTpl.replace(/\{\{match\}\}/g, matched);
+        for (let gi = 1; gi < arguments.length - 2; gi++) {
+          res = res.split('$' + gi).join(arguments[gi] !== undefined ? String(arguments[gi]) : '');
+        }
+        return res;
+      });
+    } catch (e) {}
+  }
   return out;
 }
 
@@ -793,6 +952,12 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
       'eventOn:window.eventOn,' +
       'eventEmit:window.eventEmit,' +
       'substParams:function(s){return String(s||"").replace(/\{\{char\}\}/gi,' + JSON.stringify(charName) + ').replace(/\{\{user\}\}/gi,"用户");},' +
+      'getWorldbook:function(){try{if(window.parent&&window.parent.TavernHelper&&window.parent.TavernHelper.getWorldbook)return window.parent.TavernHelper.getWorldbook();}catch(e){}return Promise.resolve([]);},' +
+      'getLorebookEntries:function(){return TH.getWorldbook();},' +
+      'getCharWorldbookNames:function(){try{if(window.parent&&window.parent.TavernHelper&&window.parent.TavernHelper.getCharWorldbookNames)return window.parent.TavernHelper.getCharWorldbookNames();}catch(e){}return {primary:null,additional:[]};},' +
+      'getPreset:function(){try{if(window.parent&&window.parent.TavernHelper&&window.parent.TavernHelper.getPreset)return window.parent.TavernHelper.getPreset();}catch(e){}return null;},' +
+      'getLoadedPresetName:function(){try{if(window.parent&&window.parent.TavernHelper&&window.parent.TavernHelper.getLoadedPresetName)return window.parent.TavernHelper.getLoadedPresetName();}catch(e){}return "";},' +
+      'createChatMessages:function(list){if(Array.isArray(list)&&list[0]&&list[0].message)dispatchChat(list[0].message);},' +
       'mountFloatingButton:function(label,html){try{window.parent.postMessage({type:"helper_mount_fab",label:label||"菜单",html:html||""},"*");}catch(e){}}' +
     '};' +
     'window.TavernHelper=TH;window.Mvu={getAllVariables:TH.getAllVariables};' +
@@ -963,7 +1128,7 @@ function renderSafeMarkdown(raw) {
 function setBubbleText(d, text) {
   const s = String(text || '');
   const isAi = d && d.className && (d.className.indexOf('ai') >= 0 || d.className.indexOf('ans') >= 0);
-  if (isAi && (s.indexOf('**') >= 0 || s.indexOf('`') >= 0 || s.indexOf('http://') >= 0 || s.indexOf('https://') >= 0 || s.indexOf('](') >= 0 || s.indexOf('<style') >= 0 || s.indexOf('<!DOCTYPE') >= 0 || s.indexOf('<html') >= 0 || s.indexOf('<div ') >= 0 || s.indexOf('<%') >= 0 || /^#{1,3}\s|^>\s/m.test(s))) {
+  if (isAi && (isCurrentTavernCard() || s.indexOf('**') >= 0 || s.indexOf('`') >= 0 || s.indexOf('http://') >= 0 || s.indexOf('https://') >= 0 || s.indexOf('](') >= 0 || s.indexOf('<style') >= 0 || s.indexOf('<!DOCTYPE') >= 0 || s.indexOf('<html') >= 0 || s.indexOf('<div ') >= 0 || s.indexOf('<%') >= 0 || /^#{1,3}\s|^>\s/m.test(s))) {
     const r = renderSafeMarkdown(s);
     d.innerHTML = r.html;
     if (d.querySelectorAll) {
