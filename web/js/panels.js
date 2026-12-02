@@ -18,7 +18,7 @@ function topmostFloat() {
     if (isPageVisible($(ALL_MODAL_IDS[i]))) return true;
   }
   return isPageVisible($('msgMenu')) || isPageVisible($('roleCenterPage')) || isPageVisible($('toolsPage')) ||
-    (channelPicker && channelPicker.style.display === 'block');
+    (channelPicker && (channelPicker.style.display === 'flex' || channelPicker.style.display === 'block'));
 }
 function swipeLayer() {
   if (dragMode) return 'drag';
@@ -260,11 +260,14 @@ function refreshEmptyHero() {
   const hintEl = $('barHint');
   if (hintEl) hintEl.style.display = (pendingImages.length || pendingFiles.length || !hasMsgs) ? '' : 'none';
   if (hasMsgs) { if (oldHero) oldHero.remove(); return; }
-  if (oldHero) return;
   const agName = ($('agentName') && $('agentName').textContent) || '小助手';
   const agSub = ($('agentSetting') && $('agentSetting').textContent) || '随时为你解答、搜索实时资讯或沉淀长期记忆';
+  const _curKey = (currentId || '') + '|' + agName;
+  if (oldHero && oldHero.dataset && oldHero.dataset.heroKey === _curKey) return;
+  if (oldHero) oldHero.remove();
   const hero = document.createElement('div');
   hero.className = 'empty-hero';
+  hero.dataset.heroKey = _curKey;
   hero.innerHTML = (function(){ const _ca = agents.find(x => x.id === currentId); return (_ca && _ca.avatar) ? ('<img class="empty-ava-img" src="' + _ca.avatar + '" alt="" />') : ('<div class="empty-avatar">' + escHtml(Array.from(agName)[0] || '助') + '</div>'); })() +
     '<div class="empty-title">' + escHtml(agName) + '</div>' +
     '<div class="empty-sub">' + escHtml(agSub.slice(0, 60)) + '</div>' +
@@ -283,6 +286,9 @@ function refreshEmptyHero() {
 }
 if (typeof MutationObserver !== 'undefined' && chatEl) {
   new MutationObserver(() => refreshEmptyHero()).observe(chatEl, { childList: true });
+  setTimeout(refreshEmptyHero, 0);
+  setTimeout(refreshEmptyHero, 300);
+  setTimeout(refreshEmptyHero, 900);
 }
 
 // ---------- v1.3.0：输入框全屏编辑 ----------
@@ -564,48 +570,7 @@ function renderRoleCardManager() {
   });
 }
 
-function renderWorldbookList() {
-  const box = $('wbList'); if (!box) return;
-  box.innerHTML = '';
-  if (!worldbooks.length) { box.innerHTML = '<div class="tip" style="margin-top:8px">暂无世界书。可点击「＋ 新建」或导入酒馆角色卡自动生成。</div>'; return; }
-  worldbooks.forEach(w => {
-    const row = document.createElement('div');
-    row.className = 'sk-item';
-    const boundAg = w.boundAgentId ? agents.find(a => a.id === w.boundAgentId) : null;
-    const srcLabel = (w.source === 'tavern' || w.boundAgentId)
-      ? ('角色卡附带：' + (boundAg ? boundAg.name : (w.boundAgentName || '原卡已删')))
-      : (w.source === 'json' ? '导入 JSON' : '用户创建');
-    const badge = '<span class="tool-cat">' + escHtml(srcLabel) + '</span><span class="tool-cat">' + (w.alwaysOn ? '常驻' : '关键词') + '</span>';
-    row.innerHTML = '<div class="sk-main"><div class="sk-name">' + escHtml(w.name) + badge +
-      '</div><div class="sk-meta">' + escHtml(brief(w.content || '', 55)) + '</div></div>';
-    const ops = document.createElement('div'); ops.style.cssText = 'display:flex;gap:6px;flex-shrink:0';
-    const bEd = document.createElement('button'); bEd.className = 'pill-act'; bEd.textContent = '编辑';
-    bEd.addEventListener('click', () => {
-      editingWbId = w.id;
-      $('wbName').value = w.name || '';
-      $('wbKeywords').value = w.keywords || '';
-      if ($('wbSecKeywords')) $('wbSecKeywords').value = w.secondaryKeywords || '';
-      if ($('wbPosition')) $('wbPosition').value = w.position || 'after_char';
-      if ($('wbScanDepth')) $('wbScanDepth').value = String(w.scanDepth || 4);
-      if ($('wbOrder')) $('wbOrder').value = String(w.order !== undefined ? w.order : 100);
-      $('wbContent').value = w.content || '';
-      wbAlwaysOn = w.alwaysOn !== false;
-      wbEnabledOn = w.enabled !== false;
-      $('wbAlwaysSwitch').className = 'switch' + (wbAlwaysOn ? ' on' : '');
-      if ($('wbEnabledSwitch')) $('wbEnabledSwitch').className = 'switch' + (wbEnabledOn ? ' on' : '');
-      if ($('wbModalTitle')) $('wbModalTitle').textContent = '编辑世界书'; $('wbModal').style.display = 'flex';
-    });
-    const bDel = document.createElement('button'); bDel.className = 'pill-act danger'; bDel.textContent = '删除';
-    bDel.addEventListener('click', async () => {
-      if (!(await askConfirm('确定删除世界书「' + w.name + '」吗？', '删除', '取消'))) return;
-      await fetch(API + '/worldbooks/' + encodeURIComponent(w.id), { method: 'DELETE' });
-      loadRoleResources();
-    });
-    ops.appendChild(bEd); ops.appendChild(bDel);
-    row.appendChild(ops);
-    box.appendChild(row);
-  });
-}
+let renderWorldbookList = function() {};
 
 function renderPromptInsertList() {
   const box = $('piList'); if (!box) return;
@@ -2605,7 +2570,7 @@ function syncSheetScrim() {
   const sc = $('sheetScrim');
   if (!sc) return;
   const cm = $('chatMoreMenu');
-  const anyOpen = (channelPicker && channelPicker.style.display === 'block') ||
+  const anyOpen = (channelPicker && (channelPicker.style.display === 'flex' || channelPicker.style.display === 'block')) ||
     (cm && cm.classList.contains('open'));
   sc.classList.toggle('show', !!anyOpen);
 }
@@ -2622,7 +2587,7 @@ if (_msBtn) {
   _msBtn.addEventListener('click', ev => {
     ev.stopPropagation();
     haptic(8);
-    if (channelPicker && channelPicker.style.display === 'block') closeChannelPicker();
+    if (channelPicker && (channelPicker.style.display === 'flex' || channelPicker.style.display === 'block')) closeChannelPicker();
     else { closePlusMenu(); closeChatMore(); openChannelPicker(); }
   });
 }

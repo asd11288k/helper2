@@ -45,7 +45,6 @@ function closeChannelPicker() {
   }
 }
 function openChannelPicker() {
-  // 补充：点随机空白页或搜索框即可收起（监听由 closeChannelPicker 统一清理）
   closeChannelPicker();
   const outside = (ev) => {
     if (channelPicker.contains && channelPicker.contains(ev.target)) return;
@@ -57,24 +56,43 @@ function openChannelPicker() {
   pickerOutsideListener = outside;
   if (document.addEventListener) document.addEventListener('click', outside, true);
   channelPicker.innerHTML = '';
-  // v1.1.15 #5 结构：模型思考等级（标题+右侧开关）→ 5 档 → 分割线 → 选择渠道与模型 → 众多渠道
+
+  // 固定顶栏（绝不随下方展开跳动）
+  const hd = document.createElement('div');
+  hd.className = 'pk-sheet-hd';
+  hd.innerHTML = '<span class="pk-sheet-title">切换模型</span>';
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'pk-sheet-close';
+  closeBtn.setAttribute('aria-label', '关闭');
+  closeBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+  closeBtn.addEventListener('click', closeChannelPicker);
+  hd.appendChild(closeBtn);
+  channelPicker.appendChild(hd);
+
+  // 可滚动内容区（渠道严格向下展开）
+  const body = document.createElement('div');
+  body.className = 'pk-body';
+
+  // 思考等级卡片
   const effortRow = document.createElement('div');
   effortRow.id = 'effortRow';
   const eHead = document.createElement('div');
   eHead.className = 'e-head';
   const eTitle = document.createElement('div');
-  eTitle.className = 'e-title'; eTitle.textContent = '模型思考等级';
+  eTitle.className = 'e-title';
+  eTitle.textContent = '模型思考等级';
   const eSwitch = document.createElement('div');
   eSwitch.id = 'effortSwitch';
   eSwitch.className = 'switch' + (reasoningParamMode ? ' on' : '');
   eSwitch.setAttribute('role', 'switch');
-  eHead.appendChild(eTitle); eHead.appendChild(eSwitch);
+  eHead.appendChild(eTitle);
+  eHead.appendChild(eSwitch);
   effortRow.appendChild(eHead);
   const eList = document.createElement('div');
   eList.className = 'e-list';
   const paintEffort = () => {
     Array.prototype.forEach.call(eList.children, x => {
-      // 开关关闭时：5 档都不可点、都不变蓝（off 半透明）
       x.className = (!reasoningParamMode ? 'off' : (x.title === reasoningEffort ? 'on' : ''));
       x.disabled = !reasoningParamMode;
     });
@@ -82,77 +100,98 @@ function openChannelPicker() {
   };
   EFFORT_LEVELS.forEach(lv => {
     const b = document.createElement('button');
-    b.textContent = lv.t; b.title = lv.v;
+    b.type = 'button';
+    b.textContent = lv.t;
+    b.title = lv.v;
     b.addEventListener('click', () => {
-      if (!reasoningParamMode) return;   // 关闭时不可点
+      if (!reasoningParamMode) return;
       reasoningEffort = lv.v;
       paintEffort();
       try {
         fetch(API + '/prefs', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ reasoningEffort: lv.v }) });
-      } catch (e) { /* 忽略 */ }
+      } catch (e) {}
     });
     eList.appendChild(b);
   });
   effortRow.appendChild(eList);
-  // 开关：默认关；关闭时不传 reasoning_effort 参数，5 档不可点不变蓝
   eSwitch.addEventListener('click', () => {
     reasoningParamMode = !reasoningParamMode;
     paintEffort();
     try {
       fetch(API + '/prefs', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reasoningParamOn: reasoningParamMode }) });
-    } catch (e) { /* 忽略 */ }
+    } catch (e) {}
   });
   paintEffort();
-  channelPicker.appendChild(effortRow);
-  // 分割线
-  const sep = document.createElement('div');
-  sep.className = 'pk-sep';
-  channelPicker.appendChild(sep);
-  // 分割线下方的分区标题
+  body.appendChild(effortRow);
+
+  // 渠道与模型列表
   const title = document.createElement('div');
   title.className = 'pk-title';
-  title.textContent = '渠道与模型';
-  channelPicker.appendChild(title);
+  title.textContent = '可用渠道';
+  body.appendChild(title);
+
   const list = channels.filter(c => c.enabled || c.locked);
   list.forEach(c => {
+    const isBuiltin = c.locked || c.id === 'builtin';
+    const models = isBuiltin ? [] : channelModels(c);
+    const isCurCh = c.id === selectedChannelId;
+
+    const grp = document.createElement('div');
+    grp.className = 'pk-group' + (isCurCh ? ' active' : '');
+
     const btn = document.createElement('button');
-    btn.className = 'pk-ch' + (c.id === selectedChannelId ? ' on' : '');
+    btn.type = 'button';
+    btn.className = 'pk-ch' + (isCurCh ? ' on' : '');
+
+    const left = document.createElement('span');
+    left.className = 'pk-ch-left';
+    left.innerHTML = '<span class="pk-ch-name">' + escHtml(c.name) + '</span>' +
+      (!isBuiltin ? ('<span class="pk-ch-cnt">' + models.length + '</span>') : '');
+    btn.appendChild(left);
+
     const arrow = document.createElement('span');
     arrow.className = 'arrow';
-    arrow.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>';
-    btn.appendChild(document.createTextNode(c.name + ' '));
+    if (isBuiltin) {
+      arrow.innerHTML = isCurCh ? '<span class="pk-m-chk">✓</span>' : '';
+    } else {
+      arrow.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>';
+      if (isCurCh) arrow.style.transform = 'rotate(90deg)';
+    }
     btn.appendChild(arrow);
-    // 补充需求：内置模型无模型可展开 → 点它直接选中，不展开
-    const isBuiltin = c.locked || c.id === 'builtin';
-    if (isBuiltin) arrow.textContent = '';
+
     btn.addEventListener('click', () => {
       if (isBuiltin) { chooseChannel(c.id, ''); closeChannelPicker(); return; }
-      const box = channelPicker.querySelector('[data-models-for="' + c.id + '"]');
+      const box = grp.querySelector('.pk-models');
       if (box) {
         const open = box.classList.toggle('open');
         arrow.style.transform = open ? 'rotate(90deg)' : '';
       }
     });
-    const grp = document.createElement('div');
-    grp.className = 'pk-group' + (c.id === selectedChannelId ? ' active' : '');
     grp.appendChild(btn);
-    const wrap = document.createElement('div');
-    wrap.className = 'pk-models' + (c.id === selectedChannelId && !isBuiltin ? ' open' : '');
-    wrap.setAttribute('data-models-for', c.id);
-    channelModels(c).forEach(m => {
-      const mb = document.createElement('button');
-      const isSelModel = (c.id === selectedChannelId && m === currentModelLabel());
-      mb.className = 'pk-model' + (isSelModel ? ' on' : '');
-      mb.innerHTML = '<span class="pk-m-txt">' + escHtml(m) + '</span>' + (isSelModel ? '<span class="pk-m-chk">✓</span>' : '');
-      mb.addEventListener('click', () => { chooseChannel(c.id, m); closeChannelPicker(); });
-      wrap.appendChild(mb);
-    });
-    if (!isBuiltin) grp.appendChild(wrap);
-    channelPicker.appendChild(grp);
+
+    if (!isBuiltin) {
+      const wrap = document.createElement('div');
+      wrap.className = 'pk-models' + (isCurCh ? ' open' : '');
+      wrap.setAttribute('data-models-for', c.id);
+      models.forEach(m => {
+        const mb = document.createElement('button');
+        mb.type = 'button';
+        const isSelModel = (isCurCh && m === currentModelLabel());
+        mb.className = 'pk-model' + (isSelModel ? ' on' : '');
+        mb.innerHTML = '<span class="pk-m-dot"></span><span class="pk-m-txt">' + escHtml(m) + '</span>' + (isSelModel ? '<span class="pk-m-chk">✓</span>' : '');
+        mb.addEventListener('click', () => { chooseChannel(c.id, m); closeChannelPicker(); });
+        wrap.appendChild(mb);
+      });
+      grp.appendChild(wrap);
+    }
+    body.appendChild(grp);
   });
-  channelPicker.style.display = 'block'; if (typeof syncSheetScrim === 'function') syncSheetScrim();
+
+  channelPicker.appendChild(body);
+  channelPicker.style.display = 'flex';
+  if (typeof syncSheetScrim === 'function') syncSheetScrim();
   channelTrigger.className = 'on';
 }
 /** ④⑦ 选中渠道下任意模型；options 写入 /prefs，重启后恢复最后一次调用的选择。 */
@@ -1284,19 +1323,21 @@ async function loadMemories() {
     }
     items.forEach(m => {
       const el = document.createElement('div');
-      el.className = 'mem-compact-card expandable';
-      const tagsTxt = m.tags ? ('\n标签：' + String(m.tags).split(/[,，]/).filter(Boolean).map(t => '#' + t.trim()).join(' ')) : '';
+      el.className = 'rc-item-card clickable expandable';
+      const firstTag = m.tags ? String(m.tags).split(/[,，]/).map(t => t.trim()).filter(Boolean)[0] : '';
+      const tagBadge = firstTag ? ('<span class="rc-badge accent">#' + escHtml(firstTag) + '</span>') : '';
+      const fullTags = m.tags ? ('\n标签：' + String(m.tags).split(/[,，]/).map(t => t.trim()).filter(Boolean).map(t => '#' + t).join(' ')) : '';
       el.innerHTML =
-        '<div class="mem-c-row">' +
-          '<div class="mem-c-main">' +
-            '<div class="mem-c-title">' + escHtml(m.title || '未命名记忆') + '</div>' +
-            '<div class="mem-c-prev">' + escHtml(brief(m.content || '', 42)) + '</div>' +
+        '<div class="rc-card-top">' +
+          '<div class="rc-ico-box"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></div>' +
+          '<div class="rc-card-info">' +
+            '<div class="rc-card-hd-row"><span class="rc-card-name">' + escHtml(m.title || '未命名记忆') + '</span>' + tagBadge + '</div>' +
+            '<div class="rc-card-desc">' + escHtml(m.content || '暂无内容') + '</div>' +
           '</div>' +
-          '<div class="mem-c-ops"></div>' +
         '</div>' +
-        '<div class="sk-detail">' + escHtml((m.content || '') + tagsTxt) + '</div>';
-      el.querySelector('.mem-c-main').addEventListener('click', () => { el.classList.toggle('expanded'); });
-      const ops = el.querySelector('.mem-c-ops');
+        '<div class="sk-detail"><div class="mem-det-txt">' + escHtml((m.content || '') + fullTags) + '</div><div class="mem-det-ops"></div></div>';
+      el.querySelector('.rc-card-top').addEventListener('click', () => { el.classList.toggle('expanded'); });
+      const ops = el.querySelector('.mem-det-ops');
       const ed = document.createElement('button');
       ed.className = 'pill-act';
       ed.textContent = '编辑';
@@ -1306,9 +1347,11 @@ async function loadMemories() {
         $('memTitle').value = m.title || '';
         $('memContent').value = m.content || '';
         $('memTags').value = m.tags || '';
-        if ($('memModalTitle')) $('memModalTitle').textContent = '编辑长期记忆'; $('memModal').style.display = 'flex';
-        const _mmb = $('memModal').querySelector('.modal-box'); if (_mmb) _mmb.scrollTop = 0;
+        if ($('memModalTitle')) $('memModalTitle').textContent = '编辑长期记忆';
         $('memSaveBtn').textContent = '更新记忆';
+        $('memModal').style.display = 'flex';
+        const _mmb = $('memModal').querySelector('.modal-box');
+        if (_mmb) { _mmb.scrollTop = 0; requestAnimationFrame(() => { _mmb.scrollTop = 0; }); }
       });
       const del = document.createElement('button');
       del.className = 'pill-act danger';
@@ -1319,20 +1362,25 @@ async function loadMemories() {
         const r2 = await fetch(API + '/memory/' + encodeURIComponent(m.id), { method: 'DELETE' });
         if (r2.ok) loadMemories();
       });
-      ops.appendChild(ed); ops.appendChild(del);
+      ops.appendChild(ed);
+      ops.appendChild(del);
       box.appendChild(el);
     });
   } catch (e) {}
 }
-if ($('memAddToggleBtn')) $('memAddToggleBtn').addEventListener('click', () => {
-  if ($('memModalTitle')) $('memModalTitle').textContent = '新建长期记忆'; $('memTitle').value = ''; $('memContent').value = ''; $('memTags').value = ''; $('memModal').style.display = 'flex';
-});
-if ($('memCancelBtn')) $('memCancelBtn').addEventListener('click', () => { $('memModal').style.display = 'none'; });
 let editingMemoryId = '';
 if ($('memAddToggleBtn')) $('memAddToggleBtn').addEventListener('click', () => {
   editingMemoryId = '';
+  if ($('memModalTitle')) $('memModalTitle').textContent = '新建长期记忆';
+  $('memTitle').value = '';
+  $('memContent').value = '';
+  $('memTags').value = '';
   $('memSaveBtn').textContent = '保存记忆';
+  $('memModal').style.display = 'flex';
+  const _mmb = $('memModal').querySelector('.modal-box');
+  if (_mmb) { _mmb.scrollTop = 0; requestAnimationFrame(() => { _mmb.scrollTop = 0; }); }
 });
+if ($('memCancelBtn')) $('memCancelBtn').addEventListener('click', () => { $('memModal').style.display = 'none'; });
 if ($('memSaveBtn')) $('memSaveBtn').addEventListener('click', async () => {
   const title = ($('memTitle').value || '').trim();
   const content = ($('memContent').value || '').trim();
@@ -1572,7 +1620,7 @@ function onHardwareBack() {
   if ($('userPage').style.display === 'flex') { closeUserPage(); return; }
   if ($('promptOverridePage').style.display === 'flex') { closePromptOverridePage(); return; }
   if ($('chForm').style.display === 'block') { closeChannelForm(); return; }
-  if (channelPicker.style.display === 'block') { closeChannelPicker(); return; }
+  if (channelPicker.style.display === 'flex' || channelPicker.style.display === 'block') { closeChannelPicker(); return; }
   if ($('modelPicker').style.display === 'flex') { closeModelPicker(false); return; }
   if ($('plusMenu').style.display === 'flex' || $('plusMenu').style.display === 'grid' || $('plusMenu').style.display === 'block') { closePlusMenu(); return; }
   if ($('atList').style.display === 'block') { closeAtList(); return; }
@@ -1636,7 +1684,7 @@ inputEl.addEventListener('scroll', () => {
 });
 channelTrigger.addEventListener('click', (ev) => {
   ev.stopPropagation();
-  if (channelPicker.style.display === 'block') closeChannelPicker();
+  if (channelPicker.style.display === 'flex' || channelPicker.style.display === 'block') closeChannelPicker();
   else { closePlusMenu(); openChannelPicker(); }
 });
 settingsBtnEl.addEventListener('click', openSettings);
@@ -2135,6 +2183,7 @@ $('mpResetBtn').addEventListener('click', () => {
   renderModelPicker();
 });
 $('mpOkBtn').addEventListener('click', () => closeModelPicker(true));
+if ($('mpCancelBtn')) $('mpCancelBtn').addEventListener('click', () => closeModelPicker(false));
 // 需求⑫1：提供商变更自动填默认
 if ($('chProviderBtn')) $('chProviderBtn').addEventListener('click', ev => { ev.stopPropagation(); openProviderModal(); });
 if ($('provCancelBtn')) $('provCancelBtn').addEventListener('click', () => { if ($('providerModal')) $('providerModal').style.display = 'none'; });
