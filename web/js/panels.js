@@ -2493,6 +2493,8 @@ function openWbEntryModal(idx) {
   wbAlwaysOn = en ? (en.alwaysOn !== false) : true;
   if ($('wbAlwaysSwitch')) $('wbAlwaysSwitch').className = 'switch' + (wbAlwaysOn ? ' on' : '');
   $('wbModal').style.display = 'flex';
+  const _wmb = $('wbModal').querySelector('.modal-box');
+  if (_wmb) { _wmb.scrollTop = 0; requestAnimationFrame(() => { _wmb.scrollTop = 0; }); }
 }
 
 // 绑定世界书管理页与新建/改名世界书按钮（克隆替换旧监听避免冲突）

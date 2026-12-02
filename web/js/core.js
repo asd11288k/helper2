@@ -102,8 +102,6 @@ function applyAccent(id) {
   st.setProperty('--accent-soft', hexToRgba(color, dark ? 0.14 : 0.08));
   st.setProperty('--accent-soft2', hexToRgba(color, dark ? 0.22 : 0.14));
   st.setProperty('--accent-border', hexToRgba(color, dark ? 0.34 : 0.24));
-  st.setProperty('--role-aura', hexToRgba(color, dark ? 0.36 : 0.26));
-  st.setProperty('--role-aura-soft', hexToRgba(color, dark ? 0.18 : 0.13));
   // v1.6.3 旗舰 2.0：通透一体浅/深画布顶栏（状态栏、顶栏、画布无缝衔接，主题色仅作高雅点睛）
   const accentDeep = mixHex(color, '#0f172a', dark ? 0.24 : 0.16);
   const bgTop      = dark ? mixHex('#0b0e15', color, 0.032) : mixHex('#f7f8fb', color, 0.02);
@@ -488,6 +486,12 @@ function renderSafeMarkdown(raw) {
   const blocks = [];
   const links = [];
   let tmp = s.replace(/```([a-zA-Z0-9_+-]*)\n?([\s\S]*?)```/g, function(_, lang, code) {
+    const idx = blocks.length;
+    blocks.push({ lang: (lang || '').trim() || 'code', code: code });
+    return '@@CODEBLOCK_' + idx + '@@';
+  });
+  // 流式输出中尚未闭合的代码块也立即按旗舰代码块渲染，避免先出简陋文本再突变
+  tmp = tmp.replace(/```([a-zA-Z0-9_+-]*)\n([\s\S]*)$/, function(_, lang, code) {
     const idx = blocks.length;
     blocks.push({ lang: (lang || '').trim() || 'code', code: code });
     return '@@CODEBLOCK_' + idx + '@@';
@@ -911,6 +915,8 @@ function openModal(a) {
   syncModalAvatarPreview();
   $('agFormTip').textContent = '';
   modalEl.style.display = 'flex';
+  const _mb = modalEl.querySelector('.modal-box');
+  if (_mb) { _mb.scrollTop = 0; requestAnimationFrame(() => { _mb.scrollTop = 0; }); }
 }
 function openEdit() {
   if (!currentId) return;

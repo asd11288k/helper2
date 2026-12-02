@@ -1284,41 +1284,42 @@ async function loadMemories() {
     }
     items.forEach(m => {
       const el = document.createElement('div');
-      el.className = 'rc-item-card';
-      const tagsHtml = m.tags
-        ? ('<div class="rc-badges">' + String(m.tags).split(/[,，]/).filter(Boolean).map(t => '<span class="rc-badge accent">#' + escHtml(t.trim()) + '</span>').join('') + '</div>')
-        : '';
+      el.className = 'mem-compact-card expandable';
+      const tagsTxt = m.tags ? ('\n标签：' + String(m.tags).split(/[,，]/).filter(Boolean).map(t => '#' + t.trim()).join(' ')) : '';
       el.innerHTML =
-        '<div class="rc-card-top">' +
-          '<div class="rc-ico-box"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></div>' +
-          '<div class="rc-card-info">' +
-            '<div class="rc-card-name">' + escHtml(m.title || '未命名记忆') + '</div>' +
-            '<div class="rc-card-desc" style="-webkit-line-clamp:3">' + escHtml(m.content || '') + '</div>' +
+        '<div class="mem-c-row">' +
+          '<div class="mem-c-main">' +
+            '<div class="mem-c-title">' + escHtml(m.title || '未命名记忆') + '</div>' +
+            '<div class="mem-c-prev">' + escHtml(brief(m.content || '', 42)) + '</div>' +
           '</div>' +
-        '</div>' + tagsHtml;
-      const foot = document.createElement('div');
-      foot.className = 'rc-card-foot';
+          '<div class="mem-c-ops"></div>' +
+        '</div>' +
+        '<div class="sk-detail">' + escHtml((m.content || '') + tagsTxt) + '</div>';
+      el.querySelector('.mem-c-main').addEventListener('click', () => { el.classList.toggle('expanded'); });
+      const ops = el.querySelector('.mem-c-ops');
       const ed = document.createElement('button');
       ed.className = 'pill-act';
       ed.textContent = '编辑';
-      ed.addEventListener('click', () => {
+      ed.addEventListener('click', ev => {
+        ev.stopPropagation();
         editingMemoryId = m.id;
         $('memTitle').value = m.title || '';
         $('memContent').value = m.content || '';
         $('memTags').value = m.tags || '';
         if ($('memModalTitle')) $('memModalTitle').textContent = '编辑长期记忆'; $('memModal').style.display = 'flex';
+        const _mmb = $('memModal').querySelector('.modal-box'); if (_mmb) _mmb.scrollTop = 0;
         $('memSaveBtn').textContent = '更新记忆';
       });
       const del = document.createElement('button');
       del.className = 'pill-act danger';
       del.textContent = '删除';
-      del.addEventListener('click', async () => {
+      del.addEventListener('click', async ev => {
+        ev.stopPropagation();
         if (!(await askConfirm('确定删除这条长期记忆吗？', '删除', '取消'))) return;
         const r2 = await fetch(API + '/memory/' + encodeURIComponent(m.id), { method: 'DELETE' });
         if (r2.ok) loadMemories();
       });
-      foot.appendChild(ed); foot.appendChild(del);
-      el.appendChild(foot);
+      ops.appendChild(ed); ops.appendChild(del);
       box.appendChild(el);
     });
   } catch (e) {}

@@ -2270,3 +2270,157 @@
   body.dark .mt-table td { border-bottom-color: rgba(255, 255, 255, .055) !important; }
   .mt-table tbody tr:nth-child(even) td { background: rgba(15, 23, 42, .018); }
   body.dark .mt-table tbody tr:nth-child(even) td { background: rgba(255, 255, 255, .02); }
+
+  /* ==========================================================================
+     v1.6.7 精雕修复 · 去光晕 / 固定高度向下展开模型页 / 顺滑表单 / 紧凑记忆 / 侧栏去怪
+     ========================================================================== */
+
+  /* 1) 取消头像光晕与画布顶部光晕，回归纯净通透画布 */
+  #chatPanel { background: var(--bg) !important; }
+  .ht-role-row .ch-ava {
+    width: 24px !important;
+    height: 24px !important;
+    border: 1px solid rgba(15, 23, 42, .10) !important;
+    box-shadow: none !important;
+  }
+  body.dark .ht-role-row .ch-ava { border-color: rgba(255, 255, 255, .14) !important; }
+  .empty-hero { background: transparent !important; }
+  .empty-ava-img, .empty-avatar { box-shadow: 0 6px 18px rgba(15, 23, 42, .10) !important; }
+
+  /* 2) 选择模型页：固定高度（顶边绝不乱跳，渠道严格向下展开）+ 自然贴合文字的胶囊芯片（告别丑陋长条） */
+  #channelPicker {
+    height: 58vh !important;
+    max-height: 58vh !important;
+    padding: 16px 14px calc(20px + env(safe-area-inset-bottom)) !important;
+    overscroll-behavior: contain;
+  }
+  #channelPicker .pk-group {
+    background: var(--panel2) !important;
+    border: 1px solid rgba(15, 23, 42, .05) !important;
+    border-radius: 16px !important;
+    padding: 4px 6px !important;
+    margin-bottom: 8px !important;
+  }
+  #channelPicker .pk-ch {
+    padding: 8px 8px !important;
+    font-size: 13.5px !important;
+    font-weight: 700 !important;
+  }
+  #channelPicker .pk-models.open {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 7px !important;
+    padding: 4px 4px 8px !important;
+  }
+  #channelPicker .pk-models button {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    width: auto !important;
+    flex: 0 1 auto !important;
+    max-width: 100% !important;
+    gap: 5px !important;
+    padding: 7px 12px !important;
+    border-radius: 999px !important;
+    background: var(--surface, var(--panel)) !important;
+    border: 1px solid rgba(15, 23, 42, .08) !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+  }
+  body.dark #channelPicker .pk-models button {
+    background: rgba(255, 255, 255, .07) !important;
+    border-color: rgba(255, 255, 255, .09) !important;
+  }
+  #channelPicker .pk-models button.on {
+    background: var(--accent-fill) !important;
+    border-color: transparent !important;
+    color: var(--on-fill) !important;
+    font-weight: 700 !important;
+  }
+  #channelPicker .pk-models button.on .pk-m-chk { color: var(--on-fill) !important; }
+
+  /* 3) 侧边栏选中态去怪（去掉多余左竖条、内框和文字偏移）+ 拖拽模式自动隐藏高亮、退出恢复 */
+  .agent-item { padding: 9px 12px !important; border: none !important; box-shadow: none !important; }
+  .agent-item.active {
+    padding-left: 12px !important;
+    background: var(--accent-soft) !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  .agent-item.active::before { display: none !important; content: none !important; }
+  .agent-item.active .ag-name { color: var(--accent) !important; }
+  body.dragging .agent-item.active { background: transparent !important; }
+  body.dragging .agent-item.active .ag-name { color: var(--text) !important; }
+
+  /* 4) 弹窗顺滑零卡顿（轻量化动效与阴影）+ 修复 .frow 右侧断开 + 导入酒馆卡/删除此表紧凑左置且红字 */
+  @keyframes modalSoftIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  #modal .modal-box, .uni-modal .modal-box, #providerModal .modal-box, #mtModelModal .modal-box {
+    animation: modalSoftIn .12s ease-out !important;
+    box-shadow: 0 -8px 24px rgba(15, 23, 42, .14) !important;
+    contain: layout style;
+  }
+  body.dark #modal .modal-box, body.dark .uni-modal .modal-box {
+    box-shadow: 0 -8px 26px rgba(0, 0, 0, .48) !important;
+  }
+  #modal .frow, .uni-modal .frow {
+    width: auto !important;
+    box-sizing: border-box !important;
+  }
+  #modal .frow > div, .uni-modal .frow > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  #modal .frow > div .btn, .uni-modal .frow > div .btn {
+    flex: 0 0 auto !important;
+    min-width: 72px;
+  }
+  #fImportTavern, #mtTblDelBtn {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    margin-right: auto !important;
+    padding: 10px 13px !important;
+    white-space: nowrap !important;
+  }
+  #mtTblDelBtn {
+    color: #ef4444 !important;
+    border-color: rgba(239, 68, 68, .30) !important;
+    background: rgba(239, 68, 68, .06) !important;
+  }
+  #mtTblDelBtn:active { background: rgba(239, 68, 68, .14) !important; }
+
+  /* 5) 长期记忆库紧凑卡片 + 点击展开详情 */
+  .mem-compact-card {
+    background: var(--surface, var(--panel));
+    border: 1px solid rgba(15, 23, 42, .055);
+    border-radius: 14px;
+    padding: 10px 12px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, .035);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  body.dark .mem-compact-card { border-color: rgba(255, 255, 255, .065); }
+  .mem-c-row { display: flex; align-items: center; gap: 10px; }
+  .mem-c-main { flex: 1; min-width: 0; cursor: pointer; }
+  .mem-c-title { font-size: 13.5px; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mem-c-prev { font-size: 12px; color: var(--sub); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mem-c-ops { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .mem-compact-card .sk-detail {
+    display: none;
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: var(--panel2);
+    font-size: 12.5px;
+    line-height: 1.58;
+    color: var(--text);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .mem-compact-card.expanded .sk-detail { display: block; }
+  .mem-compact-card.expanded .mem-c-prev { display: none; }
