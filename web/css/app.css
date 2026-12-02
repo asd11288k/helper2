@@ -2645,3 +2645,7 @@
     font-size: 11.5px !important;
     line-height: 1.2 !important;
   }
+
+/* v1.6.82 日常代码块原地内联预览 */
+.md-inline-pv { width: 100%; background: #ffffff; border-top: 1px solid rgba(255,255,255,.08); }
+.md-inline-pv-frame { width: 100%; height: 340px; border: none; display: block; background: #ffffff; }

@@ -1575,6 +1575,11 @@ async function deleteSkill(id) {
 /** 由 MainActivity.onKeyDown 通过 javascript: 调用：逐级关闭，聊天页才二次确认退出。 */
 function onHardwareBack() {
   // v1.4.9：统一收口后的系统返回键状态机（零多层劫持包装）
+  if ($('htmlPreviewModal') && $('htmlPreviewModal').style.display === 'flex') {
+    if (typeof closeDailyCodePreview === 'function') closeDailyCodePreview();
+    else { $('htmlPreviewModal').style.display = 'none'; if ($('htmlPreviewFrame')) $('htmlPreviewFrame').srcdoc = ''; }
+    return;
+  }
   if (typeof multiDelMode !== 'undefined' && multiDelMode) { exitMultiDeleteMode(); return; }
   if (typeof _selectingBubble !== 'undefined' && _selectingBubble) { exitInlineSelectionMode(); return; }
   if ($('notifyModal') && $('notifyModal').style.display === 'flex') { closeNotify(); return; }
