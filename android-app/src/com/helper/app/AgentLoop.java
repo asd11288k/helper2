@@ -113,6 +113,12 @@ public final class AgentLoop {
             }
             Call c = parse(reply);
             if (c == null) return stripLooseCall(reply);
+            if ("reply".equalsIgnoreCase(c.id)) {
+                String direct = c.args == null ? "" : c.args.optString("content",
+                        c.args.optString("text", c.args.optString("message", c.args.optString("reply", ""))));
+                if (direct.trim().length() > 0) return direct;
+                return stripLooseCall(reply);
+            }
             if (tools == null) {
                 return stripLooseCall(reply) + "\n\n（工具子系统未启用，无法执行该调用）";
             }

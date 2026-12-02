@@ -53,7 +53,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.6.75";
+    public static final String KERNEL_VERSION = "1.6.76";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 内置引擎架构能力手册。 */
@@ -1302,6 +1302,24 @@ public final class LocalGateway {
             String aid = rest.substring(0, si);
             String sub = rest.substring(si + "/sessions".length());
             if (sub.length() == 0) return sessionsRoute(method, aid, body);
+            if (sub.startsWith("/") && sub.endsWith("/vars") && sub.length() > "/vars".length() + 1) {
+                String sid = sub.substring(1, sub.length() - "/vars".length());
+                synchronized (store) {
+                    if ("GET".equals(method)) {
+                        try { return json(200, new JSONObject().put("vars", store.getSessionVars(aid, sid))); }
+                        catch (JSONException e) { return err(500, e.getMessage()); }
+                    }
+                    if ("PUT".equals(method) || "POST".equals(method)) {
+                        JSONObject d = parse(body);
+                        JSONObject varsObj = d != null && d.has("vars") ? d.optJSONObject("vars") : d;
+                        boolean replaceAll = d != null && d.optBoolean("replace", false);
+                        JSONObject updated = store.setSessionVars(aid, sid, varsObj, replaceAll);
+                        try { return json(200, new JSONObject().put("ok", true).put("vars", updated)); }
+                        catch (JSONException e) { return err(500, e.getMessage()); }
+                    }
+                }
+                return err(405, "method not allowed");
+            }
             if (sub.startsWith("/") && sub.length() > 1) {
                 return sessionItemRoute(method, aid, sub.substring(1), body);
             }
@@ -1565,7 +1583,21 @@ public final class LocalGateway {
         if (wbBeforeChar.length() > 0) sysBuf.append("\n\n").append(wbBeforeChar);
         if (ctx.agentSetting.length() > 0) sysBuf.append("\n\n【角色卡设定：").append(ctx.agentName).append("】\n").append(ctx.agentSetting);
         if (wbAfterChar.length() > 0) sysBuf.append("\n\n").append(wbAfterChar);
-        ctx.guideText = sysBuf.toString();
+        JSONObject sessVars = null;
+        if (agentId != null && agentId.length() > 0) {
+            synchronized (store) { sessVars = store.getSessionVars(agentId, sessionId); }
+        }
+        ctx.guideText = RoleResourceStore.renderPromptTemplate(sysBuf.toString(), ctx.agentName, "用户", sessVars);
+        if (this.lastDepthWorldbooks != null && !this.lastDepthWorldbooks.isEmpty()) {
+            for (int di = 0; di < this.lastDepthWorldbooks.size(); di++) {
+                JSONObject dj = this.lastDepthWorldbooks.get(di);
+                if (dj != null) {
+                    try {
+                        dj.put("content", RoleResourceStore.renderPromptTemplate(dj.optString("content", ""), ctx.agentName, "用户", sessVars));
+                    } catch (JSONException ignored) {}
+                }
+            }
+        }
         ctx.agentSetting = "";
         ctx.manualText = effManual();
 

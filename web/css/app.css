@@ -2499,3 +2499,118 @@
     color: var(--text) !important;
     resize: vertical;
   }
+
+  /* ==========================================================================
+     v1.6.76 日常代码预览分离 / 按钮间距 / 预设折叠模块 / 酒馆悬浮球挂载
+     ========================================================================== */
+  .md-pre-ops { display: inline-flex !important; align-items: center !important; gap: 8px !important; flex-shrink: 0; }
+  .md-pv-btn {
+    border: 1px solid rgba(147, 197, 253, .38) !important;
+    background: rgba(59, 130, 246, .22) !important;
+    color: #bfdbfe !important;
+    border-radius: 999px !important;
+    padding: 4px 11px !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    cursor: pointer !important;
+    font-family: inherit !important;
+  }
+  .md-pv-btn:active { transform: scale(.94); background: rgba(59, 130, 246, .38) !important; }
+  #htmlPreviewModal {
+    position: fixed;
+    inset: 0;
+    z-index: 125;
+    display: none;
+    flex-direction: column;
+    background: var(--bg);
+  }
+  #htmlPreviewBar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 14px;
+    background: var(--header-bg);
+    color: var(--header-fg);
+    border-bottom: 1px solid rgba(15, 23, 42, .06);
+    flex-shrink: 0;
+  }
+  #htmlPreviewBar .st { flex: 1; text-align: center; font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #htmlPreviewBar button {
+    background: var(--header-btn-bg);
+    color: var(--header-fg);
+    border: 1px solid var(--header-btn-bd);
+    border-radius: 999px;
+    padding: 6px 13px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  #htmlPreviewFrame { flex: 1; width: 100%; border: none; background: #ffffff; }
+  .md-live-frame { overflow: auto !important; }
+
+  /* 预设单条模块默认收起，点击标题行展开 */
+  .ps-mod-card { padding: 0 !important; gap: 0 !important; overflow: hidden; }
+  .ps-mod-hd {
+    padding: 10px 12px !important;
+    cursor: pointer;
+    user-select: none;
+  }
+  .ps-mod-chev {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--sub);
+    transition: transform .16s ease;
+    flex-shrink: 0;
+  }
+  .ps-mod-card.open .ps-mod-chev { transform: rotate(90deg); }
+  .ps-mod-title {
+    flex: 1;
+    min-width: 0;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ps-mod-badge {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--surface, var(--panel));
+    color: var(--sub);
+    flex-shrink: 0;
+  }
+  .ps-mod-body {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 11px 11px;
+    border-top: 1px solid rgba(15, 23, 42, .05);
+    padding-top: 9px;
+  }
+  body.dark .ps-mod-body { border-top-color: rgba(255, 255, 255, .06); }
+  .ps-mod-card.open .ps-mod-body { display: flex; }
+
+  /* 酒馆助手悬浮球安全挂载位 */
+  #tavernFabWrap {
+    position: absolute;
+    right: 14px;
+    bottom: 136px;
+    z-index: 38;
+  }
+  .tavern-fab-btn {
+    border: 1px solid var(--accent-border);
+    background: var(--surface, var(--panel));
+    color: var(--accent);
+    border-radius: 999px;
+    padding: 8px 13px;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: 0 8px 22px rgba(15, 23, 42, .16);
+    cursor: pointer;
+    font-family: inherit;
+  }

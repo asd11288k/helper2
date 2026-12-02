@@ -119,6 +119,19 @@ public final class OperitAgentExecutor {
                         argsObj = new JSONObject();
                     }
 
+                    if ("reply".equalsIgnoreCase(rawName)) {
+                        String direct = argsObj.optString("content",
+                                argsObj.optString("text", argsObj.optString("message", argsObj.optString("reply", ""))));
+                        if (direct.trim().length() > 0) {
+                            String out = direct;
+                            if (resp.thinking != null && resp.thinking.trim().length() > 0) {
+                                out = "<think>" + resp.thinking.trim() + "</think>\n" + direct;
+                            }
+                            if (sink != null) sink.onDelta(direct);
+                            return out;
+                        }
+                    }
+
                     String stepId = "s_" + (++stepSeq);
                     String label = friendlyToolName(toolId);
                     String detail = extractArgBrief(toolId, argsObj);

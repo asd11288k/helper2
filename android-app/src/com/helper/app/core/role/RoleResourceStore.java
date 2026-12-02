@@ -574,6 +574,8 @@ public final class RoleResourceStore {
             ps.put("maxTokens", d.optInt("maxTokens", 0));
             JSONArray prompts = d.optJSONArray("prompts");
             ps.put("prompts", prompts != null ? prompts : new JSONArray());
+            JSONArray rxs = d.optJSONArray("regexScripts");
+            ps.put("regexScripts", rxs != null ? rxs : new JSONArray());
             ps.put("updatedAt", System.currentTimeMillis());
         } catch (JSONException ignored) {}
         list.add(0, ps);
@@ -594,6 +596,7 @@ public final class RoleResourceStore {
                 if (d.has("topP")) ps.put("topP", d.optDouble("topP", 1.0));
                 if (d.has("maxTokens")) ps.put("maxTokens", d.optInt("maxTokens", 0));
                 if (d.has("prompts") && d.optJSONArray("prompts") != null) ps.put("prompts", d.optJSONArray("prompts"));
+                if (d.has("regexScripts") && d.optJSONArray("regexScripts") != null) ps.put("regexScripts", d.optJSONArray("regexScripts"));
                 ps.put("updatedAt", System.currentTimeMillis());
             } catch (JSONException ignored) {}
             saveList(presetFile(), list);
@@ -666,5 +669,84 @@ public final class RoleResourceStore {
             } catch (JSONException ignored) {}
         }
         return out;
+    }
+
+    /** v1.6.76：轻量酒馆宏 + 提示词模板（EJS 条件/变量）预处理器。 */
+    public static String renderPromptTemplate(String raw, String charName, String userName, JSONObject vars) {
+        if (raw == null || raw.length() == 0) return "";
+        String out = raw;
+        String cn = (charName == null || charName.length() == 0) ? "小助手" : charName;
+        String un = (userName == null || userName.length() == 0) ? "用户" : userName;
+        out = out.replace("{{trim}}", "").replace("<|sep|>", "\n").replace("<|merge|>", "");
+        out = out.replace("{{char}}", cn).replace("{{CHAR}}", cn).replace("{{user}}", un).replace("{{USER}}", un);
+        if (vars != null) {
+            // {{getvar::key}}
+            java.util.regex.Matcher m1 = java.util.regex.Pattern.compile("\{\{getvar::([^}]+)\}\}").matcher(out);
+            StringBuffer sb1 = new StringBuffer();
+            while (m1.find()) {
+                String k = m1.group(1).trim();
+                Object val = vars.opt(k);
+                m1.appendReplacement(sb1, java.util.regex.Matcher.quoteReplacement(val == null ? "" : String.valueOf(val)));
+            }
+            m1.appendTail(sb1);
+            out = sb1.toString();
+
+            // <%= getvar('key') %>
+            java.util.regex.Matcher m2 = java.util.regex.Pattern.compile("<%=\s*getvar\(['"]([^'"]+)['"]\)\s*%>").matcher(out);
+            StringBuffer sb2 = new StringBuffer();
+            while (m2.find()) {
+                String k = m2.group(1).trim();
+                Object val = vars.opt(k);
+                m2.appendReplacement(sb2, java.util.regex.Matcher.quoteReplacement(val == null ? "" : String.valueOf(val)));
+            }
+            m2.appendTail(sb2);
+            out = sb2.toString();
+
+            // <% if (getvar('key') OP val) { %>A<% } else { %>B<% } %> / <% if (getvar('key')) { %>A<% } %>
+            java.util.regex.Matcher m3 = java.util.regex.Pattern.compile(
+                    "<%\s*if\s*\(\s*getvar\(['"]([^'"]+)['"]\)\s*(?:(>=|<=|==|!=|>|<)\s*([^)]+))?\)\s*\{\s*%>([\s\S]*?)(?:<%\s*\}\s*else\s*\{\s*%>([\s\S]*?))?<%\s*\}\s*%>")
+                    .matcher(out);
+            StringBuffer sb3 = new StringBuffer();
+            while (m3.find()) {
+                String k = m3.group(1).trim();
+                String op = m3.group(2);
+                String rhsRaw = m3.group(3);
+                String thenPart = m3.group(4) == null ? "" : m3.group(4);
+                String elsePart = m3.group(5) == null ? "" : m3.group(5);
+                boolean cond = evalSimpleCond(vars.opt(k), op, rhsRaw);
+                m3.appendReplacement(sb3, java.util.regex.Matcher.quoteReplacement(cond ? thenPart : elsePart));
+            }
+            m3.appendTail(sb3);
+            out = sb3.toString();
+        }
+        return out.trim();
+    }
+
+    private static boolean evalSimpleCond(Object lhs, String op, String rhsRaw) {
+        if (op == null || rhsRaw == null) {
+            if (lhs == null) return false;
+            if (lhs instanceof Boolean) return ((Boolean) lhs).booleanValue();
+            if (lhs instanceof Number) return ((Number) lhs).doubleValue() != 0.0;
+            String ls = String.valueOf(lhs).trim();
+            return ls.length() > 0 && !"false".equalsIgnoreCase(ls) && !"0".equals(ls);
+        }
+        String rhs = rhsRaw.trim();
+        if ((rhs.startsWith("'") && rhs.endsWith("'")) || (rhs.startsWith(""") && rhs.endsWith("""))) {
+            rhs = rhs.substring(1, rhs.length() - 1);
+        }
+        String ls = lhs == null ? "" : String.valueOf(lhs).trim();
+        try {
+            double a = Double.parseDouble(ls);
+            double b = Double.parseDouble(rhs);
+            if (">=".equals(op)) return a >= b;
+            if ("<=".equals(op)) return a <= b;
+            if (">".equals(op)) return a > b;
+            if ("<".equals(op)) return a < b;
+            if ("==".equals(op)) return Math.abs(a - b) < 1e-9;
+            if ("!=".equals(op)) return Math.abs(a - b) >= 1e-9;
+        } catch (NumberFormatException ignored) {}
+        if ("==".equals(op)) return ls.equals(rhs);
+        if ("!=".equals(op)) return !ls.equals(rhs);
+        return false;
     }
 }

@@ -322,10 +322,38 @@ public final class Store {
             if (cfg.has("worldbookIds") && cfg.optJSONArray("worldbookIds") != null)
                 cur.put("worldbookIds", cfg.optJSONArray("worldbookIds"));
             if (cfg.has("boundWorldbookId")) cur.put("boundWorldbookId", cfg.optString("boundWorldbookId", ""));
+            if (cfg.has("regexScripts") && cfg.optJSONArray("regexScripts") != null) cur.put("regexScripts", cfg.optJSONArray("regexScripts"));
             a.put("cardConfig", cur);
             save();
             return cur;
         } catch (JSONException e) { return null; }
+    }
+
+    /** v1.6.76：读取/写入会话级角色卡前端变量（供酒馆助手 TavernHelper 与提示词模板 EJS 共用）。 */
+    public JSONObject getSessionVars(String agentId, String sessionId) {
+        JSONObject s1 = findSession(agentId, sessionId);
+        if (s1 == null) return new JSONObject();
+        JSONObject v = s1.optJSONObject("vars");
+        return v != null ? v : new JSONObject();
+    }
+
+    public JSONObject setSessionVars(String agentId, String sessionId, JSONObject incoming, boolean replaceAll) {
+        JSONObject s1 = findSession(agentId, sessionId);
+        if (s1 == null) return new JSONObject();
+        try {
+            JSONObject cur = replaceAll ? new JSONObject() : s1.optJSONObject("vars");
+            if (cur == null) cur = new JSONObject();
+            if (incoming != null) {
+                java.util.Iterator<String> it = incoming.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    cur.put(k, incoming.opt(k));
+                }
+            }
+            s1.put("vars", cur);
+            save();
+            return cur;
+        } catch (JSONException e) { return new JSONObject(); }
     }
 
     /** 长按编辑：直接改持久化上下文里的这条消息。 */
