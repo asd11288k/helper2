@@ -11,7 +11,7 @@ const ALL_MODAL_IDS = [
   'notifyModal', 'imgLightbox', 'fullInputModal', 'providerModal',
   'memModal', 'wbModal', 'piModal', 'skModal', 'plgModal',
   'toolTestModal', 'backupModal', 'wsPreviewModal', 'modal', 'msgEdit',
-  'modelPicker', 'chForm', 'skForm', 'mtCellModal', 'mtTableModal', 'mtModelModal', 'avatarCropModal', 'wbNewBookModal', 'htmlPreviewModal'
+  'modelPicker', 'chForm', 'skForm', 'mtCellModal', 'mtTableModal', 'mtModelModal', 'avatarCropModal', 'wbNewBookModal'
 ];
 function topmostFloat() {
   for (let i = 0; i < ALL_MODAL_IDS.length; i++) {
@@ -92,7 +92,7 @@ let swStartX = 0, swStartY = 0, swActive = false, swLayer = '', swEl = null, swK
 document.addEventListener('touchstart', (ev) => {
   const t = ev.touches && ev.touches[0]; if (!t) return;
   swStartX = t.clientX; swStartY = t.clientY; swActive = false;
-  const _inCode = ev.target && ev.target.closest && ev.target.closest('.md-pre-wrap, pre.md-pre, .mt-table-wrap, .mt-tabs, .mt-tabs-bar, .mt-tabs-section');
+  const _inCode = ev.target && ev.target.closest && ev.target.closest('.md-pre-wrap, pre.md-pre, .md-live-card, .md-live-frame, .mt-table-wrap, .mt-tabs, .mt-tabs-bar, .mt-tabs-section');
   swLayer = _inCode ? 'float' : swipeLayer();
   swEl = layerEl(swLayer); swKind = '';
   // v1.1.45 #1：记录拖起时轨道基准位移，之后按 1:1 增量跟手（无需临时拼布局，页面本来就物理并排）
@@ -268,7 +268,7 @@ function refreshEmptyHero() {
   const hero = document.createElement('div');
   hero.className = 'empty-hero';
   hero.dataset.heroKey = _curKey;
-  hero.innerHTML = (function(){ const _ca = agents.find(x => x.id === currentId); return (_ca && _ca.avatar) ? ('<img class="empty-ava-img" src="' + _ca.avatar + '" alt="" />') : ('<div class="empty-avatar">' + escHtml(Array.from(agName)[0] || '助') + '</div>'); })() +
+  hero.innerHTML = (function(){ const _ca = agents.find(x => x.id === currentId); const _caAva = typeof effectiveAvatarOf === 'function' ? effectiveAvatarOf(_ca) : (_ca && _ca.avatar); return _caAva ? ('<img class="empty-ava-img" src="' + _caAva + '" alt="" />') : ('<div class="empty-avatar">' + escHtml(Array.from(agName)[0] || '助') + '</div>'); })() +
     '<div class="empty-title">' + escHtml(agName) + '</div>' +
     '<div class="empty-sub">' + escHtml(agSub.slice(0, 60)) + '</div>' +
     '<div class="quick-starter">' +
@@ -542,8 +542,9 @@ function renderRoleCardManager() {
     const row = document.createElement('div');
     row.className = 'rc-item-card';
     const ch = (a.name || '助').trim().slice(0, 1);
-    const avaHtml = a.avatar
-      ? ('<img class="rc-ava" src="' + a.avatar + '" alt="" />')
+    const _rcAva = typeof effectiveAvatarOf === 'function' ? effectiveAvatarOf(a) : a.avatar;
+    const avaHtml = _rcAva
+      ? ('<img class="rc-ava" src="' + _rcAva + '" alt="" />')
       : ('<div class="rc-ava rc-ava-txt">' + escHtml(ch) + '</div>');
     const wbHtml = boundWbs.length
       ? ('<div class="rc-badges"><span class="rc-badge accent">世界书 · ' + escHtml(boundWbs.map(w => w.name).join('、')) + '</span></div>')
@@ -564,7 +565,7 @@ function renderRoleCardManager() {
       if (!(await askConfirm('确定删除角色卡「' + a.name + '」及其全部对话吗？', '删除', '取消'))) return;
       await fetch(API + '/agents/' + a.id, { method: 'DELETE' });
       if (currentId === a.id) currentId = null;
-      await loadAgents(); renderRoleCardManager();
+      await loadAgents(); if (typeof loadRoleResources === 'function') loadRoleResources(); renderRoleCardManager();
     });
     foot.appendChild(bEd); foot.appendChild(bDel);
     row.appendChild(foot);
@@ -806,18 +807,28 @@ if ($('piSaveBtn')) $('piSaveBtn').addEventListener('click', async () => {
   if (r.ok) { $('piModal').style.display = 'none'; loadRoleResources(); showToast('预设已保存'); }
 });
 if ($('psImportJsonBtn')) $('psImportJsonBtn').addEventListener('click', () => {
-  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
-  inp.onchange = async () => {
-    const f = inp.files && inp.files[0]; if (!f) return;
+  const handleFile = async (file) => {
+    if (!file) return;
     try {
-      const obj = JSON.parse(await f.text());
-      const ps = parseTavernPresetJson(obj, f.name.replace(/\.json$/i, ''));
+      const txt = file.text || (file.bytes ? new TextDecoder('utf-8').decode(file.bytes) : '');
+      const obj = JSON.parse(txt);
+      const fname = (file.name || '酒馆预设').replace(/\.json$/i, '');
+      const ps = parseTavernPresetJson(obj, fname);
       if (!ps.prompts.length) { showToast('未在 JSON 中找到有效提示词模块'); return; }
       const r = await fetch(API + '/presets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ps) });
       if (r.ok) { loadRoleResources(); showToast('已导入预设：' + ps.name + '（' + ps.prompts.length + ' 模块）'); }
     } catch (e) { showToast('解析预设 JSON 失败'); }
   };
-  inp.click();
+  if (typeof pickBinaryFileCross === 'function') {
+    pickBinaryFileCross('.json,application/json', handleFile);
+  } else {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+    inp.onchange = async () => {
+      const f = inp.files && inp.files[0]; if (!f) return;
+      handleFile({ name: f.name, text: await f.text() });
+    };
+    inp.click();
+  }
 });
 
 // 7) 通用三页跟手左右滑动引擎（与设置页完全同手感：角色卡 3 页 + 工具/技能/插件 3 页！）
@@ -2637,7 +2648,7 @@ if ($('wbeRenameBtn')) $('wbeRenameBtn').addEventListener('click', () => {
   wbNewBookMode = 'rename';
   if ($('wbNewBookTitle')) $('wbNewBookTitle').textContent = '修改世界书名称';
   if ($('wbNewBookName')) $('wbNewBookName').value = w.name || '';
-  if ($('wbNewBookModal', 'htmlPreviewModal')) $('wbNewBookModal', 'htmlPreviewModal').style.display = 'flex';
+  if ($('wbNewBookModal')) $('wbNewBookModal').style.display = 'flex';
 });
 if ($('wbAddToggleBtn')) {
   const nb = $('wbAddToggleBtn').cloneNode(true);
@@ -2646,14 +2657,14 @@ if ($('wbAddToggleBtn')) {
     wbNewBookMode = 'create';
     if ($('wbNewBookTitle')) $('wbNewBookTitle').textContent = '新建世界书';
     if ($('wbNewBookName')) $('wbNewBookName').value = '';
-    if ($('wbNewBookModal', 'htmlPreviewModal')) $('wbNewBookModal', 'htmlPreviewModal').style.display = 'flex';
+    if ($('wbNewBookModal')) $('wbNewBookModal').style.display = 'flex';
   });
 }
-if ($('wbNewBookCancel')) $('wbNewBookCancel').addEventListener('click', () => { $('wbNewBookModal', 'htmlPreviewModal').style.display = 'none'; });
-if ($('wbNewBookModal', 'htmlPreviewModal')) {
-  $('wbNewBookModal', 'htmlPreviewModal').addEventListener('touchstart', ev => ev.stopPropagation(), { passive: true });
-  $('wbNewBookModal', 'htmlPreviewModal').addEventListener('touchmove', ev => ev.stopPropagation(), { passive: true });
-  $('wbNewBookModal', 'htmlPreviewModal').addEventListener('click', ev => { if (ev.target === $('wbNewBookModal', 'htmlPreviewModal')) $('wbNewBookModal', 'htmlPreviewModal').style.display = 'none'; });
+if ($('wbNewBookCancel')) $('wbNewBookCancel').addEventListener('click', () => { $('wbNewBookModal').style.display = 'none'; });
+if ($('wbNewBookModal')) {
+  $('wbNewBookModal').addEventListener('touchstart', ev => ev.stopPropagation(), { passive: true });
+  $('wbNewBookModal').addEventListener('touchmove', ev => ev.stopPropagation(), { passive: true });
+  $('wbNewBookModal').addEventListener('click', ev => { if (ev.target === $('wbNewBookModal')) $('wbNewBookModal').style.display = 'none'; });
 }
 if ($('wbNewBookSave')) $('wbNewBookSave').addEventListener('click', async () => {
   const nm = ($('wbNewBookName').value || '').trim();
@@ -2662,14 +2673,14 @@ if ($('wbNewBookSave')) $('wbNewBookSave').addEventListener('click', async () =>
     const r = await fetch(API + '/worldbooks/' + encodeURIComponent(curOpenWbId), {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nm })
     });
-    if (r.ok) { $('wbNewBookModal', 'htmlPreviewModal').style.display = 'none'; await loadRoleResources(); renderWbEntriesPage(); }
+    if (r.ok) { $('wbNewBookModal').style.display = 'none'; await loadRoleResources(); renderWbEntriesPage(); }
   } else {
     const r = await fetch(API + '/worldbooks', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nm, entries: [], source: 'manual' })
     });
     const d = await r.json();
     if (r.ok && d.worldbook) {
-      $('wbNewBookModal', 'htmlPreviewModal').style.display = 'none';
+      $('wbNewBookModal').style.display = 'none';
       await loadRoleResources();
       openWbEntriesPage(d.worldbook.id);
     }

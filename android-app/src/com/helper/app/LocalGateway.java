@@ -53,7 +53,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.6.74";
+    public static final String KERNEL_VERSION = "1.6.75";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 内置引擎架构能力手册。 */
@@ -373,7 +373,9 @@ public final class LocalGateway {
             if (asset == null) return err(404, "asset not found");
             String ct = path.endsWith(".css") ? "text/css; charset=utf-8"
                     : (path.endsWith(".js") ? "application/javascript; charset=utf-8"
-                    : (path.endsWith(".svg") ? "image/svg+xml" : "application/octet-stream"));
+                    : (path.endsWith(".jpg") || path.endsWith(".jpeg") ? "image/jpeg"
+                    : (path.endsWith(".png") ? "image/png"
+                    : (path.endsWith(".svg") ? "image/svg+xml" : "application/octet-stream"))));
             return new Response(200, ct, asset);
         }
         if ("/health".equals(path)) {
@@ -1422,6 +1424,7 @@ public final class LocalGateway {
         if ("DELETE".equals(method)) {
             synchronized (store) { store.delete(rest); }
             if (memoryTableStore != null) memoryTableStore.clearAgent(rest);
+            if (roleResources != null) roleResources.deleteWorldbooksByAgent(rest);
             return okJson();
         }
         return err(405, "method not allowed");

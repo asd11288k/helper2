@@ -189,6 +189,20 @@ public final class RoleResourceStore {
         return null;
     }
 
+    public synchronized int deleteWorldbooksByAgent(String agentId) {
+        if (agentId == null || agentId.trim().length() == 0) return 0;
+        int removed = 0;
+        for (int i = worldbooks.size() - 1; i >= 0; i--) {
+            JSONObject w = worldbooks.get(i);
+            if (w != null && agentId.equals(w.optString("boundAgentId", ""))) {
+                worldbooks.remove(i);
+                removed++;
+            }
+        }
+        if (removed > 0) saveList(wbFile, worldbooks);
+        return removed;
+    }
+
     public synchronized boolean deleteWorldbook(String id) {
         if (id == null) return false;
         for (int i = 0; i < worldbooks.size(); i++) {

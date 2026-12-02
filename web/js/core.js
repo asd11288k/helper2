@@ -481,17 +481,36 @@ function msgMenuText() {
 }
 /** v1.1.20 #3：气泡文本渲染。无激活 token 时走原 textContent（零行为改变）；
  *  含 @\u200b名\u200b 时转义后把 token 渲染为黄色高亮，且切会话后历史同样重建。 */
+const DEFAULT_HELPER_AVATAR = '/web/img/default_helper.jpg';
+function effectiveAvatarOf(a) {
+  if (!a) return '';
+  if (a.avatar) return a.avatar;
+  if (a.id === 'default' || a.name === '小助手') return DEFAULT_HELPER_AVATAR;
+  return '';
+}
+
 let _liveFrameSeq = 0;
 function buildLiveSrcDoc(code, lang, frameId) {
   const isSvg = String(lang || '').toLowerCase() === 'svg';
   const raw = String(code || '').trim();
+  const baseCss =
+    '<style data-helper-seamless>' +
+    'html,body{margin:0;padding:0;height:auto!important;min-height:0!important;max-height:none!important;overflow-y:visible!important;overflow-x:hidden;background:transparent;}' +
+    'img,svg,video,canvas{max-width:100%;height:auto;}' +
+    '</style>';
   const bridge =
     '<script>(function(){' +
     'var fid=' + JSON.stringify(frameId || '') + ';' +
-    'function sendH(){try{var h=Math.max(document.body?document.body.scrollHeight:0,document.documentElement?document.documentElement.scrollHeight:0);if(h>0&&window.parent)window.parent.postMessage({type:"helper_iframe_resize",id:fid,height:h},"*");}catch(e){}}' +
-    'window.addEventListener("load",function(){sendH();setTimeout(sendH,120);setTimeout(sendH,450);});' +
+    'var lastH=0;' +
+    'function sendH(){try{' +
+    'var b=document.body,de=document.documentElement;' +
+    'var h=Math.max(b?b.scrollHeight:0,b?b.offsetHeight:0,de?de.scrollHeight:0);' +
+    'if(h>0&&Math.abs(h-lastH)>2&&window.parent){lastH=h;window.parent.postMessage({type:"helper_iframe_resize",id:fid,height:h},"*");}' +
+    '}catch(e){}}' +
+    'window.addEventListener("load",function(){sendH();setTimeout(sendH,120);setTimeout(sendH,450);setTimeout(sendH,1200);});' +
     'if(typeof ResizeObserver!=="undefined"){try{new ResizeObserver(sendH).observe(document.documentElement);}catch(e){}}' +
-    'setInterval(sendH,900);' +
+    'if(typeof MutationObserver!=="undefined"){try{new MutationObserver(sendH).observe(document.documentElement,{childList:true,subtree:true,attributes:true});}catch(e){}}' +
+    'setInterval(sendH,1000);' +
     'function dispatchChat(txt){if(!txt)return;try{window.parent.postMessage({type:"helper_iframe_send",text:String(txt)},"*");}catch(e){}}' +
     'window.sendToChat=dispatchChat;' +
     'window.triggerSlash=function(cmd){var c=String(cmd||"").trim();if(/^\/send\s+/i.test(c))dispatchChat(c.replace(/^\/send\s+/i,""));else if(/^\/echo\s+/i.test(c)){}else if(c&&c[0]!=="/")dispatchChat(c);};' +
@@ -499,36 +518,18 @@ function buildLiveSrcDoc(code, lang, frameId) {
     '})();<\/script>';
   if (isSvg && !/<html/i.test(raw)) {
     return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-      '<style>html,body{margin:0;padding:8px;display:flex;justify-content:center;align-items:center;background:transparent;overflow:hidden}svg{max-width:100%;height:auto}</style>' +
-      bridge + '</head><body>' + raw + '</body></html>';
+      baseCss + bridge + '</head><body>' + raw + '</body></html>';
   }
   if (/<html/i.test(raw) || /<!doctype/i.test(raw)) {
-    if (/<head[^>]*>/i.test(raw)) return raw.replace(/<head[^>]*>/i, m => m + bridge);
-    if (/<body[^>]*>/i.test(raw)) return raw.replace(/<body[^>]*>/i, m => bridge + m);
-    return bridge + raw;
+    if (/<\/head>/i.test(raw)) return raw.replace(/<\/head>/i, baseCss + bridge + '</head>');
+    if (/<head[^>]*>/i.test(raw)) return raw.replace(/<head[^>]*>/i, m => m + baseCss + bridge);
+    if (/<body[^>]*>/i.test(raw)) return raw.replace(/<body[^>]*>/i, m => baseCss + bridge + m);
+    return baseCss + bridge + raw;
   }
   return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<style>html,body{margin:0;padding:10px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;box-sizing:border-box}*,*::before,*::after{box-sizing:border-box}img{max-width:100%;height:auto}</style>' +
-    bridge + '</head><body>' + raw + '</body></html>';
+    '<style>html,body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;box-sizing:border-box}*,*::before,*::after{box-sizing:border-box}</style>' +
+    baseCss + bridge + '</head><body>' + raw + '</body></html>';
 }
-let _curFullHtml = { code: '', lang: 'html' };
-function openHtmlPreviewModal(code, lang, title) {
-  const m = $('htmlPreviewModal'), f = $('htmlPreviewFrame');
-  if (!m || !f) return;
-  _curFullHtml = { code: code || '', lang: lang || 'html' };
-  if ($('hpTitle')) $('hpTitle').textContent = title || '实时预览';
-  f.srcdoc = buildLiveSrcDoc(_curFullHtml.code, _curFullHtml.lang, 'full_preview');
-  m.style.display = 'flex';
-}
-if ($('hpCloseBtn')) $('hpCloseBtn').addEventListener('click', () => {
-  const m = $('htmlPreviewModal'), f = $('htmlPreviewFrame');
-  if (m) m.style.display = 'none';
-  if (f) f.srcdoc = '';
-});
-if ($('hpRefreshBtn')) $('hpRefreshBtn').addEventListener('click', () => {
-  const f = $('htmlPreviewFrame');
-  if (f) f.srcdoc = buildLiveSrcDoc(_curFullHtml.code, _curFullHtml.lang, 'full_preview');
-});
 if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('message', ev => {
     const d = ev && ev.data;
@@ -536,12 +537,10 @@ if (typeof window !== 'undefined' && window.addEventListener) {
     if (d.type === 'helper_iframe_resize' && d.id && d.height) {
       const fr = document.querySelector('iframe.md-live-frame[data-fid="' + d.id + '"]');
       if (fr) {
-        const h = Math.max(84, Math.min(640, Math.ceil(Number(d.height) || 180) + 4));
+        const h = Math.max(40, Math.min(12000, Math.ceil(Number(d.height) || 120) + 2));
         fr.style.height = h + 'px';
       }
     } else if (d.type === 'helper_iframe_send' && d.text) {
-      const m = $('htmlPreviewModal'), f = $('htmlPreviewFrame');
-      if (m && m.style.display === 'flex') { m.style.display = 'none'; if (f) f.srcdoc = ''; }
       if (typeof inputEl !== 'undefined' && inputEl && typeof send === 'function') {
         inputEl.value = String(d.text);
         send();
@@ -555,7 +554,7 @@ function renderSafeMarkdown(raw) {
   const blocks = [];
   const links = [];
   const imgs = [];
-  // 1) 已闭合代码块（html / htm / svg 默认开启实时可视化渲染）
+  // 1) 已闭合代码块（html / htm / svg 默认无边框无缝实时渲染）
   let tmp = s.replace(/```([a-zA-Z0-9_+-]*)\n?([\s\S]*?)```/g, function(_, lang, code) {
     const idx = blocks.length;
     const lg = (lang || '').trim().toLowerCase() || 'code';
@@ -563,13 +562,13 @@ function renderSafeMarkdown(raw) {
     blocks.push({ lang: lg, code: code, live: isLive });
     return '@@CODEBLOCK_' + idx + '@@';
   });
-  // 2) 流式输出中尚未闭合的代码块：先渲染为碳黑代码卡，闭合后自动切为实时渲染
+  // 2) 流式输出中尚未闭合的代码块：先渲染为碳黑代码卡，闭合后自动无缝渲染
   tmp = tmp.replace(/```([a-zA-Z0-9_+-]*)\n([\s\S]*)$/, function(_, lang, code) {
     const idx = blocks.length;
     blocks.push({ lang: (lang || '').trim().toLowerCase() || 'code', code: code, live: false });
     return '@@CODEBLOCK_' + idx + '@@';
   });
-  // 3) 酒馆角色卡裸输出完整 HTML 文档或带 <style> 的前端状态栏（自动默认渲染）
+  // 3) 酒馆角色卡裸输出完整 HTML 文档或带 <style> 的前端页面（自动无缝嵌入渲染）
   tmp = tmp.replace(/(<!DOCTYPE\s+html[\s\S]*?<\/html>|<html[\s\S]*?<\/html>|<style[\s\S]*?<\/style>\s*<[a-zA-Z][^>]*>[\s\S]*?<\/[a-zA-Z]+>)/gi, function(match) {
     const idx = blocks.length;
     blocks.push({ lang: 'html', code: match, live: true });
@@ -578,13 +577,13 @@ function renderSafeMarkdown(raw) {
 
   let out = escHtml(tmp);
   out = out.replace(/@\u200b([^\u200b]+)\u200b/g, '<span class="hl">@$1</span>');
-  // 4) Markdown 图片 ![alt](https://...) 直出（支持酒馆多女主图床立绘）
+  // 4) Markdown 图片 ![alt](https://...) 直出
   out = out.replace(/!\[([^\]\n]*)\]\((https?:\/\/[^\s)<>"']+)\)/g, function(_, alt, url) {
     const idx = imgs.length;
     imgs.push('<img class="md-img" src="' + url + '" alt="' + alt + '" loading="lazy" />');
     return '@@MDIMG_' + idx + '@@';
   });
-  // 5) Markdown 链接 [title](https://...)
+  // 5) Markdown 链接
   out = out.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)<>"']+)\)/g, function(_, label, url) {
     const idx = links.length;
     links.push('<a class="md-link" href="' + url + '" data-href="' + url + '">' + label + '</a>');
@@ -593,7 +592,7 @@ function renderSafeMarkdown(raw) {
   // 6) 加粗与行内代码
   out = out.replace(/`([^`\n]+)`/g, '<code class="md-code">$1</code>');
   out = out.replace(/\*\*([^\n*]+?)\*\*/g, '<strong>$1</strong>');
-  // 7) 裸 URL 自动转为可点击蓝链
+  // 7) 裸 URL 自动转蓝链
   out = out.replace(/(https?:\/\/[A-Za-z0-9._~:\/?#\[\]@!$&'()*+,;=%\-]+)/g, function(url) {
     let clean = url;
     let tail = '';
@@ -608,7 +607,7 @@ function renderSafeMarkdown(raw) {
   // 8) 标题与引用块
   out = out.replace(/^#{1,3}\s+(.+)$/gm, '<div class="md-h">$1</div>');
   out = out.replace(/^&gt;\s?(.*)$/gm, '<div class="md-bq">$1</div>');
-  // 9) 还原代码块 / 默认实时渲染卡片
+  // 9) 还原：前端卡直接原生酒馆无边框无缝嵌入，无全屏按钮与灰栏
   for (let i = 0; i < blocks.length; i++) {
     const blk = blocks[i];
     if (blk.live) {
@@ -616,16 +615,9 @@ function renderSafeMarkdown(raw) {
       blk.fid = fid;
       const liveHtml =
         '<div class="md-live-card" data-cb="' + i + '">' +
-          '<div class="md-live-bar">' +
-            '<span class="md-live-tag">' + (blk.lang === 'svg' ? 'SVG 预览' : '实时渲染') + '</span>' +
-            '<div class="md-live-ops">' +
-              '<button type="button" class="md-live-btn" data-live-toggle="' + i + '">源码</button>' +
-              '<button type="button" class="md-live-btn primary" data-live-full="' + i + '">全屏</button>' +
-              '<button type="button" class="md-live-btn md-copy-btn" data-cb="' + i + '">复制</button>' +
-            '</div>' +
-          '</div>' +
-          '<div class="md-live-stage"><iframe class="md-live-frame" data-fid="' + fid + '" data-cb-frame="' + i + '" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></div>' +
-          '<div class="md-live-src" style="display:none"><pre class="md-pre">' + escHtml(blk.code) + '</pre></div>' +
+          '<button type="button" class="md-live-src-pill" data-live-toggle="' + i + '">源码</button>' +
+          '<div class="md-live-stage"><iframe class="md-live-frame" data-fid="' + fid + '" data-cb-frame="' + i + '" sandbox="allow-scripts" scrolling="no" referrerpolicy="no-referrer"></iframe></div>' +
+          '<div class="md-live-src" style="display:none"><div class="md-pre-bar"><span class="md-lang">' + escHtml(blk.lang) + '</span><button type="button" class="md-copy-btn" data-cb="' + i + '">复制</button></div><pre class="md-pre">' + escHtml(blk.code) + '</pre></div>' +
         '</div>';
       out = out.replace('@@CODEBLOCK_' + i + '@@', liveHtml);
     } else {
@@ -665,14 +657,6 @@ function setBubbleText(d, text) {
           sc.style.display = showSrc ? 'block' : 'none';
           st.style.display = showSrc ? 'none' : 'block';
           btn.textContent = showSrc ? '预览' : '源码';
-        });
-      });
-      d.querySelectorAll('[data-live-full]').forEach(btn => {
-        btn.addEventListener('click', ev => {
-          ev.stopPropagation();
-          const idx = parseInt(btn.getAttribute('data-live-full'), 10);
-          const blk = r.blocks[idx];
-          if (blk) openHtmlPreviewModal(blk.code, blk.lang, blk.lang === 'svg' ? 'SVG 全屏预览' : 'HTML 实时预览');
         });
       });
       d.querySelectorAll('img.md-img').forEach(img => {
@@ -769,9 +753,10 @@ function renderList() {
     cnt.textContent = _totalCnt + ' 条';
     d.title = a.setting || '';
     d.classList.add('has-ava');
-    if (a.avatar) {
+    const _avaUrl = effectiveAvatarOf(a);
+    if (_avaUrl) {
       const ava = document.createElement('img');
-      ava.className = 'ag-ava-sm'; ava.src = a.avatar; ava.alt = '';
+      ava.className = 'ag-ava-sm'; ava.src = _avaUrl; ava.alt = '';
       d.appendChild(ava);
     } else {
       const ph = document.createElement('div');
@@ -1031,7 +1016,7 @@ function syncModalAvatarPreview() {
   }
 }
 function openModal(a) {
-  pendingModalAvatar = (a && a.avatar) ? a.avatar : '';
+  pendingModalAvatar = a ? effectiveAvatarOf(a) : '';
   if (a && a.id) {
     editingId = a.id;
     modalTitleEl.textContent = '编辑角色卡';
@@ -1154,19 +1139,22 @@ function showGhost(a, x, y, srcEl) {
     g.style.height = Math.round(r.height) + 'px';
   }
   const _totalCnt = (Array.isArray(a.sessions) && a.sessions.length) ? a.sessions.reduce((s, it) => s + (Number(it.count) || 0), 0) : (a.count || 0);
-  g.className = 'show' + (a.avatar ? ' has-ava' : '') + (a.id === currentId ? ' active' : '');
+  g.className = 'show has-ava';
   const nm = document.createElement('div'); nm.className = 'aname'; nm.textContent = brief(a.name, 12);
   const ct = document.createElement('div'); ct.className = 'acount';
   ct.textContent = _totalCnt + ' 条';
-  if (a.avatar) {
-    const ava = document.createElement('img'); ava.className = 'ag-ava-sm'; ava.src = a.avatar; ava.alt = '';
-    const tw = document.createElement('div');
-    tw.style.cssText = 'flex:1;min-width:0;display:flex;flex-direction:column;gap:2px';
-    tw.appendChild(nm); tw.appendChild(ct);
-    g.appendChild(ava); g.appendChild(tw);
+  const _gAva = effectiveAvatarOf(a);
+  if (_gAva) {
+    const ava = document.createElement('img'); ava.className = 'ag-ava-sm'; ava.src = _gAva; ava.alt = '';
+    g.appendChild(ava);
   } else {
-    g.appendChild(nm); g.appendChild(ct);
+    const ph = document.createElement('div'); ph.className = 'ag-ava-sm-ph'; ph.innerHTML = SIDE_AVATAR_PLACEHOLDER_SVG;
+    g.appendChild(ph);
   }
+  const tw = document.createElement('div');
+  tw.style.cssText = 'flex:1;min-width:0;display:flex;flex-direction:column;gap:2px';
+  tw.appendChild(nm); tw.appendChild(ct);
+  g.appendChild(tw);
   g.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0) translate(-50%,-50%)';
 }
 function moveGhost(x, y) {
@@ -1208,6 +1196,7 @@ async function dropDrag(aid) {   // 拖入红色垃圾桶 = 二次确认后才�
     await fetch(API + '/agents/' + aid, { method: 'DELETE' });
     if (currentId === aid) currentId = null;
     await loadAgents();
+    if (typeof loadRoleResources === 'function') loadRoleResources();
     if (!agents.length) { showEmpty(); stopDragMode(); }
   } catch (e) { setStatus('删除失败', 'err'); }
 }

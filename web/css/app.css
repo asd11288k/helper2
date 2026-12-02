@@ -2365,73 +2365,82 @@
     display: block;
   }
 
-  /* 2) 对话内图床立绘图片直出 + 默认前端实时渲染卡片 + 全屏预览画布 */
+  /* 2) 侧边栏角色卡选中样式与会话选中样式互换 */
+  .agent-item { border: 1px solid transparent !important; }
+  .agent-item.active {
+    background: var(--accent-soft) !important;
+    border: 1px solid var(--accent-border) !important;
+    box-shadow: none !important;
+  }
+  body.dragging .agent-item.active {
+    background: transparent !important;
+    border-color: transparent !important;
+  }
+  .sess-item.on {
+    background: var(--accent-soft) !important;
+    color: var(--accent) !important;
+    border: 1px solid transparent !important;
+    font-weight: 600 !important;
+  }
+
+  /* 3) 酒馆原生无缝前端渲染（零边框、零灰栏、零全屏按钮、全高自适应融进聊天流） */
   .md-img {
     display: block;
     max-width: 100%;
-    max-height: 420px;
-    border-radius: 14px;
-    margin: 8px 0;
+    max-height: 460px;
+    border-radius: 12px;
+    margin: 6px 0;
     object-fit: cover;
     cursor: pointer;
-    box-shadow: 0 4px 16px rgba(15, 23, 42, .10);
   }
   .md-live-card {
-    margin: 10px 0;
-    border-radius: 16px;
-    overflow: hidden;
-    background: var(--surface, var(--panel));
-    border: 1px solid rgba(15, 23, 42, .08);
-    box-shadow: 0 6px 22px rgba(15, 23, 42, .06);
+    position: relative;
+    width: 100%;
+    margin: 4px 0;
+    padding: 0;
+    border: none !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    overflow: visible;
   }
-  body.dark .md-live-card {
-    border-color: rgba(255, 255, 255, .09);
-    box-shadow: 0 8px 26px rgba(0, 0, 0, .36);
-  }
-  .md-live-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 8px 12px;
-    background: var(--panel2);
-    border-bottom: 1px solid rgba(15, 23, 42, .06);
-  }
-  body.dark .md-live-bar { border-bottom-color: rgba(255, 255, 255, .07); }
-  .md-live-tag {
-    font-size: 11.5px;
-    font-weight: 700;
-    color: var(--accent);
-    letter-spacing: .2px;
-  }
-  .md-live-ops { display: flex; align-items: center; gap: 6px; }
-  .md-live-btn {
-    border: 1px solid rgba(15, 23, 42, .09);
-    background: var(--surface, var(--panel));
-    color: var(--sub);
+  .md-live-src-pill {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    z-index: 4;
+    border: none;
     border-radius: 999px;
-    padding: 3px 10px;
-    font-size: 11px;
+    padding: 2px 8px;
+    font-size: 10px;
     font-weight: 600;
+    background: rgba(15, 23, 42, .32);
+    color: #ffffff;
+    opacity: .38;
     cursor: pointer;
     font-family: inherit;
+    transition: opacity .15s ease;
   }
-  body.dark .md-live-btn { border-color: rgba(255, 255, 255, .10); }
-  .md-live-btn.primary {
-    background: var(--accent-soft);
-    border-color: var(--accent-border);
-    color: var(--accent);
+  .md-live-src-pill:active { opacity: 1; }
+  .md-live-stage {
+    width: 100%;
+    background: transparent;
+    overflow: visible;
   }
-  .md-live-stage { width: 100%; background: #ffffff; overflow: hidden; }
-  body.dark .md-live-stage { background: #141822; }
   .md-live-frame {
     display: block;
     width: 100%;
-    height: 220px;
-    border: none;
-    background: transparent;
+    height: 180px;
+    border: none !important;
+    background: transparent !important;
+    overflow: hidden;
   }
-  .md-live-src { background: #131722; }
+  .md-live-src {
+    border-radius: 14px;
+    overflow: hidden;
+    background: #131722;
+    border: 1px solid rgba(255, 255, 255, .08);
+  }
   .md-live-src pre {
     margin: 0 !important;
     padding: 12px 14px !important;
@@ -2442,37 +2451,6 @@
     overflow-x: auto !important;
     background: transparent !important;
   }
-  #htmlPreviewModal {
-    position: fixed;
-    inset: 0;
-    z-index: 125;
-    display: none;
-    flex-direction: column;
-    background: var(--bg);
-  }
-  #htmlPreviewBar {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 11px 14px;
-    background: var(--header-bg);
-    color: var(--header-fg);
-    border-bottom: 1px solid rgba(15, 23, 42, .06);
-    flex-shrink: 0;
-  }
-  #htmlPreviewBar .st { flex: 1; text-align: center; font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #htmlPreviewBar button {
-    background: var(--header-btn-bg);
-    color: var(--header-fg);
-    border: 1px solid var(--header-btn-bd);
-    border-radius: 999px;
-    padding: 6px 13px;
-    font-size: 12.5px;
-    font-weight: 600;
-    cursor: pointer;
-    font-family: inherit;
-  }
-  #htmlPreviewFrame { flex: 1; width: 100%; border: none; background: #ffffff; }
 
   /* 3) 预设模块编辑卡片 */
   .ps-mod-card {
