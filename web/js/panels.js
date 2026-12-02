@@ -513,8 +513,9 @@ function extractTavernCard(rawObj) {
   const ext = (d.extensions && typeof d.extensions === 'object') ? d.extensions : ((rawObj.extensions && typeof rawObj.extensions === 'object') ? rawObj.extensions : {});
   const thParsed = extractTavernHelperExt(ext);
   const regexScripts = Array.isArray(ext.regex_scripts) ? ext.regex_scripts : [];
+  const altGreetings = Array.isArray(d.alternate_greetings) ? d.alternate_greetings.map(x => String(x || '')) : [];
   return {
-    name, setting: parts.join('\n\n'), firstMes, wbName, wbEntries,
+    name, setting: parts.join('\n\n'), firstMes, alternateGreetings: altGreetings, wbName, wbEntries,
     regexScripts, helperScripts: thParsed.scripts, initialVars: thParsed.variables
   };
 }
@@ -1315,7 +1316,8 @@ triggerImportTavernCard = function(onDone) {
         isTavern: true,
         regexScripts: card.regexScripts || [],
         helperScripts: card.helperScripts || [],
-        initialVars: card.initialVars || {}
+        initialVars: card.initialVars || {},
+        alternateGreetings: card.alternateGreetings || []
       };
       if (card.wbEntries && card.wbEntries.length) {
         const wbr = await fetch(API + '/worldbooks', {

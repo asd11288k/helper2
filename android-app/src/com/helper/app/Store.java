@@ -326,6 +326,7 @@ public final class Store {
             if (cfg.has("isTavern")) cur.put("isTavern", cfg.optBoolean("isTavern", false));
             if (cfg.has("helperScripts") && cfg.optJSONArray("helperScripts") != null) cur.put("helperScripts", cfg.optJSONArray("helperScripts"));
             if (cfg.has("initialVars") && cfg.optJSONObject("initialVars") != null) cur.put("initialVars", cfg.optJSONObject("initialVars"));
+            if (cfg.has("alternateGreetings") && cfg.optJSONArray("alternateGreetings") != null) cur.put("alternateGreetings", cfg.optJSONArray("alternateGreetings"));
             a.put("cardConfig", cur);
             save();
             return cur;

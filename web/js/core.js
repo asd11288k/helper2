@@ -616,9 +616,70 @@ function applyTavernRegex(text) {
   return out;
 }
 
+function extractBalancedHtmlBlocks(text, blocks) {
+  let out = String(text || '');
+  // 1) Full HTML documents first
+  out = out.replace(/(<!DOCTYPE\s+html[\s\S]*?<\/html>|<html\b[\s\S]*?<\/html>)/gi, function(match) {
+    const idx = blocks.length;
+    blocks.push({ lang: 'html', code: match, nativeLive: true, previewable: false });
+    return '@@CODEBLOCK_' + idx + '@@';
+  });
+
+  // 2) Balanced tag-depth scanner for <style>...</style> + root container or nested <div>/<section>/<main> + optional trailing <script>
+  const openRe = /(?:<style\b[^>]*>[\s\S]*?<\/style>\s*)*<(div|section|main|article|details|svg|table)\b[^>]*>/gi;
+  let result = '';
+  let pos = 0;
+  while (pos < out.length) {
+    openRe.lastIndex = pos;
+    const m = openRe.exec(out);
+    if (!m) { result += out.slice(pos); break; }
+    const start = m.index;
+    const tag = m[1].toLowerCase();
+    const matchedLead = m[0];
+    // Only treat as frontend card if it has <style> or style=/class=/id= attribute or <svg>
+    const looksFrontend = /<style\b/i.test(matchedLead) || tag === 'svg' || /\b(?:style|class|id)\s*=/i.test(matchedLead);
+    if (!looksFrontend) {
+      result += out.slice(pos, openRe.lastIndex);
+      pos = openRe.lastIndex;
+      continue;
+    }
+    const tagScan = new RegExp('<(\\/?)' + tag + '\\b[^>]*>', 'gi');
+    let depth = 1;
+    let cursor = openRe.lastIndex;
+    tagScan.lastIndex = cursor;
+    let endIdx = -1;
+    let tm;
+    while ((tm = tagScan.exec(out)) !== null) {
+      if (tm[1] === '/') depth--;
+      else if (!/\/>\s*$/.test(tm[0])) depth++;
+      if (depth === 0) { endIdx = tagScan.lastIndex; break; }
+    }
+    if (endIdx < 0) {
+      // Unclosed tag: capture to end of text so card is never silently dropped
+      endIdx = out.length;
+    } else {
+      // Also capture any immediately following <script>...</script> or <style>...</style> belonging to this card
+      const tailRe = /^\s*(?:<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>)+/i;
+      const tailM = out.slice(endIdx).match(tailRe);
+      if (tailM) endIdx += tailM[0].length;
+    }
+    result += out.slice(pos, start);
+    const fullHtml = out.slice(start, endIdx);
+    const idx = blocks.length;
+    blocks.push({ lang: tag === 'svg' ? 'svg' : 'html', code: fullHtml, nativeLive: true, previewable: false });
+    result += '@@CODEBLOCK_' + idx + '@@';
+    pos = endIdx;
+  }
+  return result;
+}
+
 function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
   const isSvg = String(lang || '').toLowerCase() === 'svg';
-  const raw = String(code || '').trim();
+  let raw = String(code || '').trim();
+  // Rewrite 100vh / 100dvh / 100svh in inline styles when embedded seamlessly so iframe never locks to initial viewport height
+  if (!isDailyPreview) {
+    raw = raw.replace(/\b100(?:d|s|l)?vh\b/gi, 'auto');
+  }
   const curAg = agents.find(x => x.id === currentId);
   const charName = (curAg && curAg.name) || '小助手';
   const initVarsJson = JSON.stringify(currentSessionVars || {});
@@ -631,11 +692,21 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
        '</style>');
   const bridge =
     '<script>(function(){' +
+    // 1) Safe in-memory localStorage / sessionStorage polyfill for sandboxed iframe
+    'try{var _t=window.localStorage;_t.setItem("_x","1");_t.removeItem("_x");}catch(e){var _mem={};var _st={getItem:function(k){return _mem.hasOwnProperty(k)?_mem[k]:null;},setItem:function(k,v){_mem[String(k)]=String(v);},removeItem:function(k){delete _mem[String(k)];},clear:function(){_mem={};}};try{Object.defineProperty(window,"localStorage",{value:_st});Object.defineProperty(window,"sessionStorage",{value:_st});}catch(e2){}}' +
+    // 2) Lightweight jQuery ($) shim so SillyTavern cards & preset scripts never fail with "$ is not defined"
+    'if(!window.jQuery){' +
+      'function JQ(sel,ctx){if(!(this instanceof JQ))return new JQ(sel,ctx);var els=[];if(!sel){}else if(typeof sel==="function"){if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",sel);else setTimeout(sel,0);return this;}else if(typeof sel==="string"){var t=sel.trim();if(t[0]==="<"){var d=document.createElement("div");d.innerHTML=t;els=Array.prototype.slice.call(d.children);}else{try{els=Array.prototype.slice.call((ctx||document).querySelectorAll(t));}catch(e){}}}else if(sel instanceof JQ){els=sel.els.slice();}else if(sel.nodeType||sel===window){els=[sel];}else if(sel.length!==undefined){els=Array.prototype.slice.call(sel);}this.els=els;this.length=els.length;for(var i=0;i<els.length;i++)this[i]=els[i];}' +
+      'JQ.prototype={each:function(fn){for(var i=0;i<this.els.length;i++)fn.call(this.els[i],i,this.els[i]);return this;},on:function(ev,sel,fn){if(typeof sel==="function"){fn=sel;sel=null;}var evs=String(ev).split(/\\s+/);return this.each(function(){var el=this;evs.forEach(function(e){if(!e)return;el.addEventListener(e.split(".")[0],function(evt){if(!sel){fn.call(el,evt);}else{var t=evt.target&&evt.target.closest?evt.target.closest(sel):null;if(t&&el.contains(t))fn.call(t,evt);}});});});},click:function(fn){if(fn)return this.on("click",fn);return this.each(function(){if(this.click)this.click();});},find:function(s){var out=[];this.each(function(){try{out=out.concat(Array.prototype.slice.call(this.querySelectorAll(s)));}catch(e){}});return new JQ(out);},append:function(c){return this.each(function(){if(typeof c==="string")this.insertAdjacentHTML("beforeend",c);else if(c instanceof JQ)c.each(function(){this.parentNode!==arguments[0]&&arguments[0].appendChild(this);}.bind(null,this));else if(c&&c.nodeType)this.appendChild(c);});},prepend:function(c){return this.each(function(){if(typeof c==="string")this.insertAdjacentHTML("afterbegin",c);else if(c&&c.nodeType)this.insertBefore(c,this.firstChild);});},html:function(v){if(v===undefined)return this.els[0]?this.els[0].innerHTML:"";return this.each(function(){this.innerHTML=v;});},text:function(v){if(v===undefined)return this.els[0]?this.els[0].textContent:"";return this.each(function(){this.textContent=v;});},val:function(v){if(v===undefined)return this.els[0]?this.els[0].value:"";return this.each(function(){this.value=v;});},attr:function(k,v){if(v===undefined)return this.els[0]?this.els[0].getAttribute(k):undefined;return this.each(function(){this.setAttribute(k,v);});},data:function(k,v){return this.attr("data-"+k,v);},css:function(k,v){if(typeof k==="object")return this.each(function(){Object.keys(k).forEach(function(p){this.style[p]=k[p];},this);});if(v===undefined)return this.els[0]?getComputedStyle(this.els[0])[k]:"";return this.each(function(){this.style[k]=v;});},addClass:function(c){var cs=String(c).split(/\\s+/);return this.each(function(){cs.forEach(function(x){if(x)this.classList.add(x);},this);});},removeClass:function(c){var cs=String(c).split(/\\s+/);return this.each(function(){cs.forEach(function(x){if(x)this.classList.remove(x);},this);});},toggleClass:function(c,f){return this.each(function(){if(f===undefined)this.classList.toggle(c);else this.classList.toggle(c,!!f);});},hasClass:function(c){return !!(this.els[0]&&this.els[0].classList.contains(c));},show:function(){return this.each(function(){this.style.display="";});},hide:function(){return this.each(function(){this.style.display="none";});},remove:function(){return this.each(function(){if(this.parentNode)this.parentNode.removeChild(this);});},empty:function(){return this.html("");},eq:function(i){return new JQ(this.els[i]||[]);},closest:function(s){return new JQ(this.els[0]&&this.els[0].closest?this.els[0].closest(s):[]);},parent:function(){return new JQ(this.els[0]?this.els[0].parentElement:[]);}};' +
+      'window.jQuery=window.$=function(s,c){return new JQ(s,c);};' +
+    '}' +
+    'if(!window.toastr){window.toastr={info:function(){},success:function(){},warning:function(){},error:function(){}};}' +
+    // 3) Auto-height & TavernHelper bridge
     'var fid=' + JSON.stringify(frameId || '') + ';' +
     'var _vars=' + initVarsJson + ';' +
     'var _ev={};' +
     'var _lastH=0;' +
-    'function unlockTree(){try{var all=document.querySelectorAll("body, body *");for(var i=0;i<all.length;i++){var el=all[i];var cs=getComputedStyle(el);if(cs.position==="fixed"){el.style.position="relative";el.style.top="auto";el.style.bottom="auto";el.style.left="auto";el.style.right="auto";}if(cs.overflowY==="auto"||cs.overflowY==="scroll"||cs.overflowY==="hidden"){if(el.scrollHeight>el.clientHeight+16&&el.clientHeight>=120){el.style.height="auto";el.style.maxHeight="none";el.style.overflowY="visible";}}if(cs.height&&parseFloat(cs.height)>=window.innerHeight-2&&el.scrollHeight>window.innerHeight){el.style.height="auto";el.style.minHeight="0";}}}catch(e){}}' +
+    'function unlockTree(){try{var all=document.querySelectorAll("body, body *");for(var i=0;i<all.length;i++){var el=all[i];var cs=getComputedStyle(el);if(cs.position==="fixed"){el.style.position="relative";el.style.top="auto";el.style.bottom="auto";el.style.left="auto";el.style.right="auto";}if((cs.overflowY==="auto"||cs.overflowY==="scroll"||cs.overflowY==="hidden")&&el.scrollHeight>el.clientHeight+12&&el.clientHeight>=80){el.style.height="auto";el.style.maxHeight="none";el.style.overflowY="visible";}}}catch(e){}}' +
     'function calcH(){try{var b=document.body,de=document.documentElement;var h=Math.max(b?b.scrollHeight:0,b?b.offsetHeight:0,de?de.scrollHeight:0);if(b){var ch=b.children;for(var i=0;i<ch.length;i++){var r=ch[i].getBoundingClientRect();if(r&&r.bottom>h)h=Math.ceil(r.bottom);}}return h;}catch(e){return 0;}}' +
     'function sendH(){if(' + (isDailyPreview ? 'true' : 'false') + ')return;unlockTree();var h=calcH();if(h>0&&Math.abs(h-_lastH)>2&&window.parent){_lastH=h;window.parent.postMessage({type:"helper_iframe_resize",id:fid,height:h},"*");}}' +
     'window.addEventListener("load",function(){sendH();setTimeout(sendH,120);setTimeout(sendH,450);setTimeout(sendH,1200);});' +
@@ -643,6 +714,7 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
     'if(typeof MutationObserver!=="undefined"){try{new MutationObserver(sendH).observe(document.documentElement,{childList:true,subtree:true,attributes:true});}catch(e){}}' +
     'setInterval(sendH,900);' +
     'function dispatchChat(txt){if(!txt)return;try{window.parent.postMessage({type:"helper_iframe_send",text:String(txt)},"*");}catch(e){}}' +
+    'function dispatchSwipe(idx,txt){try{window.parent.postMessage({type:"helper_swipe_greeting",index:idx,text:txt},"*");}catch(e){}}' +
     'function syncVars(rep){try{window.parent.postMessage({type:"helper_vars_set",vars:_vars,replace:!!rep},"*");}catch(e){}}' +
     'function cloneV(){try{return JSON.parse(JSON.stringify(_vars||{}));}catch(e){return Object.assign({},_vars);}}' +
     'window.sendToChat=dispatchChat;' +
@@ -652,7 +724,7 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
     'window.iframe_events={MESSAGE_IFRAME_RENDER_STARTED:"message_iframe_render_started",MESSAGE_IFRAME_RENDER_ENDED:"message_iframe_render_ended",GENERATION_ENDED:"js_generation_ended"};' +
     'window.eventOn=function(n,fn){(_ev[n]=_ev[n]||[]).push(fn);};' +
     'window.eventEmit=function(n){var a=Array.prototype.slice.call(arguments,1);(_ev[n]||[]).forEach(function(fn){try{fn.apply(null,a);}catch(e){}});};' +
-    'window.triggerSlash=function(cmd){var c=String(cmd||"").trim();if(/^\/send\s+/i.test(c))dispatchChat(c.replace(/^\/send\s+/i,""));else if(/^\/setvar\s+/i.test(c)){var m=c.match(/^\/setvar\s+key=([^\s]+)\s+([\s\S]+)$/i);if(m){_vars[m[1]]=m[2];syncVars(false);}}else if(c&&c[0]!=="/")dispatchChat(c);};' +
+    'window.triggerSlash=function(cmd){var c=String(cmd||"").trim();if(/^\/send\s+/i.test(c))dispatchChat(c.replace(/^\/send\s+/i,""));else if(/^\/swipes?\s+(\d+)/i.test(c)){var m=c.match(/^\/swipes?\s+(\d+)/i);if(m)dispatchSwipe(parseInt(m[1],10),null);}else if(/^\/setvar\s+/i.test(c)){var m2=c.match(/^\/setvar\s+key=([^\s]+)\s+([\s\S]+)$/i);if(m2){_vars[m2[1]]=m2[2];syncVars(false);}}else if(c&&c[0]!=="/")dispatchChat(c);};' +
     'window.SillyTavern={getContext:function(){return {name1:"用户",name2:' + JSON.stringify(charName) + ',chat:[],variables:_vars};}};' +
     'var TH={' +
       'triggerSlash:window.triggerSlash,' +
@@ -667,13 +739,16 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
       'getChatMessages:function(){return [];},' +
       'getLastMessageId:function(){return 0;},' +
       'getCurrentMessageId:function(){return 0;},' +
+      'setChatMessage:function(a,b,c){if(typeof a==="string")dispatchSwipe(c&&c.swipe_id!==undefined?c.swipe_id:null,a);else if(a&&typeof a==="object")dispatchSwipe(a.swipe_id!==undefined?a.swipe_id:null,a.message||null);},' +
+      'setChatMessages:function(list){if(Array.isArray(list)&&list[0])TH.setChatMessage(list[0]);},' +
+      'generate:function(opts){if(opts&&opts.user_input)dispatchChat(opts.user_input);else dispatchChat("开始");},' +
       'eventOn:window.eventOn,' +
       'eventEmit:window.eventEmit,' +
       'substParams:function(s){return String(s||"").replace(/\{\{char\}\}/gi,' + JSON.stringify(charName) + ').replace(/\{\{user\}\}/gi,"用户");},' +
       'mountFloatingButton:function(label,html){try{window.parent.postMessage({type:"helper_mount_fab",label:label||"菜单",html:html||""},"*");}catch(e){}}' +
     '};' +
     'window.TavernHelper=TH;window.Mvu={getAllVariables:TH.getAllVariables};' +
-    'window.getVariables=TH.getVariables;window.getAllVariables=TH.getAllVariables;window.replaceVariables=TH.replaceVariables;window.insertOrAssignVariables=TH.insertOrAssignVariables;window.updateVariablesWith=TH.updateVariablesWith;window.getChatMessages=TH.getChatMessages;window.getLastMessageId=TH.getLastMessageId;window.getCurrentMessageId=TH.getCurrentMessageId;' +
+    'window.getVariables=TH.getVariables;window.getAllVariables=TH.getAllVariables;window.replaceVariables=TH.replaceVariables;window.insertOrAssignVariables=TH.insertOrAssignVariables;window.updateVariablesWith=TH.updateVariablesWith;window.getChatMessages=TH.getChatMessages;window.getLastMessageId=TH.getLastMessageId;window.getCurrentMessageId=TH.getCurrentMessageId;window.setChatMessage=TH.setChatMessage;window.setChatMessages=TH.setChatMessages;' +
     '})();<\/script>';
   if (isSvg && !/<html/i.test(raw)) {
     return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -715,7 +790,7 @@ if (typeof window !== 'undefined' && window.addEventListener) {
     if (d.type === 'helper_iframe_resize' && d.id && d.height) {
       const fr = document.querySelector('iframe.md-live-frame[data-fid="' + d.id + '"]');
       if (fr) {
-        const h = Math.max(48, Math.min(18000, Math.ceil(Number(d.height) || 140) + 6));
+        const h = Math.max(48, Math.min(20000, Math.ceil(Number(d.height) || 240) + 6));
         fr.style.height = h + 'px';
       }
     } else if (d.type === 'helper_iframe_send' && d.text) {
@@ -724,6 +799,21 @@ if (typeof window !== 'undefined' && window.addEventListener) {
       if (typeof inputEl !== 'undefined' && inputEl && typeof send === 'function') {
         inputEl.value = String(d.text);
         send();
+      }
+    } else if (d.type === 'helper_swipe_greeting') {
+      const curAg = agents.find(x => x.id === currentId);
+      const alts = (curAg && curAg.cardConfig && Array.isArray(curAg.cardConfig.alternateGreetings)) ? curAg.cardConfig.alternateGreetings : [];
+      let nextText = d.text ? String(d.text) : '';
+      if (!nextText && d.index !== null && d.index !== undefined) {
+        const idx = Number(d.index);
+        if (idx === 0 && curAg && curAg.firstMes) nextText = curAg.firstMes;
+        else if (idx > 0 && alts[idx - 1]) nextText = alts[idx - 1];
+      }
+      if (nextText && currentId && currentSessionId) {
+        fetch(API + '/agents/' + encodeURIComponent(currentId) + '/sessions/' + encodeURIComponent(currentSessionId) + '/messages/0', {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ content: nextText })
+        }).then(() => selectAgent(currentId, currentSessionId)).catch(() => {});
       }
     } else if (d.type === 'helper_vars_set' && d.vars) {
       saveSessionVars(d.vars, !!d.replace);
@@ -751,7 +841,7 @@ function renderSafeMarkdown(raw) {
   const blocks = [];
   const links = [];
   const imgs = [];
-  // 1) 已闭合围栏代码块：仅导入的酒馆卡将 html/svg 直接无按钮纯画面渲染；其他角色卡保持碳黑代码卡 + 独立按钮
+  // 1) 已闭合围栏代码块：仅导入酒馆卡直接纯画面无按钮渲染；其他角色卡走碳黑代码卡 + 按钮
   let tmp = s.replace(/```([a-zA-Z0-9_+-]*)\n?([\s\S]*?)```/g, function(_, lang, code) {
     const idx = blocks.length;
     const lg = (lang || '').trim().toLowerCase() || 'code';
@@ -770,13 +860,9 @@ function renderSafeMarkdown(raw) {
     blocks.push({ lang: (lang || '').trim().toLowerCase() || 'code', code: code, nativeLive: false, previewable: false });
     return '@@CODEBLOCK_' + idx + '@@';
   });
-  // 3) 仅导入的酒馆卡：裸 HTML 文档、带 <style> 的页面或带样式 <div> 卡片直接无按钮纯画面无缝渲染
+  // 3) 仅导入酒馆卡：使用平衡标签深度解析器完整提取嵌套 HTML 前端卡（彻底解决嵌套 div 被截断）
   if (isTavern) {
-    tmp = tmp.replace(/(<!DOCTYPE\s+html[\s\S]*?<\/html>|<html[\s\S]*?<\/html>|<style[\s\S]*?<\/style>\s*<[a-zA-Z][^>]*>[\s\S]*?<\/[a-zA-Z]+>|<div\s+[^>]*(?:style|class)=["'][^"']+["'][^>]*>[\s\S]*?<\/div>)/gi, function(match) {
-      const idx = blocks.length;
-      blocks.push({ lang: 'html', code: match, nativeLive: true, previewable: false });
-      return '@@CODEBLOCK_' + idx + '@@';
-    });
+    tmp = extractBalancedHtmlBlocks(tmp, blocks);
   }
 
   let out = escHtml(tmp);
@@ -811,7 +897,7 @@ function renderSafeMarkdown(raw) {
   // 8) 标题与引用块
   out = out.replace(/^#{1,3}\s+(.+)$/gm, '<div class="md-h">$1</div>');
   out = out.replace(/^&gt;\s?(.*)$/gm, '<div class="md-bq">$1</div>');
-  // 9) 还原：导入酒馆卡 = 纯净无按钮画面；其他角色卡 = 碳黑代码卡 + 精致预览/复制按钮
+  // 9) 还原
   for (let i = 0; i < blocks.length; i++) {
     const blk = blocks[i];
     if (blk.nativeLive) {
