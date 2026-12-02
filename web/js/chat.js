@@ -497,30 +497,27 @@ async function loadTools() {
 }
 function renderToolList() {
   const box = $('toolList');
+  if (!box) return;
   box.innerHTML = '';
-  toolItems.filter(t => t && t.category !== 'plugin' && !(t.id && String(t.id).startsWith('plg_'))).forEach(t => {
+  const catMap = { web: '网络', file: '文件', memory: '记忆', system: '系统', plugin: '插件' };
+  const list = toolItems.filter(t => t && t.category !== 'plugin' && !(t.id && String(t.id).startsWith('plg_')));
+  if (!list.length) { box.innerHTML = '<div class="rc-empty-card">暂无内置工具。</div>'; return; }
+  list.forEach(t => {
     const row = document.createElement('div');
-    row.className = 'sk-item';
-    const main = document.createElement('div');
-    main.className = 'sk-main';
-    const catMap = { web: '网络', file: '文件', memory: '记忆', system: '系统', plugin: '插件' };
-    const nm = document.createElement('div');
-    nm.className = 'sk-name';
-    nm.innerHTML = escHtml('@' + t.name) + (t.category ? '<span class="tool-cat">' + escHtml(catMap[t.category] || t.category) + '</span>' : '');
-    const meta = document.createElement('div');
-    meta.className = 'sk-meta';
-    meta.textContent = t.desc || '';
-    row.classList.add('expandable');
-    main.style.cursor = 'pointer';
+    row.className = 'rc-item-card clickable expandable';
     const catLabel = catMap[t.category] || t.category || '内置工具';
-    const det = document.createElement('div');
-    det.className = 'sk-detail';
-    det.textContent = (t.id && t.id !== t.name ? ('工具 ID：' + t.id + '\n') : '') +
+    const detTxt = (t.id && t.id !== t.name ? ('工具 ID：' + t.id + '\n') : '') +
       '分类：' + catLabel + '\n说明：' + (t.desc || '暂无详细说明');
-    main.addEventListener('click', () => { row.classList.toggle('expanded'); });
-    main.appendChild(nm); main.appendChild(meta); main.appendChild(det);
-    row.appendChild(main);
-
+    row.innerHTML =
+      '<div class="rc-card-top">' +
+        '<div class="rc-ico-box"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-5.6 5.6a1.5 1.5 0 0 0 2.1 2.1l5.6-5.6a4 4 0 0 0 5.4-5.4l-2.3 2.3-2.1-2.1 2.3-2.3z"/></svg></div>' +
+        '<div class="rc-card-info">' +
+          '<div class="rc-card-hd-row"><span class="rc-card-name">@' + escHtml(t.name) + '</span><span class="rc-badge accent">' + escHtml(catLabel) + '</span></div>' +
+          '<div class="rc-card-desc">' + escHtml(t.desc || '暂无简介') + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="sk-detail">' + escHtml(detTxt) + '</div>';
+    row.addEventListener('click', () => { row.classList.toggle('expanded'); });
     box.appendChild(row);
   });
 }
@@ -859,9 +856,8 @@ if ($('devRuntimeLogsBtn')) $('devRuntimeLogsBtn').addEventListener('click', ope
 let plusOutsideListener = null;
 function openPlusMenu() {
   closePlusMenu();
-  $('plusMenu').style.display = 'grid';
+  $('plusMenu').style.display = 'flex';
   $('plusBtn').className = 'on';
-  if (typeof syncSheetScrim === 'function') syncSheetScrim();
   const outside = (ev) => {
     if ($('plusMenu').contains && $('plusMenu').contains(ev.target)) return;
     if (ev.target === $('plusBtn') || ($('plusBtn') && $('plusBtn').contains && $('plusBtn').contains(ev.target))) return;
@@ -873,7 +869,6 @@ function openPlusMenu() {
 function closePlusMenu() {
   if ($('plusMenu')) $('plusMenu').style.display = 'none';
   if ($('plusBtn')) $('plusBtn').className = '';
-  if (typeof syncSheetScrim === 'function') syncSheetScrim();
   if (plusOutsideListener && document.removeEventListener) {
     document.removeEventListener('click', plusOutsideListener, true);
     plusOutsideListener = null;
@@ -1567,7 +1562,7 @@ function onHardwareBack() {
   if ($('chForm').style.display === 'block') { closeChannelForm(); return; }
   if (channelPicker.style.display === 'block') { closeChannelPicker(); return; }
   if ($('modelPicker').style.display === 'flex') { closeModelPicker(false); return; }
-  if ($('plusMenu').style.display === 'grid' || $('plusMenu').style.display === 'block') { closePlusMenu(); return; }
+  if ($('plusMenu').style.display === 'flex' || $('plusMenu').style.display === 'grid' || $('plusMenu').style.display === 'block') { closePlusMenu(); return; }
   if ($('atList').style.display === 'block') { closeAtList(); return; }
   if (modalEl.style.display === 'flex') { closeModal(); return; }
   if ($('logsPage') && $('logsPage').style.display === 'flex') { closeLogsPage(); return; }
@@ -1720,7 +1715,7 @@ $('pluginsBackBtn').addEventListener('click', closePlugins);
 $('plusBtn').addEventListener('click', (ev) => {
   ev.stopPropagation();
   const pm = $('plusMenu');
-  if (pm && (pm.style.display === 'grid' || pm.style.display === 'block')) closePlusMenu();
+  if (pm && (pm.style.display === 'flex' || pm.style.display === 'grid' || pm.style.display === 'block')) closePlusMenu();
   else { closeAtList(); closeChannelPicker(); openPlusMenu(); }
 });
 $('pmImage').addEventListener('click', pickImage);

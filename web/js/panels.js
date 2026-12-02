@@ -773,22 +773,31 @@ function syncToolsSkillsTab() {
   if (!dst) return;
   loadSkills().then(() => {
     dst.innerHTML = '';
-    if (!skills.length) { dst.innerHTML = '<div class="tip">暂无技能，点击右上角「＋ 新建技能」。</div>'; return; }
+    if (!skills.length) { dst.innerHTML = '<div class="rc-empty-card">暂无技能，点击右上角「新建技能」创建。</div>'; return; }
     skills.forEach(s => {
-      const row = document.createElement('div'); row.className = 'sk-item expandable';
+      const row = document.createElement('div'); row.className = 'rc-item-card clickable expandable';
       const skDetail = (s.note ? ('备注：' + s.note + '\n') : '') + '执行指令：\n' + (s.prompt || '（未填写）');
-      row.innerHTML = '<div class="sk-main" style="cursor:pointer"><div class="sk-name">@' + escHtml(s.name) + '</div><div class="sk-meta">' + escHtml(s.note || brief(s.prompt || '', 50)) + '</div><div class="sk-detail">' + escHtml(skDetail) + '</div></div>';
-      row.querySelector('.sk-main').addEventListener('click', () => { row.classList.toggle('expanded'); });
-      const ops = document.createElement('div'); ops.style.cssText = 'display:flex;gap:6px;flex-shrink:0';
+      row.innerHTML =
+        '<div class="rc-card-top">' +
+          '<div class="rc-ico-box"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></div>' +
+          '<div class="rc-card-info">' +
+            '<div class="rc-card-name">@' + escHtml(s.name) + '</div>' +
+            '<div class="rc-card-desc">' + escHtml(s.note || brief(s.prompt || '暂无说明', 65)) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="sk-detail">' + escHtml(skDetail) + '</div>';
+      row.querySelector('.rc-card-top').addEventListener('click', () => { row.classList.toggle('expanded'); });
+      const foot = document.createElement('div'); foot.className = 'rc-card-foot';
       const bE = document.createElement('button'); bE.className = 'pill-act'; bE.textContent = '编辑';
-      bE.addEventListener('click', () => { editingModalSkillId = s.id; $('skModalTitle').textContent = '编辑技能'; $('skmName').value = s.name || ''; $('skmNote').value = s.note || ''; $('skmPrompt').value = s.prompt || ''; $('skModal').style.display = 'flex'; });
+      bE.addEventListener('click', ev => { ev.stopPropagation(); editingModalSkillId = s.id; $('skModalTitle').textContent = '编辑技能'; $('skmName').value = s.name || ''; $('skmNote').value = s.note || ''; $('skmPrompt').value = s.prompt || ''; $('skModal').style.display = 'flex'; });
       const bD = document.createElement('button'); bD.className = 'pill-act danger'; bD.textContent = '删除';
-      bD.addEventListener('click', async () => {
+      bD.addEventListener('click', async ev => {
+        ev.stopPropagation();
         if (!(await askConfirm('确定删除技能「' + s.name + '」吗？', '删除', '取消'))) return;
         await fetch(API + '/skills/' + encodeURIComponent(s.id), { method: 'DELETE' });
         syncToolsSkillsTab();
       });
-      ops.appendChild(bE); ops.appendChild(bD); row.appendChild(ops); dst.appendChild(row);
+      foot.appendChild(bE); foot.appendChild(bD); row.appendChild(foot); dst.appendChild(row);
     });
   });
 }
@@ -800,27 +809,40 @@ function syncToolsPluginsTab() {
     dst.innerHTML = '';
     if (emp) emp.style.display = pluginItems.length ? 'none' : '';
     pluginItems.forEach(p => {
-      const row = document.createElement('div'); row.className = 'sk-item expandable';
+      const row = document.createElement('div'); row.className = 'rc-item-card clickable expandable';
       const pInfo = p.type === 'http_tool'
         ? ('类型：HTTP 工具\n工具 ID：' + (p.toolId || '-') + '\n请求：' + (p.httpMethod || 'GET') + ' ' + (p.httpUrl || '-') + '\n描述：' + (p.description || '无'))
         : ('类型：提示词钩子\n描述：' + (p.description || '无') + '\n注入内容：\n' + (p.content || '（空）'));
-      row.innerHTML = '<div class="sk-main" style="cursor:pointer"><div class="sk-name">' + escHtml(p.name) + '<span class="plg-type">' +
-        (p.type === 'http_tool' ? 'HTTP工具' : '提示词钩子') + '</span></div><div class="sk-meta">' +
-        escHtml(p.description || '') + '</div><div class="sk-detail">' + escHtml(pInfo) + '</div></div>';
-      row.querySelector('.sk-main').addEventListener('click', () => { row.classList.toggle('expanded'); });
-      const ops = document.createElement('div'); ops.style.cssText = 'display:flex;align-items:center;gap:8px;flex-shrink:0';
+      row.innerHTML =
+        '<div class="rc-card-top">' +
+          '<div class="rc-ico-box"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4.5v11L12 22l-8-4.5v-11L12 2z"/></svg></div>' +
+          '<div class="rc-card-info">' +
+            '<div class="rc-card-hd-row"><span class="rc-card-name">' + escHtml(p.name) + '</span><span class="rc-badge accent">' + (p.type === 'http_tool' ? 'HTTP工具' : '提示词钩子') + '</span></div>' +
+            '<div class="rc-card-desc">' + escHtml(p.description || '点击展开查看插件配置详情') + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="sk-detail">' + escHtml(pInfo) + '</div>';
+      row.querySelector('.rc-card-top').addEventListener('click', () => { row.classList.toggle('expanded'); });
+      const foot = document.createElement('div'); foot.className = 'rc-card-foot';
+      foot.style.justifyContent = 'space-between';
+      const swWrap = document.createElement('div');
+      swWrap.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub);font-weight:600';
       const sw = document.createElement('div'); sw.className = 'switch' + (p.enabled ? ' on' : '');
-      sw.addEventListener('click', async () => {
+      sw.addEventListener('click', async ev => {
+        ev.stopPropagation();
         await fetch(API + '/plugins/' + encodeURIComponent(p.id), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: !p.enabled }) });
         syncToolsPluginsTab(); loadTools();
       });
+      swWrap.appendChild(sw);
+      swWrap.appendChild(document.createTextNode(p.enabled ? '已启用' : '已关闭'));
       const bD = document.createElement('button'); bD.className = 'pill-act danger'; bD.textContent = '删除';
-      bD.addEventListener('click', async () => {
+      bD.addEventListener('click', async ev => {
+        ev.stopPropagation();
         if (!(await askConfirm('确定删除插件「' + p.name + '」吗？', '删除', '取消'))) return;
         await fetch(API + '/plugins/' + encodeURIComponent(p.id), { method: 'DELETE' });
         syncToolsPluginsTab(); loadTools();
       });
-      ops.appendChild(sw); ops.appendChild(bD); row.appendChild(ops); dst.appendChild(row);
+      foot.appendChild(swWrap); foot.appendChild(bD); row.appendChild(foot); dst.appendChild(row);
     });
   });
 }
@@ -2580,10 +2602,8 @@ fetch(API + '/prefs').then(r => r.ok ? r.json() : null).then(d => {
 function syncSheetScrim() {
   const sc = $('sheetScrim');
   if (!sc) return;
-  const pm = $('plusMenu');
   const cm = $('chatMoreMenu');
   const anyOpen = (channelPicker && channelPicker.style.display === 'block') ||
-    (pm && (pm.style.display === 'grid' || pm.style.display === 'block')) ||
     (cm && cm.classList.contains('open'));
   sc.classList.toggle('show', !!anyOpen);
 }

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>小助手</title>
-<link rel="stylesheet" href="/web/css/app.css?v=1.6.4">
+<link rel="stylesheet" href="/web/css/app.css?v=1.6.5">
 </head>
 <body>
   <header id="flagshipHeader">
@@ -82,6 +82,7 @@
       <div id="selModeBar"><span>自由选字模式：长按或拖动原文选取复制</span><button id="selModeExitBtn" type="button">完成</button></div>
       <div id="chat"></div>
        <div id="bar">
+         <button id="scrollBottomBtn" title="回到底部" aria-label="回到底部"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>
          <button id="forceSendBtn" type="button"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> 强制发送</button>
          <div id="attachBar"></div>
          <div id="multiDelBar"><span id="mdStat">已选 0 条</span><div style="display:flex;gap:8px"><button id="mdResetBtn" class="btn ghost small" type="button">重置</button><button id="mdCancelBtn" class="btn ghost small" type="button">取消</button><button id="mdConfirmBtn" class="btn small" type="button" style="background:#ef4444;color:#fff">删除选中</button></div></div>
@@ -93,7 +94,7 @@
             <div class="row-tools">
               <div class="rt-left">
                 <button id="plusBtn" title="添加附件" aria-label="添加附件"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
-                <button id="channelTrigger" title="选择渠道模型" aria-label="选择渠道模型"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg><span id="chTrigName">内置模型</span></button>
+                <button id="channelTrigger" style="display:none!important" title="选择渠道模型" aria-label="选择渠道模型"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg><span id="chTrigName">内置模型</span></button>
               </div>
               <div class="rt-right">
                 <button id="expandInputBtn" type="button" title="全屏编辑" aria-label="全屏编辑"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>
@@ -103,13 +104,17 @@
          </div>
          <div id="channelPicker"></div>
 <div id="plusMenu">
-            <button id="pmImage"><span class="pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></span><span>图片</span></button>
-            <button id="pmFile"><span class="pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span><span>文件</span></button>
-            <button id="pmSkill"><span class="pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span><span>技能</span></button>
-            <button id="pmTool"><span class="pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-5.6 5.6a1.5 1.5 0 0 0 2.1 2.1l5.6-5.6a4 4 0 0 0 5.4-5.4l-2.3 2.3-2.1-2.1 2.3-2.3z"/></svg></span><span>工具</span></button>
-            <button id="pmPlugin"><span class="pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4.5v11L12 22l-8-4.5v-11L12 2z"/></svg></span><span>插件</span></button>
-            <button id="pmPrompt" style="display:none"><span class="pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></span><span>提示词查看器</span></button>
-            <button id="pmPromptHist" style="display:none"><span class="pop-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg></span><span>提示词查看器（历史）</span></button>
+            <div class="pm-primary">
+              <button id="pmImage" class="pm-card-btn"><span class="pop-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></span><span>图片</span></button>
+              <button id="pmFile" class="pm-card-btn"><span class="pop-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span><span>文件</span></button>
+            </div>
+            <div class="pm-quick">
+              <button id="pmSkill" class="pm-chip">@ 技能</button>
+              <button id="pmTool" class="pm-chip">@ 工具</button>
+              <button id="pmPlugin" class="pm-chip">@ 插件</button>
+            </div>
+            <button id="pmPrompt" class="pm-dev-btn" style="display:none"><span class="pop-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></span><span>提示词预览</span></button>
+            <button id="pmPromptHist" class="pm-dev-btn" style="display:none"><span class="pop-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg></span><span>提示词历史</span></button>
          </div>
          <div id="atList"></div>
          <div id="barHint" style="display:none!important"></div>
@@ -341,12 +346,11 @@
         </div>
         <div class="tip" style="margin-top:4px">跨会话自动召回：AI 会在这里沉淀你的偏好与重要背景，你也可以随时手动增删。</div>
 
-        <div id="memList"></div>
+        <div id="memList" class="rc-list" style="margin-top:10px"></div>
       </div>
     </div>
   </div>
 
-  <button id="scrollBottomBtn" title="回到底部">↓</button>
   <!-- v1.1.27 #4：测试模式修改系统提示词（全局指南 / 操作手册），复用用户页版式 -->
   <div id="promptOverridePage">
     <div id="promptOverrideBar">
@@ -444,32 +448,44 @@
     <div id="toolsBody" style="overflow:hidden;padding:0!important">
       <div id="toolsTrack" class="swipe-track">
         <div id="tTabTools" class="sec on">
-          <div class="card">
-            <h4>内置工具</h4>
-            <div class="tip">工具是 AI 可直接调用的系统能力，不含第三方插件。</div>
-            <div id="toolList"></div>
+          <div class="rc-hero">
+            <div class="rc-hero-top">
+              <div>
+                <h4 class="rc-hero-title">内置工具</h4>
+                <div class="rc-hero-sub">AI 可直接调用的系统原生能力，点击条目展开详情</div>
+              </div>
+            </div>
           </div>
+          <div id="toolList" class="rc-list"></div>
         </div>
         <div id="tTabSkills" class="sec">
-          <div class="card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-              <h4 style="margin:0">技能列表</h4>
-              <button id="tAddSkillBtn" class="btn primary small">＋ 新建技能</button>
+          <div class="rc-hero">
+            <div class="rc-hero-top">
+              <div>
+                <h4 class="rc-hero-title">技能</h4>
+                <div class="rc-hero-sub">在聊天框输入 @技能名 即可一键激活对应规则</div>
+              </div>
+              <div class="rc-hero-acts">
+                <button id="tAddSkillBtn" class="btn primary small">＋ 新建技能</button>
+              </div>
             </div>
-            <div class="tip">在聊天框输入 @技能名 即可激活对应技能规则。</div>
-            <div id="tSkillList"></div>
           </div>
+          <div id="tSkillList" class="rc-list"></div>
         </div>
         <div id="tTabPlugins" class="sec">
-          <div class="card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-              <h4 style="margin:0">插件列表</h4>
-              <button id="tAddPluginBtn" class="btn primary small">＋ 新建插件</button>
+          <div class="rc-hero">
+            <div class="rc-hero-top">
+              <div>
+                <h4 class="rc-hero-title">插件</h4>
+                <div class="rc-hero-sub">支持「提示词钩子」与「自定义 HTTP 工具」扩展</div>
+              </div>
+              <div class="rc-hero-acts">
+                <button id="tAddPluginBtn" class="btn primary small">＋ 新建插件</button>
+              </div>
             </div>
-            <div class="tip">支持「提示词钩子」和「自定义 HTTP 工具」两类扩展插件。</div>
-            <div id="tPluginsEmpty" class="tip">暂无插件。</div>
-            <div id="tPluginList"></div>
           </div>
+          <div id="tPluginsEmpty" class="rc-empty-card">暂无插件，点击右上角「新建插件」扩展能力。</div>
+          <div id="tPluginList" class="rc-list"></div>
         </div>
       </div>
     </div>
@@ -664,10 +680,10 @@
       <div id="wbInsertDepthRow" class="field" style="display:none;align-items:center"><label style="padding-top:0">深度</label><input id="wbInsertDepth" type="number" min="0" max="20" value="4" placeholder="0 = 对话最底部" /></div>
       <div class="field"><label>关键词</label><input id="wbKeywords" placeholder="主关键词（逗号分隔）" /></div>
       <div class="field"><label>次级词</label><input id="wbSecKeywords" placeholder="可选：需同时命中才触发" /></div>
-      <div style="display:flex;gap:6px;width:100%;min-width:0">
-        <div class="field" style="flex:1;min-width:0;gap:4px"><label style="width:30px;font-size:12px">扫描</label><input id="wbScanDepth" type="number" min="1" max="20" value="4" style="width:100%;min-width:0;padding:8px 6px" /></div>
-        <div class="field" style="flex:1;min-width:0;gap:4px"><label style="width:30px;font-size:12px">顺序</label><input id="wbOrder" type="number" value="100" style="width:100%;min-width:0;padding:8px 6px" /></div>
-        <div class="field" style="flex:1;min-width:0;gap:4px"><label style="width:30px;font-size:12px">概率</label><input id="wbProb" type="number" min="0" max="100" value="100" style="width:100%;min-width:0;padding:8px 6px" /></div>
+      <div class="wb-tri-row">
+        <div class="field"><label>扫描深度</label><input id="wbScanDepth" type="number" min="1" max="20" value="4" /></div>
+        <div class="field"><label>排序权重</label><input id="wbOrder" type="number" value="100" /></div>
+        <div class="field"><label>触发概率%</label><input id="wbProb" type="number" min="0" max="100" value="100" /></div>
       </div>
       <div class="opt-row" style="margin-top:2px;padding:4px 0;border-top:none">
         <div style="font-size:13px">常驻生效（蓝灯，不依赖关键词）</div>
@@ -933,8 +949,8 @@
   <div id="trashBtn" aria-hidden="true"><span class="ti"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></span><span class="tl">拖至此处删除</span></div>
   <div id="dragGhost" aria-hidden="true"></div>
 
-<script src="/web/js/core.js?v=1.6.4"></script>
-<script src="/web/js/chat.js?v=1.6.4"></script>
-<script src="/web/js/panels.js?v=1.6.4"></script>
+<script src="/web/js/core.js?v=1.6.5"></script>
+<script src="/web/js/chat.js?v=1.6.5"></script>
+<script src="/web/js/panels.js?v=1.6.5"></script>
 </body>
 </html>
