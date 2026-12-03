@@ -2659,3 +2659,8 @@
 #send_form { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 6px 6px; box-sizing: border-box; }
 #send_form:empty { display: none; padding: 0; }
 #send_form > * { max-width: 100%; box-sizing: border-box; }
+
+/* v1.6.8+12 多面板零错位对齐 */
+.md-live-card { display: block !important; width: 100% !important; margin: 6px 0 !important; padding: 0 !important; border: none !important; box-sizing: border-box !important; overflow: hidden !important; }
+.md-live-stage { display: block !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
+.md-live-frame { display: block !important; width: 100% !important; border: none !important; background: transparent !important; }
