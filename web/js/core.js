@@ -183,7 +183,8 @@ let currentSessionId = '';// 需求⑦ 当前会话
 let typingTimer = null;   // 思考计时器（始终内置开启）
 let showThinkMode = false; // v1.1.15 #4：显示思考过程功能已删除，恒不渲染思考块
 let showToolMode = false;  // v1.1.15 #4：显示工具调用，默认关
-let timingMode = true;    // #8 模型回复时间标注（默认开）
+let timingMode = true;
+let showTokenMode = false;    // #8 模型回复时间标注（默认开）
 let reasoningEffort = 'high';   // #16 思考等级
 let reasoningParamMode = false; // v1.1.15 #5：思考等级传参开关，默认关（关时不传参数、5 档不可点）
 let userProfileOn = true;       // #17 用户设定常驻开关
@@ -696,20 +697,90 @@ function buildCompiledPresetPayload(userPrompt) {
   const ps = presets.find(x => x.id === cfg.presetId);
   if (!ps || !Array.isArray(ps.prompts)) return null;
   const extraCtx = { lastUserMessage: String(userPrompt || '') };
+  const isCatGodPreset = ps.prompts.some(m => m && typeof m.content === 'string' && /<<<\|\s*catgodml\s*\|/i.test(m.content));
+
+  let catState = { mode: 'theater', deepThink: false, note: { text: '', autoClear: false } };
+  if (isCatGodPreset) {
+    try {
+      const fromWin = window.CatGodOracle && window.CatGodOracle.state;
+      const fromLs = !fromWin && localStorage.getItem('CatGod_Oracle_State') ? JSON.parse(localStorage.getItem('CatGod_Oracle_State')) : null;
+      const src = fromWin || fromLs;
+      if (src && typeof src === 'object') {
+        catState.mode = src.mode === 'chat' ? 'chat' : 'theater';
+        catState.deepThink = !!src.deepThink;
+        if (src.note && typeof src.note === 'object') {
+          catState.note = { text: String(src.note.text || '').trim(), autoClear: !!src.note.autoClear };
+        }
+      }
+    } catch (e) {}
+  }
+
+  const thinkingSteps = [];
+  const stepRe = /<<<\|\s*catgodml\s*\|\s*registerThinkingStep\s*[:：]\s*([\s\S]+?)\s*>>>/gi;
   const mainParts = [];
   const depthParts = [];
+
   ps.prompts.forEach(m => {
     if (!m || m.enabled === false) return;
-    const rawC = String(m.content || '').trim();
+    let rawC = String(m.content || '').trim();
     if (!rawC) return;
-    const compiled = renderEjsTemplate(rawC, extraCtx).replace(/<<<\|\s*catgodml\s*\|[^>]*>>>/gi, '').trim();
+
+    // 1) Collect registerThinkingStep macros BEFORE stripping catgodml directives
+    if (isCatGodPreset) {
+      let sm;
+      stepRe.lastIndex = 0;
+      while ((sm = stepRe.exec(rawC)) !== null) {
+        const body = String(sm[1] || '').trim();
+        if (!body) continue;
+        const numM = body.match(/^(-?\d+(?:\.\d+)?)\s*[:：]\s*([\s\S]+)$/);
+        if (numM) {
+          thinkingSteps.push({ order: parseFloat(numM[1]), text: numM[2].trim() });
+        } else {
+          thinkingSteps.push({ order: 100, text: body });
+        }
+      }
+    }
+
+    // 2) Render EJS, expand {{lastUserMessage}}, strip {{// comments}}, {{trim}}, and catgodml directives
+    let compiled = renderEjsTemplate(rawC, extraCtx);
+    compiled = compiled.replace(/\{\{\/\/[\s\S]*?\}\}/g, '');
+    compiled = compiled.replace(/\{\{trim\}\}/gi, '');
+    compiled = compiled.replace(/\{\{lastUserMessage\}\}/gi, extraCtx.lastUserMessage);
+    compiled = compiled.replace(/<<<\|\s*catgodml\s*\|[\s\S]*?>>>/gi, '');
+    compiled = compiled.replace(/<\|(?:sep|merge)\|>/gi, '').replace(/<run_tool_replacement>/gi, '');
+    compiled = compiled.trim();
     if (!compiled) return;
+
     if (m.position === 'depth') {
       depthParts.push({ role: m.role || 'system', depth: m.depth !== undefined ? Number(m.depth) : 4, content: compiled });
     } else {
       mainParts.push(compiled);
     }
   });
+
+  // 3) Stage 1 Cat-God Oracle expansion: inject ordered <think_nya> steps + note
+  if (isCatGodPreset && catState.mode !== 'chat') {
+    const circled = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫'];
+    if (catState.deepThink && thinkingSteps.length > 0) {
+      thinkingSteps.sort((x, y) => x.order - y.order);
+      const lines = thinkingSteps.map((st, idx) => (circled[idx] || ((idx + 1) + '.')) + ' ' + st.text);
+      mainParts.push(
+        '【小猫之神深度思考要求】\n' +
+        '在正式输出 <game> 正文前，必须先使用 <think_nya>...</think_nya> 标签以小猫之神可爱的口吻，按以下顺序逐条完成深入的剧情梳理与思考：\n' +
+        lines.join('\n') +
+        '\n完成思考并闭合 </think_nya> 后，再紧接着输出 <game>...</game> 正文及相关面板标签。'
+      );
+    } else {
+      mainParts.push(
+        '【小猫之神思考格式要求】\n' +
+        '在正式输出 <game> 正文前，请先使用 <think_nya>...</think_nya> 标签以小猫之神可爱的口吻简要梳理本轮剧情脉络与角色反应，闭合 </think_nya> 后再输出 <game>...</game> 正文。'
+      );
+    }
+    if (catState.note && catState.note.text) {
+      mainParts.push('【场外小纸条（导演指令）】\n' + catState.note.text);
+    }
+  }
+
   return { renderedPresetMain: mainParts.join('\n\n'), renderedPresetDepth: depthParts };
 }
 
@@ -1554,6 +1625,7 @@ function filterStreamingTavernText(raw) {
   s = s.replace(/<StatusPlaceHolderImpl\s*\/?>/gi, '');
   s = s.replace(/<\/?(?:think_nya|report_nya)~?>/gi, '');
   s = s.replace(/<!--\s*<\/think>\s*-->/gi, '');
+  s = s.replace(/<\/?(?:game|story|content|narration|response)\b[^>]*>/gi, '');
   return s.trim();
 }
 
@@ -1570,6 +1642,10 @@ function applyTavernRegex(text) {
     if (ps && Array.isArray(ps.regexScripts)) {
       ps.regexScripts.forEach(x => { if (x) scripts.push(x); });
     }
+  }
+  const hasStatusPlaceholderRx = scripts.some(sc => sc && !sc.disabled && String(sc.findRegex || '').indexOf('StatusPlaceHolderImpl') >= 0 && !(sc.promptOnly === true && sc.markdownOnly !== true) && String(sc.replaceString || '').trim().length > 0);
+  if (hasStatusPlaceholderRx && /<(?:updatevariable|update)>/i.test(out) && out.indexOf('<StatusPlaceHolderImpl/>') < 0) {
+    out = out + '\n<StatusPlaceHolderImpl/>';
   }
   for (let i = 0; i < scripts.length; i++) {
     try {
@@ -1706,7 +1782,7 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
   const baseCss = (isDailyPreview
     ? '<style>html,body{margin:0;padding:12px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;box-sizing:border-box}img,svg,canvas{max-width:100%;height:auto}</style>'
     : ('<style data-helper-seamless>' +
-       (_isFullscreenStage ? ('html,body{height:auto!important;min-height:' + _vhBase + 'px!important;overflow-x:hidden!important;overflow-y:visible!important;margin:0;padding:0;display:block!important;} .container{height:auto!important;min-height:' + _vhBase + 'px!important;align-items:flex-start!important;justify-content:flex-start!important;padding-top:16px!important;padding-bottom:24px!important;} .screen:not(.active){display:none!important;} .screen.active,#start-screen.active,#character-creation-screen.active,#intro-screen.active{position:relative!important;margin:14px auto!important;pointer-events:auto!important;height:auto!important;max-height:none!important;overflow:visible!important;justify-content:flex-start!important;} .auth-overlay,.daoyuan-letter-overlay{position:fixed!important;inset:0!important;overflow-y:auto!important;align-items:flex-start!important;padding:16px 0!important;}') : 'html{height:auto;margin:0;padding:0;}body{margin:0;padding:0;overflow-x:hidden;background:transparent;}') +
+       (_isFullscreenStage ? ('html,body{height:auto!important;min-height:' + _vhBase + 'px!important;overflow-x:hidden!important;overflow-y:visible!important;margin:0;padding:0;display:block!important;} .container{height:auto!important;min-height:' + _vhBase + 'px!important;align-items:flex-start!important;justify-content:flex-start!important;padding-top:16px!important;padding-bottom:24px!important;} .screen:not(.active){display:none!important;} .screen.active,#start-screen.active,#character-creation-screen.active,#intro-screen.active{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;transform:none!important;margin:14px auto!important;pointer-events:auto!important;height:auto!important;max-height:none!important;overflow:visible!important;justify-content:flex-start!important;} .auth-overlay,.daoyuan-letter-overlay{position:fixed!important;inset:0!important;overflow-y:auto!important;align-items:flex-start!important;padding:16px 0!important;}') : 'html{height:auto;margin:0;padding:0;}body{margin:0;padding:0;overflow-x:hidden;background:transparent;}') +
        'body>*{max-width:100%!important;}' +
        'img,svg,video,canvas{max-width:100%;height:auto;}' +
        '</style>')) + vendorScripts;
@@ -1883,7 +1959,7 @@ if (typeof window !== 'undefined' && window.addEventListener) {
     if (d.type === 'helper_iframe_resize' && d.id && d.height) {
       const fr = document.querySelector('iframe.md-live-frame[data-fid="' + d.id + '"]');
       if (fr) {
-        const h = Math.max(60, Math.min(12000, Math.ceil(Number(d.height) || 360)));
+        const h = Math.max(40, Math.min(12000, Math.ceil(Number(d.height) || 360)));
         fr.style.height = h + 'px';
       }
     } else if (d.type === 'helper_iframe_send' && d.text) {
@@ -1954,6 +2030,7 @@ function renderSafeMarkdown(raw) {
   });
   if (isTavern) {
     tmp = extractBalancedHtmlBlocks(tmp, blocks);
+    tmp = tmp.replace(/<\/?(?:game|story|content|narration|response)\b[^>]*>/gi, '');
   }
 
   let out = escHtml(tmp);
@@ -2423,11 +2500,13 @@ async function selectAgent(id, sid) {
         }
       }
       if (d && d.dataset) d.dataset.msgIdx = String(mIdx);
-      if (d && m.role !== 'user' && m.elapsedMs > 0) {
+      if (d && m.role !== 'user' && (m.elapsedMs > 0 || m.promptTokens > 0 || m.completionTokens > 0)) {
         const meta = document.createElement('div');
         meta.className = 'msg-meta';
-        meta.setAttribute('data-ms', String(m.elapsedMs));
-        meta.textContent = timingMode ? fmtReplyMeta(m.elapsedMs) : '';
+        if (m.elapsedMs > 0) meta.setAttribute('data-ms', String(m.elapsedMs));
+        if (m.promptTokens > 0) meta.setAttribute('data-pt', String(m.promptTokens));
+        if (m.completionTokens > 0) meta.setAttribute('data-ct', String(m.completionTokens));
+        meta.textContent = fmtReplyMeta(m.elapsedMs || 0, m.promptTokens || 0, m.completionTokens || 0);
         frag.appendChild(meta);
       }
       return frag;
@@ -3059,8 +3138,12 @@ async function send() {
           m.className = 'msg-meta';
           if (typing.parentNode) typing.parentNode.insertBefore(m, typing.nextSibling);
         }
-        m.setAttribute('data-ms', String(total));
-        m.textContent = timingMode ? fmtReplyMeta(total) : '';
+        const pt = Number((data && data.promptTokens) || 0);
+        const ct = Number((data && data.completionTokens) || 0);
+        if (total > 0) m.setAttribute('data-ms', String(total));
+        if (pt > 0) m.setAttribute('data-pt', String(pt));
+        if (ct > 0) m.setAttribute('data-ct', String(ct));
+        m.textContent = fmtReplyMeta(total, pt, ct);
       };
       if (streamMode && !usedRealStream && answer.length > 0) {
         let pos = 0;
@@ -3123,18 +3206,22 @@ async function send() {
 /** #8 回复底部标注：只显示真实可测的时间。非流式没有「生成」阶段就不写 0.0 秒；
  *  tokens 上下文因上游普遍不返回 usage，已按需求删掉该功能。 */
 /** #8 回复底部标注：只显示真实可测的时间。v1.1.29：总耗时恢复精确到 0.1s。 */
-function fmtReplyMeta(ms) {
-  return '回复耗时 ' + (Math.max(0, ms) / 1000).toFixed(1) + 's';
+function fmtReplyMeta(ms, pt, ct) {
+  const parts = [];
+  if (timingMode && ms > 0) parts.push('回复耗时 ' + (Math.max(0, ms) / 1000).toFixed(1) + 's');
+  if (showTokenMode && (pt > 0 || ct > 0)) parts.push('输入 ' + pt + ' · 输出 ' + ct + ' tokens');
+  return parts.join(' · ');
 }
-/** v1.1.28 #2：切换「模型回复时间」开关后实时刷新当前会话所有耗时标注（不需重进）。
- *  meta 元素常驻 DOM 并带 data-ms，按 timingMode 仅切 textContent 显隐，索引不乱。 */
+/** 切换「模型回复时间」或「回复显示 Token」开关后实时刷新当前会话所有标注（不需重进）。 */
 function refreshTimingMetas() {
   const kids = chatEl ? chatEl.children : [];
   for (let i = 0; i < kids.length; i++) {
     const el = kids[i];
     if (el && el.className === 'msg-meta') {
       const ms = Number(el.getAttribute('data-ms') || '0');
-      el.textContent = timingMode ? fmtReplyMeta(ms) : '';
+      const pt = Number(el.getAttribute('data-pt') || '0');
+      const ct = Number(el.getAttribute('data-ct') || '0');
+      el.textContent = fmtReplyMeta(ms, pt, ct);
     }
   }
 }

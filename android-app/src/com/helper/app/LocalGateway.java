@@ -53,7 +53,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.6.8+12";
+    public static final String KERNEL_VERSION = "1.6.8+15";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 内置引擎架构能力手册。 */
@@ -847,12 +847,31 @@ public final class LocalGateway {
 
         boolean failed = isFailureAnswer(answer);
         long elapsedMs = failed ? 0 : (System.currentTimeMillis() - t0);
+        int pTok = 0, cTok = 0, tTok = 0;
+        boolean uExact = false;
+        if (!failed) {
+            if (agentExecutor != null && agentExecutor.lastUsageExact) {
+                pTok = agentExecutor.lastPromptTokens;
+                cTok = agentExecutor.lastCompletionTokens;
+                tTok = agentExecutor.lastTotalTokens > 0 ? agentExecutor.lastTotalTokens : (pTok + cTok);
+                uExact = true;
+            } else {
+                pTok = com.helper.app.core.log.PromptAuditStore.estimateTokens(assembled.systemText, upPrompt, hist);
+                cTok = com.helper.app.core.log.PromptAuditStore.estimateTextTokens(answer);
+                tTok = pTok + cTok;
+            }
+            if (configStore.prefBoolean("promptHistoryOn", false)) {
+                promptAudit.updateLastTokens(sessionId, pTok, cTok, tTok, uExact);
+            }
+        }
         JSONObject done = new JSONObject();
         try {
-            done.put("answer", answer).put("elapsedMs", elapsedMs);
+            done.put("answer", answer).put("elapsedMs", elapsedMs)
+                .put("promptTokens", pTok).put("completionTokens", cTok)
+                .put("totalTokens", tTok).put("usageExact", uExact);
             synchronized (store) {
                 if (!failed) {
-                    store.appendMessage(id, sessionId, "assistant", answer, elapsedMs, toolTrace);
+                    store.appendMessage(id, sessionId, "assistant", answer, elapsedMs, toolTrace, pTok, cTok, tTok);
                     maybeAutoTitleSession(id, sessionId, upPrompt);
                 }
                 JSONObject a2 = store.find(id);
