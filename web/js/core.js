@@ -649,7 +649,7 @@ function buildCompiledPresetPayload(userPrompt) {
     if (!m || m.enabled === false) return;
     const rawC = String(m.content || '').trim();
     if (!rawC) return;
-    const compiled = renderEjsTemplate(rawC, extraCtx).trim();
+    const compiled = renderEjsTemplate(rawC, extraCtx).replace(/<<<\|\s*catgodml\s*\|[^>]*>>>/gi, '').trim();
     if (!compiled) return;
     if (m.position === 'depth') {
       depthParts.push({ role: m.role || 'system', depth: m.depth !== undefined ? Number(m.depth) : 4, content: compiled });
@@ -1035,7 +1035,23 @@ function getHostTavernHelperApi() {
     },
     getChatMessages: function() {
       const msgs = [];
-      if (curAg && curAg.firstMes) msgs.push({ message_id: 0, name: charName, role: 'assistant', is_user: false, message: curAg.firstMes, data: cloneV() });
+      const alts = Array.isArray(cfg.alternateGreetings) ? cfg.alternateGreetings : [];
+      const first = (curAg && curAg.firstMes) ? String(curAg.firstMes) : (alts[0] || '');
+      const swipes = [];
+      if (curAg && curAg.firstMes) swipes.push(String(curAg.firstMes));
+      alts.forEach(g => { if (g !== undefined && g !== null) swipes.push(String(g)); });
+      if (first || swipes.length) {
+        msgs.push({
+          message_id: 0,
+          name: charName,
+          role: 'assistant',
+          is_user: false,
+          message: first,
+          swipes: swipes.length ? swipes : [first],
+          swipe_id: 0,
+          data: cloneV()
+        });
+      }
       return msgs;
     },
     getLastMessageId: function() { return 0; },
@@ -1220,29 +1236,89 @@ function getHostTavernHelperApi() {
       window.extension_settings = savedExt ? JSON.parse(savedExt) : {};
     } catch (e) { window.extension_settings = {}; }
   }
+  const buildChatCompletionSettings = function() {
+    if (!(cfg.presetId && typeof presets !== 'undefined' && Array.isArray(presets))) return null;
+    const ps = presets.find(x => x.id === cfg.presetId);
+    if (!ps) return null;
+    const rawMods = Array.isArray(ps.prompts) ? ps.prompts : [];
+    return {
+      preset_settings_openai: ps.name || '',
+      openai_max_context: ps.maxTokens || 128000,
+      prompts: rawMods.map((m, idx) => ({
+        identifier: m.id || ('m_' + idx),
+        name: m.name || ('模块 ' + (idx + 1)),
+        role: m.role || 'system',
+        content: m.content || '',
+        enabled: m.enabled !== false,
+        injection_position: m.position === 'depth' ? 1 : 0,
+        injection_depth: m.depth !== undefined ? Number(m.depth) : 4
+      })),
+      prompt_order: [{
+        character_id: 100001,
+        order: rawMods.map((m, idx) => ({
+          identifier: m.id || ('m_' + idx),
+          enabled: m.enabled !== false
+        }))
+      }]
+    };
+  };
+  const liveCcSettings = buildChatCompletionSettings();
   const saveExtSettings = function() {
     try { localStorage.setItem('helper_st_ext_settings', JSON.stringify(window.extension_settings || {})); } catch (e) {}
+    try {
+      if (liveCcSettings && Array.isArray(liveCcSettings.prompt_order) && liveCcSettings.prompt_order[0] && cfg.presetId && typeof presets !== 'undefined') {
+        const ps = presets.find(x => x.id === cfg.presetId);
+        if (ps && Array.isArray(ps.prompts)) {
+          const ordMap = {};
+          (liveCcSettings.prompt_order[0].order || []).forEach(it => { if (it && it.identifier) ordMap[it.identifier] = !!it.enabled; });
+          let changed = false;
+          ps.prompts.forEach((m, idx) => {
+            const id = m.id || ('m_' + idx);
+            if (ordMap[id] !== undefined && (m.enabled !== false) !== ordMap[id]) {
+              m.enabled = ordMap[id];
+              changed = true;
+            }
+          });
+          if (changed) {
+            fetch(API + '/presets/' + encodeURIComponent(ps.id), {
+              method: 'PUT', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ prompts: ps.prompts })
+            }).catch(() => {});
+          }
+        }
+      }
+    } catch (e) {}
   };
   if (!window.chat_metadata || typeof window.chat_metadata !== 'object') window.chat_metadata = {};
+  const stEvents = window.tavern_events || { APP_READY: 'app_ready', MESSAGE_SENT: 'message_sent', MESSAGE_RECEIVED: 'message_received', MESSAGE_EDITED: 'message_edited', MESSAGE_SWIPED: 'message_swiped', CHAT_CHANGED: 'chat_id_changed', PRESET_CHANGED: 'preset_changed', CHARACTER_MESSAGE_RENDERED: 'character_message_rendered', USER_MESSAGE_RENDERED: 'user_message_rendered', OAI_PRESET_CHANGED_AFTER: 'oai_preset_changed_after', SETTINGS_UPDATED: 'settings_updated' };
   window.SillyTavern = {
+    extensionSettings: window.extension_settings,
     getContext: function() {
       return {
+        mainApi: 'openai',
         name1: '用户',
         name2: charName,
+        chatId: currentSessionId || 'default',
+        getCurrentChatId: function() { return currentSessionId || 'default'; },
         chat: api.getChatMessages(),
         chatMetadata: window.chat_metadata,
         characters: [{ name: charName, data: { name: charName, extensions: {} } }],
-        characterId: 0,
+        characterId: 100001,
         variables: cloneV(),
         extensionSettings: window.extension_settings,
+        chatCompletionSettings: liveCcSettings || buildChatCompletionSettings() || { preset_settings_openai: '', prompts: [], prompt_order: [] },
         saveSettingsDebounced: saveExtSettings,
+        saveMetadataDebounced: function() {},
         saveMetadata: function() { return Promise.resolve(); },
         saveChat: function() { return Promise.resolve(); },
+        getTokenCountAsync: function(txt) { return Promise.resolve(Math.ceil(String(txt || '').length / 3)); },
+        getTokenizerModel: function() { return 'cl100k_base'; },
         executeSlashCommandsWithOptions: execHostSlashCommands,
         executeSlashCommands: execHostSlashCommands,
         triggerSlash: execHostSlashCommands,
         registerMacro: function() {},
-        eventTypes: window.tavern_events || {},
+        eventTypes: stEvents,
+        event_types: stEvents,
         eventSource: { on: api.eventOn, once: api.eventOnce, emit: api.eventEmit, removeListener: api.eventRemoveListener }
       };
     }
@@ -1417,8 +1493,9 @@ function extractBalancedHtmlBlocks(text, blocks) {
 function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
   const isSvg = String(lang || '').toLowerCase() === 'svg';
   let raw = String(code || '').trim();
+  const _vhBase = Math.max(560, Math.round((window.innerHeight || 780) * 0.78));
+  const _isFullscreenStage = !isDailyPreview && /html\s*,\s*body\s*\{[^}]*height\s*:\s*100%/i.test(raw) && /overflow\s*:\s*hidden/i.test(raw);
   if (!isDailyPreview) {
-    const _vhBase = Math.max(560, Math.round((window.innerHeight || 780) * 0.78));
     raw = raw.replace(/(\d+(?:\.\d+)?)(?:d|s|l)?vh\b/gi, function(_, n) {
       return Math.max(24, Math.round(_vhBase * (parseFloat(n) || 100) / 100)) + 'px';
     });
@@ -1438,8 +1515,7 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
   const baseCss = (isDailyPreview
     ? '<style>html,body{margin:0;padding:12px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;box-sizing:border-box}img,svg,canvas{max-width:100%;height:auto}</style>'
     : ('<style data-helper-seamless>' +
-       'html{height:auto;margin:0;padding:0;}' +
-       'body{margin:0;padding:0;overflow-x:hidden;background:transparent;}' +
+       (_isFullscreenStage ? ('html,body{min-height:' + _vhBase + 'px!important;height:auto!important;overflow-y:auto!important;margin:0;padding:0;}') : 'html{height:auto;margin:0;padding:0;}body{margin:0;padding:0;overflow-x:hidden;background:transparent;}') +
        'body>*{max-width:100%!important;}' +
        'img,svg,video,canvas{max-width:100%;height:auto;}' +
        '</style>')) + vendorScripts;
@@ -1509,13 +1585,13 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
     'var _ev={};' +
     'var _lastH=0;' +
     'function unlockTree(){try{var all=document.querySelectorAll("body, body *");for(var i=0;i<all.length;i++){var el=all[i];var cs=getComputedStyle(el);if((cs.overflowY==="auto"||cs.overflowY==="scroll"||cs.overflowY==="hidden")&&el.scrollHeight>el.clientHeight+10&&el.clientHeight>=60){el.style.height="auto";el.style.maxHeight="none";el.style.overflowY="visible";}}}catch(e){}}' +
-    'function calcH(){try{var b=document.body;if(!b)return 0;var h=Math.max(b.scrollHeight||0,b.offsetHeight||0);var ch=b.children;for(var i=0;i<ch.length;i++){var r=ch[i].getBoundingClientRect();if(r&&r.height>0&&r.bottom>h)h=Math.ceil(r.bottom);}return h;}catch(e){return 0;}}' +
+    'function calcH(){try{var b=document.body;if(!b)return 0;var h=Math.max(b.scrollHeight||0,b.offsetHeight||0,' + (_isFullscreenStage ? String(_vhBase) : '0') + ');var ch=b.children;for(var i=0;i<ch.length;i++){var el=ch[i];var cs=getComputedStyle(el);if(cs.display==="none"||cs.visibility==="hidden")continue;var r=el.getBoundingClientRect();if(r&&r.height>0&&r.bottom>h)h=Math.ceil(r.bottom);if(el.scrollHeight&&el.scrollHeight>h)h=Math.ceil(el.scrollHeight);}return h;}catch(e){return 0;}}' +
     'function sendH(){if(' + (isDailyPreview ? 'true' : 'false') + ')return;unlockTree();var h=calcH();if(h>0&&Math.abs(h-_lastH)>2&&window.parent){_lastH=h;window.parent.postMessage({type:"helper_iframe_resize",id:fid,height:h},"*");}}' +
     'window.addEventListener("load",function(){sendH();setTimeout(sendH,120);setTimeout(sendH,450);setTimeout(sendH,1200);});' +
     'if(typeof ResizeObserver!=="undefined"){try{new ResizeObserver(sendH).observe(document.documentElement);}catch(e){}}' +
     'if(typeof MutationObserver!=="undefined"){try{new MutationObserver(sendH).observe(document.documentElement,{childList:true,subtree:true,attributes:true});}catch(e){}}' +
     'setInterval(sendH,900);' +
-    (isDailyPreview ? '(function(){var _sc=1,_d0=0,_s0=1;function dist(ts){var dx=ts[0].clientX-ts[1].clientX,dy=ts[0].clientY-ts[1].clientY;return Math.sqrt(dx*dx+dy*dy);}document.addEventListener("touchstart",function(e){if(e.touches&&e.touches.length===2){_d0=dist(e.touches);_s0=_sc;}},{passive:true});document.addEventListener("touchmove",function(e){if(e.touches&&e.touches.length===2&&_d0>10){e.preventDefault();var r=dist(e.touches)/_d0;_sc=Math.max(0.5,Math.min(4.0,_s0*r));document.body.style.transformOrigin="0 0";document.body.style.transform="scale("+_sc+")";}},{passive:false});})();' : '') +
+    (isDailyPreview ? '(function(){var sc=1,tx=0,ty=0,d0=0,s0=1,tx0=0,ty0=0,mx0=0,my0=0,panning=false,px0=0,py0=0;function dist(ts){var dx=ts[0].clientX-ts[1].clientX,dy=ts[0].clientY-ts[1].clientY;return Math.sqrt(dx*dx+dy*dy);}function mid(ts){return {x:(ts[0].clientX+ts[1].clientX)/2,y:(ts[0].clientY+ts[1].clientY)/2};}function apply(){if(sc<=1.01){sc=1;tx=0;ty=0;document.body.style.transform="";document.body.style.transformOrigin="";return;}document.body.style.transformOrigin="0 0";document.body.style.transform="translate3d("+tx.toFixed(1)+"px,"+ty.toFixed(1)+"px,0) scale("+sc.toFixed(3)+")";}window.addEventListener("message",function(ev){if(ev&&ev.data&&ev.data.type==="helper_zoom_reset"){sc=1;tx=0;ty=0;apply();}});document.addEventListener("touchstart",function(e){if(!e.touches)return;if(e.touches.length===2){panning=false;d0=dist(e.touches);s0=sc;tx0=tx;ty0=ty;var m=mid(e.touches);mx0=m.x;my0=m.y;}else if(e.touches.length===1&&sc>1.02){panning=true;px0=e.touches[0].clientX-tx;py0=e.touches[0].clientY-ty;}},{passive:true});document.addEventListener("touchmove",function(e){if(!e.touches)return;if(e.touches.length===2&&d0>10){e.preventDefault();var m=mid(e.touches);var ns=Math.max(1.0,Math.min(4.0,s0*(dist(e.touches)/d0)));var ratio=ns/s0;tx=m.x-(mx0-tx0)*ratio;ty=m.y-(my0-ty0)*ratio;sc=ns;apply();}else if(e.touches.length===1&&panning&&sc>1.02){e.preventDefault();tx=e.touches[0].clientX-px0;ty=e.touches[0].clientY-py0;apply();}},{passive:false});document.addEventListener("touchend",function(e){if(!e.touches||e.touches.length<2)d0=0;if(!e.touches||e.touches.length===0)panning=false;},{passive:true});})();' : '') +
     'function dispatchChat(txt){if(!txt)return;try{window.parent.postMessage({type:"helper_iframe_send",text:String(txt)},"*");}catch(e){}}' +
     'function dispatchSwipe(idx,txt){try{window.parent.postMessage({type:"helper_swipe_greeting",index:idx,text:txt},"*");}catch(e){}}' +
     'function syncVars(rep){try{window.parent.postMessage({type:"helper_vars_set",vars:_vars,replace:!!rep},"*");}catch(e){}}' +
@@ -1532,7 +1608,7 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
     'window.triggerSlash=runSlash;window.triggerSlashWithResult=runSlash;window.executeSlashCommandsWithOptions=runSlash;window.executeSlashCommands=runSlash;window.STscript=runSlash;' +
     'var _extSet=(function(){try{if(window.parent&&window.parent.extension_settings)return window.parent.extension_settings;}catch(e){}return {};})();' +
     'window.extension_settings=_extSet;' +
-    'window.SillyTavern={getContext:function(){return {name1:"用户",name2:' + JSON.stringify(charName) + ',chat:[],chatMetadata:{},characters:[{name:' + JSON.stringify(charName) + ',data:{extensions:{}}}],characterId:0,variables:_vars,extensionSettings:_extSet,saveSettingsDebounced:function(){try{if(window.parent&&window.parent.SillyTavern)window.parent.SillyTavern.getContext().saveSettingsDebounced();}catch(e){}},saveMetadata:function(){return Promise.resolve();},saveChat:function(){return Promise.resolve();},executeSlashCommandsWithOptions:runSlash,executeSlashCommands:runSlash,triggerSlash:runSlash,registerMacro:function(){},eventTypes:window.tavern_events,eventSource:{on:window.eventOn,once:window.eventOn,emit:window.eventEmit,removeListener:function(){}}};}};' +
+    'window.SillyTavern={extensionSettings:_extSet,getContext:function(){try{if(window.parent&&window.parent.SillyTavern&&window.parent.SillyTavern.getContext)return window.parent.SillyTavern.getContext();}catch(e){}return {mainApi:"openai",name1:"用户",name2:' + JSON.stringify(charName) + ',chat:[],chatMetadata:{},characters:[{name:' + JSON.stringify(charName) + ',data:{extensions:{}}}],characterId:100001,variables:_vars,extensionSettings:_extSet,chatCompletionSettings:{preset_settings_openai:"",prompts:[],prompt_order:[]},saveSettingsDebounced:function(){},saveMetadataDebounced:function(){},saveMetadata:function(){return Promise.resolve();},saveChat:function(){return Promise.resolve();},executeSlashCommandsWithOptions:runSlash,executeSlashCommands:runSlash,triggerSlash:runSlash,registerMacro:function(){},eventTypes:window.tavern_events,event_types:window.tavern_events,eventSource:{on:window.eventOn,once:window.eventOn,emit:window.eventEmit,removeListener:function(){}}};}};' +
     'var TH={' +
       'triggerSlash:runSlash,triggerSlashWithResult:runSlash,executeSlashCommandsWithOptions:runSlash,executeSlashCommands:runSlash,STscript:runSlash,' +
       'sendMessage:dispatchChat,' +
@@ -1543,7 +1619,7 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
       'insertVariables:function(o){if(o&&typeof o==="object"){Object.keys(o).forEach(function(k){if(_vars[k]===undefined)_vars[k]=o[k];});syncVars(false);}return cloneV();},' +
       'updateVariablesWith:function(fn){var c=cloneV();var r=typeof fn==="function"?fn(c):c;if(r&&typeof r.then==="function"){return r.then(function(nv){_vars=nv||c;syncVars(true);return cloneV();});}_vars=r||c;syncVars(true);return cloneV();},' +
       'deleteVariable:function(path){var ok=false;if(path&&_vars[path]!==undefined){delete _vars[path];ok=true;syncVars(true);}return {variables:cloneV(),delete_occurred:ok};},' +
-      'getChatMessages:function(){return [];},' +
+      'getChatMessages:function(){try{if(window.parent&&window.parent.TavernHelper&&window.parent.TavernHelper.getChatMessages)return window.parent.TavernHelper.getChatMessages();}catch(e){}return [];},' +
       'getLastMessageId:function(){return 0;},' +
       'getCurrentMessageId:function(){return 0;},' +
       'setChatMessage:function(a,b,c){if(typeof a==="string")dispatchSwipe(c&&c.swipe_id!==undefined?c.swipe_id:null,a);else if(a&&typeof a==="object")dispatchSwipe(a.swipe_id!==undefined?a.swipe_id:null,a.message||null);},' +
@@ -1604,6 +1680,10 @@ if ($('hpCloseBtn')) $('hpCloseBtn').addEventListener('click', closeDailyCodePre
 if ($('hpRefreshBtn')) $('hpRefreshBtn').addEventListener('click', () => {
   const f = $('htmlPreviewFrame');
   if (f) f.srcdoc = buildLiveSrcDoc(_curDailyPreview.code, _curDailyPreview.lang, 'daily_full', true);
+});
+if ($('hpZoomResetBtn')) $('hpZoomResetBtn').addEventListener('click', () => {
+  const f = $('htmlPreviewFrame');
+  if (f && f.contentWindow) { try { f.contentWindow.postMessage({ type: 'helper_zoom_reset' }, '*'); } catch (e) {} }
 });
 
 if (typeof window !== 'undefined' && window.addEventListener) {
@@ -1727,10 +1807,11 @@ function renderSafeMarkdown(raw) {
         '</div>';
       out = out.replace('@@CODEBLOCK_' + i + '@@', liveHtml);
     } else {
+      const foldBtn = '<button type="button" class="md-fold-btn" data-fold-cb="' + i + '">收起</button>';
       const copyBtn = '<button type="button" class="md-copy-btn" data-cb="' + i + '">' + COPY_ICON_SVG + '<span>复制</span></button>';
       const opsHtml = blk.previewable
-        ? ('<div class="md-pre-ops"><button type="button" class="md-pv-btn" data-daily-pv="' + i + '">▶ 预览</button>' + copyBtn + '</div>')
-        : ('<div class="md-pre-ops">' + copyBtn + '</div>');
+        ? ('<div class="md-pre-ops">' + foldBtn + '<button type="button" class="md-pv-btn" data-daily-pv="' + i + '">▶ 预览</button>' + copyBtn + '</div>')
+        : ('<div class="md-pre-ops">' + foldBtn + copyBtn + '</div>');
       const pvFid = blk.previewable ? ('ipv_' + (++_liveFrameSeq)) : '';
       blk.pvFid = pvFid;
       const inlinePvHtml = blk.previewable
@@ -1778,6 +1859,15 @@ function setBubbleText(d, text) {
           fr.srcdoc = buildLiveSrcDoc(blk.code, blk.lang, blk.fid || '', false);
         }
       });
+      d.querySelectorAll('[data-fold-cb]').forEach(btn => {
+        btn.addEventListener('click', ev => {
+          ev.stopPropagation();
+          const wrap = btn.closest('.md-pre-wrap');
+          if (!wrap) return;
+          const folded = wrap.classList.toggle('is-folded');
+          btn.textContent = folded ? '展开' : '收起';
+        });
+      });
       const _askedCodeOnly = (function() {
         try {
           let prev = d.previousElementSibling;
@@ -1799,7 +1889,7 @@ function setBubbleText(d, text) {
         const setPreviewMode = (toPreview) => {
           if (toPreview) {
             if (!pvFrame.getAttribute('data-loaded')) {
-              pvFrame.srcdoc = buildLiveSrcDoc(blk.code, blk.lang, blk.pvFid || ('ipv_' + idx), false);
+              pvFrame.srcdoc = buildLiveSrcDoc(blk.code, blk.lang, blk.pvFid || ('ipv_' + idx), true);
               pvFrame.setAttribute('data-loaded', '1');
             }
             preEl.style.display = 'none';
