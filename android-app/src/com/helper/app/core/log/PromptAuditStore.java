@@ -89,17 +89,61 @@ public final class PromptAuditStore {
         }
     }
 
+    public static int estimateTextTokens(String s) {
+        if (s == null || s.length() == 0) return 0;
+        double sum = 0.0;
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch >= 0x4E00 && ch <= 0x9FFF) sum += 0.67;
+            else if (ch > 0x7F) sum += 0.75;
+            else sum += 0.27;
+        }
+        return Math.max(1, (int) Math.ceil(sum));
+    }
+
     public static int estimateTokens(String systemPrompt, String prompt, JSONArray hist) {
-        int chars = 0;
-        if (systemPrompt != null) chars += systemPrompt.length();
-        if (prompt != null) chars += prompt.length();
+        int total = estimateTextTokens(systemPrompt) + estimateTextTokens(prompt);
         if (hist != null) {
             for (int i = 0; i < hist.length(); i++) {
                 JSONObject m = hist.optJSONObject(i);
-                if (m != null) chars += m.optString("content", "").length();
+                if (m != null) total += estimateTextTokens(m.optString("content", ""));
             }
         }
-        return Math.max(1, (int) Math.ceil(chars / 2.2));
+        return Math.max(1, total);
+    }
+
+    public synchronized void updateLastTokens(String sessionId, int promptTokens, int completionTokens, int totalTokens, boolean exact) {
+        try {
+            if (!file.exists()) return;
+            String all = readFileUtf8(file);
+            String[] lines = all.split("\n");
+            int targetIdx = -1;
+            for (int i = lines.length - 1; i >= 0; i--) {
+                String ln = lines[i].trim();
+                if (ln.length() == 0) continue;
+                try {
+                    JSONObject o = new JSONObject(ln);
+                    if (sessionId == null || sessionId.length() == 0 || sessionId.equals(o.optString("session", ""))) {
+                        targetIdx = i;
+                        o.put("promptTokens", Math.max(0, promptTokens));
+                        o.put("completionTokens", Math.max(0, completionTokens));
+                        o.put("totalTokens", totalTokens > 0 ? totalTokens : (Math.max(0, promptTokens) + Math.max(0, completionTokens)));
+                        o.put("usageExact", exact);
+                        lines[i] = o.toString();
+                        break;
+                    }
+                } catch (JSONException ignored) {}
+            }
+            if (targetIdx < 0) return;
+            FileOutputStream fos = new FileOutputStream(file, false);
+            try {
+                for (int i = 0; i < lines.length; i++) {
+                    if (lines[i].trim().length() > 0) fos.write((lines[i].trim() + "\n").getBytes(UTF8));
+                }
+            } finally {
+                fos.close();
+            }
+        } catch (Exception ignored) {}
     }
 
     private void trimToMax() throws Exception {

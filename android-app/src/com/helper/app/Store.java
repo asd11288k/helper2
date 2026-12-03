@@ -269,6 +269,10 @@ public final class Store {
     }
 
     public boolean appendMessage(String agentId, String sessionId, String role, String content, long elapsedMs, JSONArray toolCalls) {
+        return appendMessage(agentId, sessionId, role, content, elapsedMs, toolCalls, 0, 0, 0);
+    }
+
+    public boolean appendMessage(String agentId, String sessionId, String role, String content, long elapsedMs, JSONArray toolCalls, int promptTokens, int completionTokens, int totalTokens) {
         JSONObject s1 = findSession(agentId, sessionId);
         if (s1 == null) return false;
         JSONArray ms = s1.optJSONArray("messages");
@@ -277,6 +281,9 @@ public final class Store {
             JSONObject m = new JSONObject().put("role", role).put("content", content);
             if (elapsedMs > 0) m.put("elapsedMs", elapsedMs);
             if (toolCalls != null && toolCalls.length() > 0) m.put("toolCalls", toolCalls);
+            if (promptTokens > 0) m.put("promptTokens", promptTokens);
+            if (completionTokens > 0) m.put("completionTokens", completionTokens);
+            if (totalTokens > 0) m.put("totalTokens", totalTokens);
             ms.put(m);
             s1.put("messages", ms);
             JSONObject a = find(agentId);

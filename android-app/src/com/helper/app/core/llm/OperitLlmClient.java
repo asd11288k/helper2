@@ -39,6 +39,18 @@ public final class OperitLlmClient {
         public final String reasoning;
         public final JSONArray toolCalls;
         public final String error;
+        public int promptTokens;
+        public int completionTokens;
+        public int totalTokens;
+        public boolean usageExact;
+
+        public LlmResponse withUsage(int p, int c, int t, boolean exact) {
+            this.promptTokens = Math.max(0, p);
+            this.completionTokens = Math.max(0, c);
+            this.totalTokens = t > 0 ? t : (this.promptTokens + this.completionTokens);
+            this.usageExact = exact && (this.promptTokens > 0 || this.completionTokens > 0 || this.totalTokens > 0);
+            return this;
+        }
 
         public LlmResponse(boolean ok, int httpCode, String content, String reasoning, JSONArray toolCalls, String error) {
             this.ok = ok;
@@ -181,6 +193,7 @@ public final class OperitLlmClient {
             JSONObject req = new JSONObject();
             req.put("model", model);
             req.put("stream", true);
+            try { req.put("stream_options", new JSONObject().put("include_usage", true)); } catch (Exception ignored) {}
             req.put("messages", messages);
             if (openAiTools != null && openAiTools.length() > 0) {
                 req.put("tools", openAiTools);
@@ -229,6 +242,8 @@ public final class OperitLlmClient {
             Map<Integer, StringBuilder> tcNames = new HashMap<Integer, StringBuilder>();
             Map<Integer, StringBuilder> tcArgs = new HashMap<Integer, StringBuilder>();
             int maxTcIdx = -1;
+            int uPrompt = 0, uComp = 0, uTotal = 0;
+            boolean uExact = false;
 
             BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), UTF8));
             String line;
@@ -239,6 +254,17 @@ public final class OperitLlmClient {
                 if (data.length() == 0 || "[DONE]".equals(data)) continue;
                 try {
                     JSONObject chunk = new JSONObject(data);
+                    JSONObject uObj = chunk.optJSONObject("usage");
+                    if (uObj == null) uObj = chunk.optJSONObject("usageMetadata");
+                    if (uObj != null) {
+                        int pt = uObj.optInt("prompt_tokens", uObj.optInt("input_tokens", uObj.optInt("promptTokenCount", 0)));
+                        int ct = uObj.optInt("completion_tokens", uObj.optInt("output_tokens", uObj.optInt("candidatesTokenCount", 0)));
+                        int tt = uObj.optInt("total_tokens", uObj.optInt("totalTokenCount", 0));
+                        if (pt > 0) uPrompt = pt;
+                        if (ct > 0) uComp = ct;
+                        if (tt > 0) uTotal = tt;
+                        if (pt > 0 || ct > 0 || tt > 0) uExact = true;
+                    }
                     JSONArray choices = chunk.optJSONArray("choices");
                     if (choices == null || choices.length() == 0) continue;
                     JSONObject delta = choices.getJSONObject(0).optJSONObject("delta");
@@ -302,7 +328,7 @@ public final class OperitLlmClient {
                     && (mergedCalls == null || mergedCalls.length() == 0)) {
                 return new LlmResponse(false, code, "", "", null, "AI返回空内容");
             }
-            return new LlmResponse(true, code, contentBuf.toString(), reasonBuf.toString(), mergedCalls, "");
+            return new LlmResponse(true, code, contentBuf.toString(), reasonBuf.toString(), mergedCalls, "").withUsage(uPrompt, uComp, uTotal, uExact);
         } catch (Exception e) {
             return new LlmResponse(false, 0, "", "", null, "请求失败: " + e.getMessage());
         } finally {
@@ -372,7 +398,17 @@ public final class OperitLlmClient {
                 && (toolCalls == null || toolCalls.length() == 0)) {
             return new LlmResponse(false, code, "", "", null, "AI返回空内容");
         }
-        return new LlmResponse(true, code, content, reasoning, toolCalls, "");
+        int pt = 0, ct = 0, tt = 0;
+        boolean exact = false;
+        JSONObject uObj = root.optJSONObject("usage");
+        if (uObj == null) uObj = root.optJSONObject("usageMetadata");
+        if (uObj != null) {
+            pt = uObj.optInt("prompt_tokens", uObj.optInt("input_tokens", uObj.optInt("promptTokenCount", 0)));
+            ct = uObj.optInt("completion_tokens", uObj.optInt("output_tokens", uObj.optInt("candidatesTokenCount", 0)));
+            tt = uObj.optInt("total_tokens", uObj.optInt("totalTokenCount", 0));
+            exact = (pt > 0 || ct > 0 || tt > 0);
+        }
+        return new LlmResponse(true, code, content, reasoning, toolCalls, "").withUsage(pt, ct, tt, exact);
     }
 
     private static String readAll(InputStream in) throws Exception {

@@ -1236,6 +1236,7 @@ async function loadPrefs() {
     streamMode = d.stream !== false;
     agentLoopMode = d.agentLoop !== false;
     timingMode = d.showTiming !== false;
+    showTokenMode = d.showTokenOn === true;
     reasoningEffort = d.reasoningEffort || 'high';
     // v1.1.15 #5：思考等级传参开关默认关，用独立键避免旧 prefs 干扰
     reasoningParamMode = d.reasoningParamOn === true;
@@ -1250,6 +1251,7 @@ async function loadPrefs() {
     $('streamSwitch').className = 'switch' + (streamMode ? ' on' : '');
     $('loopSwitch').className = 'switch' + (showToolMode ? ' on' : '');
     $('timingSwitch').className = 'switch' + (timingMode ? ' on' : '');
+    if ($('tokenSwitch')) $('tokenSwitch').className = 'switch' + (showTokenMode ? ' on' : '');
   } catch (e) { applyTheme('light'); }
 }
 async function togglePref(key, val) {
@@ -1278,6 +1280,12 @@ function bindOptionSwitches() {
     $('timingSwitch').className = 'switch' + (timingMode ? ' on' : '');
     togglePref('showTiming', timingMode);
     refreshTimingMetas();   // v1.1.28 #2：实时刷新当前会话耗时标注，不再需要切换会话
+  });
+  if ($('tokenSwitch')) $('tokenSwitch').addEventListener('click', () => {
+    showTokenMode = !showTokenMode;
+    $('tokenSwitch').className = 'switch' + (showTokenMode ? ' on' : '');
+    togglePref('showTokenOn', showTokenMode);
+    refreshTimingMetas();
   });
 }
 async function chooseTheme(theme) {
@@ -2065,7 +2073,20 @@ function renderPromptFlow(host, d) {
     add('第' + (++n) + '部分 · 对话上下文（共 ' + msgs.length + ' 条，含本轮消息）', merged, false, 'CTX', msgs.length + '条');
   }
 }
-function renderRealPayloadCards(container, snap) {
+function estimateTokensSmart(str) {
+  const s = String(str || '');
+  if (!s.length) return 0;
+  let sum = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c >= 0x4E00 && c <= 0x9FFF) sum += 0.67;
+    else if (c > 0x7F) sum += 0.75;
+    else sum += 0.27;
+  }
+  return Math.max(1, Math.ceil(sum));
+}
+
+function renderRealPayloadCards(container, snap, isHistory) {
   container.innerHTML = '';
   if (!snap) {
     container.innerHTML = '<div class="card"><div class="tip">本次启动后还没有发送过对话。先向 AI 发一条消息，这里就会原样展示模型收到的全部真实内容。</div></div>';
@@ -2076,6 +2097,12 @@ function renderRealPayloadCards(container, snap) {
   const rawJson = JSON.stringify({ model: snap.model || '', messages: msgs, tools: tools }, null, 2);
   const dt = new Date(snap.ts || Date.now());
   const tsStr = ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2) + ':' + ('0' + dt.getSeconds()).slice(-2);
+  const msgEstTotal = msgs.reduce((acc, m) => acc + estimateTokensSmart(typeof (m && m.content) === 'string' ? m.content : JSON.stringify(m ? m.content : '')), 0)
+    + (tools.length ? estimateTokensSmart(JSON.stringify(tools)) : 0);
+  const exactIn = Number(snap.promptTokens || 0);
+  const exactOut = Number(snap.completionTokens || 0);
+  const exactTotal = Number(snap.totalTokens || 0) || (exactIn + exactOut);
+  const hasExact = isHistory && (exactIn > 0 || exactOut > 0 || exactTotal > 0);
 
   const bar = document.createElement('div');
   bar.className = 'pv-toolbar';
@@ -2088,9 +2115,13 @@ function renderRealPayloadCards(container, snap) {
 
   const sum = document.createElement('div');
   sum.className = 'pv-summary';
+  const tokLabel = isHistory ? (hasExact ? '精确 Tokens' : '历史 Tokens') : '预估 Tokens';
+  const tokVal = hasExact
+    ? ('入 ' + exactIn + ' · 出 ' + exactOut + ' · 共 ' + exactTotal)
+    : ('~' + (snap.estimatedTokens || msgEstTotal) + ' tokens');
   sum.innerHTML = '<div class="pv-stat"><span class="k">实际模型</span><span class="v">' + escHtml(snap.model || snap.channel || '-') + '</span></div>'
     + '<div class="pv-stat"><span class="k">消息 / 工具</span><span class="v">' + msgs.length + ' 条 / ' + tools.length + ' 工具</span></div>'
-    + '<div class="pv-stat"><span class="k">时间 / 字符</span><span class="v">' + tsStr + ' · ' + rawJson.length + '</span></div>';
+    + '<div class="pv-stat"><span class="k">' + tokLabel + '</span><span class="v">' + escHtml(tokVal) + '</span></div>';
   container.appendChild(sum);
 
   msgs.forEach((m, i) => {
@@ -2098,7 +2129,8 @@ function renderRealPayloadCards(container, snap) {
     card.className = 'pr-item open';
     const role = (m && m.role) ? String(m.role) : 'unknown';
     const txt = (m && typeof m.content === 'string') ? m.content : JSON.stringify(m ? m.content : '', null, 2);
-    card.innerHTML = '<div class="pr-head"><span><span class="pv-badge">' + escHtml(role.toUpperCase()) + '</span>第 ' + (i + 1) + ' 条</span><span class="pv-meta">' + txt.length + ' 字</span></div>'
+    const mTok = estimateTokensSmart(txt);
+    card.innerHTML = '<div class="pr-head"><span><span class="pv-badge">' + escHtml(role.toUpperCase()) + '</span>第 ' + (i + 1) + ' 条</span><span class="pv-meta">~' + mTok + ' tokens</span></div>'
       + '<div class="pr-detail"><pre>' + escHtml(txt) + '</pre></div>';
     card.querySelector('.pr-head').addEventListener('click', () => card.classList.toggle('open'));
     container.appendChild(card);
@@ -2108,7 +2140,8 @@ function renderRealPayloadCards(container, snap) {
     const tCard = document.createElement('div');
     tCard.className = 'pr-item';
     const tJson = JSON.stringify(tools, null, 2);
-    tCard.innerHTML = '<div class="pr-head"><span><span class="pv-badge">TOOLS</span>附带工具定义（' + tools.length + ' 个，点击展开）</span><span class="pv-meta">' + tJson.length + ' 字</span></div>'
+    const tTok = estimateTokensSmart(tJson);
+    tCard.innerHTML = '<div class="pr-head"><span><span class="pv-badge">TOOLS</span>附带工具定义（' + tools.length + ' 个，点击展开）</span><span class="pv-meta">~' + tTok + ' tokens</span></div>'
       + '<div class="pr-detail"><pre>' + escHtml(tJson) + '</pre></div>';
     tCard.querySelector('.pr-head').addEventListener('click', () => tCard.classList.toggle('open'));
     container.appendChild(tCard);
@@ -2118,7 +2151,7 @@ function renderRealPayloadCards(container, snap) {
 function openPromptPage(mode) {
   closePlusMenu();
   slideOpen($('promptPage'));
-  $('promptTitle').textContent = mode === 'history' ? '提示词查看器（历史）' : '提示词查看器';
+  $('promptTitle').textContent = mode === 'history' ? '提示词历史' : '提示词预览';
   $('promptClearBtn').style.display = mode === 'history' ? '' : 'none';
   const body = $('promptBody');
   if (mode === 'preview') {
@@ -2131,8 +2164,8 @@ function openPromptPage(mode) {
           channelId: selectedChannelId || '', model: selectedModel || '',
           prompt: vtext, skills: collectActiveSkills(vtext) })
       }).then(r => r.json())
-        .then(pv => renderRealPayloadCards(body, pv))
-        .catch(() => renderRealPayloadCards(body, null));
+        .then(pv => renderRealPayloadCards(body, pv, false))
+        .catch(() => renderRealPayloadCards(body, null, false));
     };
     runVirtualPreview();
     return;
@@ -2141,7 +2174,7 @@ function openPromptPage(mode) {
   fetch(API + '/prompt_log').then(r => r.json()).then(d => {
     const items = (d.items || []).slice().reverse();
     if (!items.length) {
-      body.innerHTML = '<div class="tip">暂无历史留档。请先在 设置→关于→测试模式 中开启「提示词查看器（历史）」。</div>';
+      body.innerHTML = '<div class="tip">暂无历史留档。请先在 设置→关于→测试模式 中开启「提示词历史」。</div>';
       return;
     }
     body.innerHTML = '';
@@ -2150,10 +2183,14 @@ function openPromptPage(mode) {
       row.className = 'pr-item';
       const t = new Date(it.ts || 0);
       const hh = ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2) + ':' + ('0' + t.getSeconds()).slice(-2);
+      const pT = Number(it.promptTokens || 0), cT = Number(it.completionTokens || 0), totT = Number(it.totalTokens || 0);
+      const tokBadge = (pT > 0 || cT > 0)
+        ? ('入 ' + pT + ' / 出 ' + cT + ' tokens')
+        : ((totT > 0 ? totT : (it.estimatedTokens || 0)) + ' tokens');
       const head = document.createElement('div');
       head.className = 'pr-head';
       head.innerHTML = '<span>第 ' + (items.length - idx) + ' 轮 · ' + hh + ' · ' + escHtml(it.model || it.channel || '') + '</span>'
-        + '<span class="pr-sum">' + escHtml(String(it.prompt || '').slice(0, 22)) + (String(it.prompt || '').length > 22 ? '…' : '') + '</span>';
+        + '<span class="pr-sum">' + escHtml(tokBadge) + '</span>';
       const detail = document.createElement('div');
       detail.className = 'pr-detail';
       let rendered = false;
@@ -2161,7 +2198,7 @@ function openPromptPage(mode) {
         const openNow = row.classList.toggle('open');
         if (openNow && !rendered) {
           rendered = true;
-          renderRealPayloadCards(detail, it);
+          renderRealPayloadCards(detail, it, true);
         }
       });
       row.appendChild(head);

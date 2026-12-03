@@ -2663,4 +2663,4 @@
 /* v1.6.8+12 多面板零错位对齐 */
 .md-live-card { display: block !important; width: 100% !important; margin: 6px 0 !important; padding: 0 !important; border: none !important; box-sizing: border-box !important; overflow: hidden !important; }
 .md-live-stage { display: block !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
-.md-live-frame { display: block !important; width: 100% !important; border: none !important; background: transparent !important; }
+.md-live-frame { display: block !important; width: 100% !important; min-height: 44px !important; height: 64px; border: none !important; background: transparent !important; }

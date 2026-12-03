@@ -29,6 +29,10 @@ public final class OperitAgentExecutor {
     }
 
     private final ToolRegistry registry;
+    public volatile int lastPromptTokens = 0;
+    public volatile int lastCompletionTokens = 0;
+    public volatile int lastTotalTokens = 0;
+    public volatile boolean lastUsageExact = false;
     private final ToolOutputGuard outputGuard;
     private final AppLogger logger;
 
@@ -69,6 +73,7 @@ public final class OperitAgentExecutor {
             messages.put(buildUserMessage(userPrompt, images));
         } catch (JSONException ignored) {}
 
+        this.lastPromptTokens = 0; this.lastCompletionTokens = 0; this.lastTotalTokens = 0; this.lastUsageExact = false;
         JSONArray openAiTools = (enableTools && registry != null)
                 ? OperitLlmClient.buildOpenAiTools(registry.listJson())
                 : null;
@@ -92,6 +97,12 @@ public final class OperitAgentExecutor {
                     baseUrl, apiKey, model, messages, roundTools, reasoningEffort, round + 1, streamCb, sink);
             if (!resp.ok) {
                 return resp.error.length() > 0 ? resp.error : "请求失败: 上游无响应";
+            }
+            if (resp.usageExact) {
+                this.lastPromptTokens += resp.promptTokens;
+                this.lastCompletionTokens += resp.completionTokens;
+                this.lastTotalTokens += resp.totalTokens;
+                this.lastUsageExact = true;
             }
 
             if (resp.hasToolCalls() && registry != null) {
