@@ -2654,3 +2654,8 @@
 .md-fold-btn { border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.08); color: #cbd5e1; border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 600; cursor: pointer; }
 .md-fold-btn:active { transform: scale(.94); background: rgba(255,255,255,.18); }
 .md-pre-wrap.is-folded pre.md-pre, .md-pre-wrap.is-folded .md-inline-pv { display: none !important; }
+
+/* v1.6.8+7 预设输入框/QR 栏优雅对齐 */
+#send_form { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 6px 6px; box-sizing: border-box; }
+#send_form:empty { display: none; padding: 0; }
+#send_form > * { max-width: 100%; box-sizing: border-box; }

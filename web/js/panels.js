@@ -1160,7 +1160,7 @@ renderList = function() {
     presets.forEach(ps => {
       const on = selPsId === ps.id;
       bd.appendChild(mkRadio(ps.name || '未命名预设', on, () => {
-        saveCfg({ presetId: on ? '' : ps.id }).then(() => { if (typeof mountTavernHelperScripts === 'function') mountTavernHelperScripts(); });
+        saveCfg({ presetId: on ? '' : ps.id }).then(() => { setTimeout(() => { if (typeof mountTavernHelperScripts === 'function') mountTavernHelperScripts(); }, 90); });
       }));
     });
   });
