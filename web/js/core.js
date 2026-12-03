@@ -1323,9 +1323,9 @@ function getHostTavernHelperApi() {
           if (ids.indexOf(newId) < 0) ids.push(newId);
           nextCfg.worldbookIds = ids;
           curAg.cardConfig = nextCfg;
-          await fetch(API + '/agents/' + encodeURIComponent(curAg.id), {
+          await fetch(API + '/agents/' + encodeURIComponent(curAg.id) + '/config', {
             method: 'PUT', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ cardConfig: nextCfg })
+            body: JSON.stringify(nextCfg)
           });
         }
         if (typeof loadRoleResources === 'function') await loadRoleResources();
@@ -1375,9 +1375,9 @@ function getHostTavernHelperApi() {
       }
       const nextCfg = Object.assign({}, curAg.cardConfig || {}, { worldbookIds: ids });
       curAg.cardConfig = nextCfg;
-      await fetch(API + '/agents/' + encodeURIComponent(curAg.id), {
+      await fetch(API + '/agents/' + encodeURIComponent(curAg.id) + '/config', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cardConfig: nextCfg })
+        body: JSON.stringify(nextCfg)
       });
       return true;
     },

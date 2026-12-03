@@ -53,7 +53,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.6.8+18";
+    public static final String KERNEL_VERSION = "1.6.8+20";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 内置引擎架构能力手册。 */
@@ -576,7 +576,7 @@ public final class LocalGateway {
             return json(200, o);
         }
         if (path.startsWith("/agents/")) {
-            return agentsItemRoute(method, path.substring("/agents/".length()), body);
+            return agentsItemRoute(method, path.substring("/agents/".length()), query, body);
         }
         return err(404, "not found");
     }
@@ -1526,7 +1526,7 @@ public final class LocalGateway {
         }
     }
 
-    private Response agentsItemRoute(String method, String rest, byte[] body) {
+    private Response agentsItemRoute(String method, String rest, Map<String, String> query, byte[] body) {
         int mi = rest.indexOf("/messages/");
         if (mi > 0) {
             String aid = rest.substring(0, mi);
@@ -1694,7 +1694,7 @@ public final class LocalGateway {
         if (rest.endsWith("/active_task")) {
             if (!"GET".equals(method)) return err(405, "method not allowed");
             String id = rest.substring(0, rest.length() - "/active_task".length());
-            String sid = query.containsKey("sessionId") ? query.get("sessionId") : "";
+            String sid = (query != null && query.containsKey("sessionId")) ? query.get("sessionId") : "";
             ChatJob job = findChatJob(id, sid);
             JSONObject out = new JSONObject();
             try {

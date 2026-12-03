@@ -68,7 +68,7 @@ public final class GenerationService extends Service {
             if (body.length() > 80) body = body.substring(0, 80) + "…";
 
             Notification.Builder b = new Notification.Builder(app)
-                    .setSmallIcon(R.mipmap.ic_launcher)
+                    .setSmallIcon(resolveSmallIcon(app))
                     .setContentTitle(title)
                     .setContentText(body)
                     .setAutoCancel(true)
@@ -94,7 +94,7 @@ public final class GenerationService extends Service {
                     ? ("正在后台并行生成 " + count + " 条回复，切后台或切换角色卡不会中断")
                     : "正在后台生成回复，切后台或切换角色卡不会中断";
             Notification.Builder b = new Notification.Builder(this)
-                    .setSmallIcon(R.mipmap.ic_launcher)
+                    .setSmallIcon(resolveSmallIcon(this))
                     .setContentTitle("小助手正在思考与输出")
                     .setContentText(text)
                     .setOngoing(true)
@@ -141,6 +141,15 @@ public final class GenerationService extends Service {
                 wakeLock.release();
             }
         } catch (Throwable ignored) {}
+    }
+
+    private static int resolveSmallIcon(Context ctx) {
+        try {
+            if (ctx != null && ctx.getApplicationInfo() != null && ctx.getApplicationInfo().icon != 0) {
+                return ctx.getApplicationInfo().icon;
+            }
+        } catch (Throwable ignored) {}
+        return android.R.drawable.ic_dialog_info;
     }
 
     private static PendingIntent buildMainPendingIntent(Context ctx) {
