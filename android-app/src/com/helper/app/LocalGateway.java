@@ -53,7 +53,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.6.8+16";
+    public static final String KERNEL_VERSION = "1.6.8+17";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 内置引擎架构能力手册。 */
@@ -850,10 +850,10 @@ public final class LocalGateway {
         int pTok = 0, cTok = 0, tTok = 0;
         boolean uExact = false;
         if (!failed) {
-            if (agentExecutor != null && agentExecutor.lastUsageExact) {
-                pTok = agentExecutor.lastPromptTokens;
-                cTok = agentExecutor.lastCompletionTokens;
-                tTok = agentExecutor.lastTotalTokens > 0 ? agentExecutor.lastTotalTokens : (pTok + cTok);
+            if (operitExecutor != null && operitExecutor.lastUsageExact) {
+                pTok = operitExecutor.lastPromptTokens;
+                cTok = operitExecutor.lastCompletionTokens;
+                tTok = operitExecutor.lastTotalTokens > 0 ? operitExecutor.lastTotalTokens : (pTok + cTok);
                 uExact = true;
             } else {
                 pTok = com.helper.app.core.log.PromptAuditStore.estimateTokens(assembled.systemText, upPrompt, hist);
