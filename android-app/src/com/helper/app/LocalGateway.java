@@ -53,7 +53,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.6.8+3";
+    public static final String KERNEL_VERSION = "1.6.8+4";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 内置引擎架构能力手册。 */
@@ -94,6 +94,8 @@ public final class LocalGateway {
     private final PromptAuditStore promptAudit;
     private volatile JSONObject lastRealRequest = null;
     private volatile JSONArray lastHitWorldbooks = new JSONArray();
+    private volatile String pendingRenderedPresetMain = null;
+    private volatile java.util.List<JSONObject> pendingRenderedPresetDepth = null;
     private volatile java.util.List<JSONObject> lastDepthWorldbooks = new java.util.ArrayList<JSONObject>();
     private final SystemPromptEngine promptEngine;
     private final WorkspaceFileSystem workspaceFs;
@@ -668,6 +670,19 @@ public final class LocalGateway {
         }
 
         String channelId = data.optString("channelId", "");
+        String rPresetMain = data.optString("renderedPresetMain", "");
+        this.pendingRenderedPresetMain = rPresetMain.length() > 0 ? rPresetMain : null;
+        JSONArray rPresetDepthArr = data.optJSONArray("renderedPresetDepth");
+        if (rPresetDepthArr != null && rPresetDepthArr.length() > 0) {
+            java.util.List<JSONObject> rList = new java.util.ArrayList<JSONObject>();
+            for (int ri = 0; ri < rPresetDepthArr.length(); ri++) {
+                JSONObject ro = rPresetDepthArr.optJSONObject(ri);
+                if (ro != null) rList.add(ro);
+            }
+            this.pendingRenderedPresetDepth = rList;
+        } else {
+            this.pendingRenderedPresetDepth = null;
+        }
         String model = data.optString("model", "");
         String sessionId = data.optString("sessionId", "");
         JSONArray activeSkillNames = data.optJSONArray("skills");
@@ -1559,16 +1574,22 @@ public final class LocalGateway {
         }
         JSONArray extraWbs = cardCfg == null ? null : cardCfg.optJSONArray("worldbookIds");
         String activePresetId = cardCfg == null ? "" : cardCfg.optString("presetId", "").trim();
+        String renderedMainOverride = this.pendingRenderedPresetMain;
+        this.pendingRenderedPresetMain = null;
         String piText = activePresetId.length() > 0
-                ? roleResources.buildPresetMainText(activePresetId)
+                ? ((renderedMainOverride != null && renderedMainOverride.length() > 0) ? renderedMainOverride : roleResources.buildPresetMainText(activePresetId))
                 : roleResources.buildPromptInsertsText(cardCfg == null ? null : cardCfg.optJSONArray("promptInsertIds"));
         java.util.List<String> hitWbs = new java.util.ArrayList<String>();
         String wbAfterSys = roleResources.buildWorldbooksText(agentId, extraWbs, userPromptText, wbHist, "after_sys", hitWbs);
         String wbBeforeChar = roleResources.buildWorldbooksText(agentId, extraWbs, userPromptText, wbHist, "before_char", hitWbs);
         String wbAfterChar = roleResources.buildWorldbooksText(agentId, extraWbs, userPromptText, wbHist, "after_char", hitWbs);
         java.util.List<JSONObject> depthList = roleResources.buildDepthInjections(agentId, extraWbs, userPromptText, wbHist, hitWbs);
+        java.util.List<JSONObject> renderedDepthOverride = this.pendingRenderedPresetDepth;
+        this.pendingRenderedPresetDepth = null;
         if (activePresetId.length() > 0) {
-            java.util.List<JSONObject> psDepth = roleResources.buildPresetDepthInjections(activePresetId);
+            java.util.List<JSONObject> psDepth = (renderedDepthOverride != null && !renderedDepthOverride.isEmpty())
+                    ? renderedDepthOverride
+                    : roleResources.buildPresetDepthInjections(activePresetId);
             if (psDepth != null && !psDepth.isEmpty()) depthList.addAll(psDepth);
         }
         this.lastDepthWorldbooks = depthList;

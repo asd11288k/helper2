@@ -621,9 +621,22 @@ function renderRoleCardManager() {
     const bDel = document.createElement('button'); bDel.className = 'pill-act danger'; bDel.textContent = '删除';
     bDel.addEventListener('click', async () => {
       if (!(await askConfirm('确定删除角色卡「' + a.name + '」及其全部对话吗？', '删除', '取消'))) return;
+      const boundWbs = (typeof worldbooks !== 'undefined' && Array.isArray(worldbooks))
+        ? worldbooks.filter(w => w && w.boundAgentId === a.id)
+        : [];
+      const delName = a.name || '角色卡';
       await fetch(API + '/agents/' + a.id, { method: 'DELETE' });
       if (currentId === a.id) currentId = null;
-      await loadAgents(); if (typeof loadRoleResources === 'function') loadRoleResources(); renderRoleCardManager();
+      await loadAgents(); if (typeof loadRoleResources === 'function') await loadRoleResources(); renderRoleCardManager();
+      if (typeof showToast === 'function') {
+        showToast('已删除角色卡「' + delName + '」');
+        if (boundWbs.length > 0) {
+          const wbMsg = boundWbs.length === 1
+            ? ('已同步删除绑定的世界书「' + (boundWbs[0].name || '未命名') + '」')
+            : ('已同步删除绑定的世界书（' + boundWbs.length + ' 本）');
+          setTimeout(() => { showToast(wbMsg); }, 1700);
+        }
+      }
     });
     foot.appendChild(bEd); foot.appendChild(bDel);
     row.appendChild(foot);

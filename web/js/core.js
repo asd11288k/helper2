@@ -512,52 +512,123 @@ function isCurrentTavernCard() {
   return false;
 }
 
-// 完整轻量 EJS 提示词模板引擎（对齐开源 ST-Prompt-Template：<% %> / <%= %> / <%- %> / -%> / getvar / setvar / this.getvar）
-function renderEjsTemplate(src) {
+// 真实 ST-Prompt-Template (官方 ejs.min.js) 引擎：支持点路径 getvar/setvar/incvar/decvar、真 getwi() 世界书读取、lodash(_)
+function _getPathVar(obj, path) {
+  if (!obj || typeof obj !== 'object') return undefined;
+  const k = String(path || '').trim();
+  if (!k) return undefined;
+  if (Object.prototype.hasOwnProperty.call(obj, k)) return obj[k];
+  const parts = k.split('.');
+  let cur = obj;
+  for (let i = 0; i < parts.length; i++) {
+    if (cur == null || typeof cur !== 'object') return undefined;
+    cur = cur[parts[i]];
+  }
+  return cur;
+}
+function _setPathVar(obj, path, val) {
+  const k = String(path || '').trim();
+  if (!k) return val;
+  if (k.indexOf('.') < 0) { obj[k] = val; return val; }
+  const parts = k.split('.');
+  let cur = obj;
+  for (let i = 0; i < parts.length - 1; i++) {
+    if (!cur[parts[i]] || typeof cur[parts[i]] !== 'object') cur[parts[i]] = {};
+    cur = cur[parts[i]];
+  }
+  cur[parts[parts.length - 1]] = val;
+  return val;
+}
+
+function renderEjsTemplate(src, extraCtx, _depth) {
   const raw = String(src || '');
   if (raw.indexOf('<%') < 0) return raw;
+  const depth = _depth || 0;
+  if (depth > 4) return raw;
   try {
     const a = agents.find(x => x.id === currentId);
+    const cfg = a && a.cardConfig ? a.cardConfig : {};
     const charName = (a && a.name) || '小助手';
-    let code = 'var __out=[];function __p(s){if(s!==undefined&&s!==null)__out.push(String(s));}\n';
-    const re = /<%([=#\-_]?)([\s\S]*?)([\-_]?)%>/g;
-    let last = 0, m;
-    while ((m = re.exec(raw)) !== null) {
-      const lit = raw.slice(last, m.index);
-      if (lit) code += '__p(' + JSON.stringify(lit) + ');\n';
-      const flag = m[1];
-      const body = m[2];
-      if (flag === '#') { /* comment */ }
-      else if (flag === '=' || flag === '-') { code += '__p(' + body + ');\n'; }
-      else { code += body + '\n'; }
-      last = re.lastIndex;
-      if (m[3] === '-' && raw[last] === '\n') last++;
-    }
-    const tail = raw.slice(last);
-    if (tail) code += '__p(' + JSON.stringify(tail) + ');\n';
-    code += 'return __out.join("");';
-
-    const ctx = {
-      variables: currentSessionVars,
-      getvar: function(k, opts) {
-        const key = String(k || '');
-        if (currentSessionVars && currentSessionVars[key] !== undefined) return currentSessionVars[key];
-        return (opts && opts.defaults !== undefined) ? opts.defaults : '';
-      },
-      setvar: function(k, v) {
-        currentSessionVars[String(k || '')] = v;
-        saveSessionVars(currentSessionVars, false);
-        return v;
-      },
-      getchar: function() { return charName; },
-      getwi: function() { return ''; }
+    const userName = '用户';
+    const getvar = function(k, opts) {
+      const v = _getPathVar(currentSessionVars, k);
+      if (v !== undefined) return v;
+      return (opts && opts.defaults !== undefined) ? opts.defaults : '';
     };
-    const fn = new Function('variables', 'getvar', 'setvar', 'getchar', 'getwi', code);
-    const res = fn.call(ctx, ctx.variables, ctx.getvar, ctx.setvar, ctx.getchar, ctx.getwi);
-    return typeof res === 'string' ? res : raw;
+    const setvar = function(k, v) {
+      _setPathVar(currentSessionVars, k, v);
+      saveSessionVars(currentSessionVars, false);
+      return v;
+    };
+    const incvar = function(k, delta) {
+      const cur = Number(getvar(k, { defaults: 0 })) || 0;
+      return setvar(k, cur + (delta !== undefined ? Number(delta) : 1));
+    };
+    const decvar = function(k, delta) {
+      const cur = Number(getvar(k, { defaults: 0 })) || 0;
+      return setvar(k, cur - (delta !== undefined ? Number(delta) : 1));
+    };
+    const getwi = function(bookName, entryName) {
+      if (typeof worldbooks === 'undefined' || !Array.isArray(worldbooks)) return '';
+      const bn = String(bookName || '').trim();
+      const enKey = String(entryName || '').trim();
+      const targetBooks = bn
+        ? worldbooks.filter(w => w && (w.name === bn || String(w.name || '').indexOf(bn) >= 0))
+        : worldbooks.filter(w => w && ((a && w.boundAgentId === a.id) || (Array.isArray(cfg.worldbookIds) && cfg.worldbookIds.indexOf(w.id) >= 0)));
+      const hits = [];
+      targetBooks.forEach(w => {
+        const list = Array.isArray(w.entries) ? w.entries : [];
+        list.forEach(en => {
+          if (!en || en.enabled === false) return;
+          if (!enKey || en.title === enKey || String(en.title || '').indexOf(enKey) >= 0 || String(en.keywords || '').indexOf(enKey) >= 0) {
+            if (en.content) hits.push(renderEjsTemplate(en.content, extraCtx, depth + 1));
+          }
+        });
+      });
+      return hits.join('\n');
+    };
+    const ctx = Object.assign({
+      variables: currentSessionVars,
+      getvar, setvar, incvar, decvar, getwi,
+      getchar: function() { return charName; },
+      getuser: function() { return userName; },
+      char: charName,
+      user: userName,
+      _: window._ || {},
+      lastUserMessage: (extraCtx && extraCtx.lastUserMessage) || ''
+    }, extraCtx || {});
+    if (window.ejs && typeof window.ejs.render === 'function') {
+      return window.ejs.render(raw, ctx, { context: ctx });
+    }
+    return raw;
   } catch (e) {
+    if (typeof pushTavernDiag === 'function') pushTavernDiag('ejs', (e && e.message) || String(e));
     return raw;
   }
+}
+
+function buildCompiledPresetPayload(userPrompt) {
+  const a = agents.find(x => x.id === currentId);
+  const cfg = a && a.cardConfig ? a.cardConfig : null;
+  if (!(cfg && cfg.presetId && typeof presets !== 'undefined' && Array.isArray(presets))) return null;
+  const ps = presets.find(x => x.id === cfg.presetId);
+  if (!ps || !Array.isArray(ps.prompts)) return null;
+  const extraCtx = { lastUserMessage: String(userPrompt || '') };
+  const mainParts = [];
+  const depthParts = [];
+  ps.prompts.forEach(m => {
+    if (!m || m.enabled === false) return;
+    const rawC = String(m.content || '').trim();
+    if (!rawC) return;
+    const compiled = renderEjsTemplate(rawC, extraCtx).trim();
+    if (!compiled) return;
+    if (m.position === 'depth') {
+      depthParts.push({ role: m.role || 'system', depth: m.depth !== undefined ? Number(m.depth) : 4, content: compiled });
+    } else {
+      mainParts.push(compiled);
+    }
+  });
+  return { renderedPresetMain: mainParts.join('\n\n'), renderedPresetDepth: depthParts };
 }
 
 function getMergedInitialVars() {
@@ -962,7 +1033,112 @@ function getHostTavernHelperApi() {
     getLorebookEntries: function() { return Promise.resolve(getBoundWb()); },
     getCharWorldbookNames: function() {
       const p = (typeof worldbooks !== 'undefined' && Array.isArray(worldbooks)) ? worldbooks.find(w => curAg && w.boundAgentId === curAg.id) : null;
-      return { primary: p ? p.name : null, additional: [] };
+      const extras = (typeof worldbooks !== 'undefined' && Array.isArray(worldbooks) && Array.isArray(cfg.worldbookIds))
+        ? worldbooks.filter(w => w && cfg.worldbookIds.indexOf(w.id) >= 0 && (!p || w.id !== p.id)).map(w => w.name)
+        : [];
+      return { primary: p ? p.name : null, additional: extras };
+    },
+    getWorldbookNames: function() {
+      return (typeof worldbooks !== 'undefined' && Array.isArray(worldbooks)) ? worldbooks.map(w => w && w.name).filter(Boolean) : [];
+    },
+    createWorldbook: async function(bookName, rawEntries) {
+      const name = String(bookName || '').trim() || (charName + ' · 开局人物设定');
+      const mapEntry = (en, idx) => {
+        const keys = (en && en.strategy && Array.isArray(en.strategy.keys)) ? en.strategy.keys.join(', ')
+          : (Array.isArray(en && en.keys) ? en.keys.join(', ') : String((en && en.keywords) || ''));
+        const alwaysOn = (en && en.strategy && en.strategy.type) ? (en.strategy.type === 'constant') : (en && en.constant !== undefined ? !!en.constant : true);
+        const pos = (en && en.position && typeof en.position === 'object') ? (en.position.type || 'after_char') : (en && en.position ? String(en.position) : 'after_char');
+        return {
+          id: (en && en.uid !== undefined) ? String(en.uid) : ('e_' + Date.now() + '_' + idx),
+          title: String((en && (en.name || en.comment || en.title)) || ('条目 ' + (idx + 1))),
+          keywords: keys,
+          alwaysOn: alwaysOn,
+          enabled: en ? (en.enabled !== false) : true,
+          position: pos,
+          insertDepth: (en && en.position && en.position.depth !== undefined) ? Number(en.position.depth) : 4,
+          order: (en && en.position && en.position.order !== undefined) ? Number(en.position.order) : (100 + idx),
+          probability: (en && en.probability !== undefined) ? Number(en.probability) : 100,
+          content: String((en && en.content) || '')
+        };
+      };
+      const entries = Array.isArray(rawEntries) ? rawEntries.map(mapEntry) : [];
+      const existing = (typeof worldbooks !== 'undefined' && Array.isArray(worldbooks)) ? worldbooks.find(w => w && w.name === name) : null;
+      try {
+        let saved = null;
+        if (existing) {
+          const r = await fetch(API + '/worldbooks/' + encodeURIComponent(existing.id), {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, source: 'tavern', boundAgentId: currentId || existing.boundAgentId || '', entries })
+          });
+          if (r.ok) saved = await r.json();
+        } else {
+          const r = await fetch(API + '/worldbooks', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, source: 'tavern', boundAgentId: currentId || '', entries })
+          });
+          if (r.ok) saved = await r.json();
+        }
+        const newId = saved && (saved.id || (saved.worldbook && saved.worldbook.id));
+        if (newId && curAg) {
+          const nextCfg = Object.assign({}, curAg.cardConfig || {});
+          const ids = Array.isArray(nextCfg.worldbookIds) ? nextCfg.worldbookIds.slice() : [];
+          if (ids.indexOf(newId) < 0) ids.push(newId);
+          nextCfg.worldbookIds = ids;
+          curAg.cardConfig = nextCfg;
+          await fetch(API + '/agents/' + encodeURIComponent(curAg.id), {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ cardConfig: nextCfg })
+          });
+        }
+        if (typeof loadRoleResources === 'function') await loadRoleResources();
+        if (typeof showToast === 'function') showToast('已自动创建世界书「' + name + '」');
+        pushTavernDiag('worldbook', '创建/更新世界书: ' + name + ' (' + entries.length + ' 条)');
+        return true;
+      } catch (e) {
+        pushTavernDiag('worldbook', '写入失败: ' + ((e && e.message) || e));
+        return false;
+      }
+    },
+    createOrReplaceWorldbook: function(bookName, entries) { return api.createWorldbook(bookName, entries); },
+    replaceWorldbook: function(bookName, entries) { return api.createWorldbook(bookName, entries); },
+    setLorebookEntries: function(bookName, entries) { return api.createWorldbook(bookName, entries); },
+    createWorldbookEntries: async function(bookName, newEntries) {
+      const name = String(bookName || '').trim() || (charName + ' · 开局人物设定');
+      const existing = (typeof worldbooks !== 'undefined' && Array.isArray(worldbooks)) ? worldbooks.find(w => w && w.name === name) : null;
+      const curList = (existing && Array.isArray(existing.entries)) ? existing.entries.slice() : [];
+      const merged = curList.concat(Array.isArray(newEntries) ? newEntries : []);
+      return api.createWorldbook(name, merged);
+    },
+    createLorebookEntries: function(bookName, entries) { return api.createWorldbookEntries(bookName, entries); },
+    updateWorldbookWith: async function(bookName, updater) {
+      const list = await api.getWorldbook(bookName);
+      const next = typeof updater === 'function' ? await updater(list) : list;
+      await api.createWorldbook(bookName, Array.isArray(next) ? next : list);
+      return next;
+    },
+    deleteWorldbook: async function(bookName) {
+      const existing = (typeof worldbooks !== 'undefined' && Array.isArray(worldbooks)) ? worldbooks.find(w => w && w.name === String(bookName || '').trim()) : null;
+      if (!existing) return false;
+      await fetch(API + '/worldbooks/' + encodeURIComponent(existing.id), { method: 'DELETE' });
+      if (typeof loadRoleResources === 'function') await loadRoleResources();
+      return true;
+    },
+    rebindCharWorldbooks: async function(namesObj) {
+      if (!namesObj || !curAg) return false;
+      const wanted = [];
+      if (namesObj.primary) wanted.push(String(namesObj.primary));
+      if (Array.isArray(namesObj.additional)) namesObj.additional.forEach(n => wanted.push(String(n)));
+      const ids = [];
+      if (typeof worldbooks !== 'undefined' && Array.isArray(worldbooks)) {
+        worldbooks.forEach(w => { if (w && wanted.indexOf(w.name) >= 0 && ids.indexOf(w.id) < 0) ids.push(w.id); });
+      }
+      const nextCfg = Object.assign({}, curAg.cardConfig || {}, { worldbookIds: ids });
+      curAg.cardConfig = nextCfg;
+      await fetch(API + '/agents/' + encodeURIComponent(curAg.id), {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cardConfig: nextCfg })
+      });
+      return true;
     },
     getPreset: function() { return buildStPresetObj(); },
     updatePresetWith: function(name, fn) {
@@ -1039,6 +1215,7 @@ function getHostTavernHelperApi() {
   window.insertOrAssignVariables = api.insertOrAssignVariables; window.replaceVariables = api.replaceVariables;
   window.updateVariablesWith = api.updateVariablesWith; window.getChatMessages = api.getChatMessages;
   window.getWorldbook = api.getWorldbook; window.getLorebookEntries = api.getLorebookEntries;
+  window.getWorldbookNames = api.getWorldbookNames; window.createWorldbook = api.createWorldbook; window.createOrReplaceWorldbook = api.createOrReplaceWorldbook; window.createWorldbookEntries = api.createWorldbookEntries; window.createLorebookEntries = api.createLorebookEntries; window.updateWorldbookWith = api.updateWorldbookWith; window.replaceWorldbook = api.replaceWorldbook; window.setLorebookEntries = api.setLorebookEntries; window.rebindCharWorldbooks = api.rebindCharWorldbooks; window.deleteWorldbook = api.deleteWorldbook;
   window.getPreset = api.getPreset; window.updatePresetWith = api.updatePresetWith;
   return api;
 }
@@ -1202,13 +1379,23 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
   const curAg = agents.find(x => x.id === currentId);
   const charName = (curAg && curAg.name) || '小助手';
   const initVarsJson = JSON.stringify(currentSessionVars || {});
-  const baseCss = isDailyPreview
+  const vendorOrigin = (typeof location !== 'undefined' && location.origin && location.origin !== 'null') ? location.origin : '';
+  const vendorScripts =
+    '<script src="' + vendorOrigin + '/web/vendor/jquery.min.js"><\/script>' +
+    '<script src="' + vendorOrigin + '/web/vendor/lodash.min.js"><\/script>' +
+    '<script src="' + vendorOrigin + '/web/vendor/js-yaml.min.js"><\/script>' +
+    '<script src="' + vendorOrigin + '/web/vendor/zod.umd.js"><\/script>' +
+    '<script src="' + vendorOrigin + '/web/vendor/vue.global.prod.js"><\/script>' +
+    '<script src="' + vendorOrigin + '/web/vendor/ejs.min.js"><\/script>' +
+    '<script>if(window.Zod&&!window.z)window.z=window.Zod.z||window.Zod;if(window.jsyaml&&!window.YAML)window.YAML=window.jsyaml;<\/script>';
+  const baseCss = (isDailyPreview
     ? '<style>html,body{margin:0;padding:12px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;box-sizing:border-box}img,svg,canvas{max-width:100%;height:auto}</style>'
     : ('<style data-helper-seamless>' +
-       'html,body{margin:0;padding:0;overflow-x:hidden;background:transparent;}' +
+       'html{height:auto;margin:0;padding:0;}' +
+       'body{margin:0;padding:0;overflow-x:hidden;background:transparent;}' +
        'body>*{max-width:100%!important;}' +
        'img,svg,video,canvas{max-width:100%;height:auto;}' +
-       '</style>');
+       '</style>')) + vendorScripts;
   const bridge =
     '<script>(function(){' +
     'try{var _t=window.localStorage;_t.setItem("_x","1");_t.removeItem("_x");}catch(e){var _mem={};var _st={getItem:function(k){return _mem.hasOwnProperty(k)?_mem[k]:null;},setItem:function(k,v){_mem[String(k)]=String(v);},removeItem:function(k){delete _mem[String(k)];},clear:function(){_mem={};}};try{Object.defineProperty(window,"localStorage",{value:_st});Object.defineProperty(window,"sessionStorage",{value:_st});}catch(e2){}}' +
@@ -1275,7 +1462,7 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
     'var _ev={};' +
     'var _lastH=0;' +
     'function unlockTree(){try{var all=document.querySelectorAll("body, body *");for(var i=0;i<all.length;i++){var el=all[i];var cs=getComputedStyle(el);if((cs.overflowY==="auto"||cs.overflowY==="scroll"||cs.overflowY==="hidden")&&el.scrollHeight>el.clientHeight+10&&el.clientHeight>=60){el.style.height="auto";el.style.maxHeight="none";el.style.overflowY="visible";}}}catch(e){}}' +
-    'function calcH(){try{var b=document.body,de=document.documentElement;var h=Math.max(b?b.scrollHeight:0,b?b.offsetHeight:0,de?de.scrollHeight:0,de?de.offsetHeight:0);if(b){var ch=b.children;for(var i=0;i<ch.length;i++){var r=ch[i].getBoundingClientRect();if(r&&r.bottom>h)h=Math.ceil(r.bottom);}}return h;}catch(e){return 0;}}' +
+    'function calcH(){try{var b=document.body;if(!b)return 0;var h=Math.max(b.scrollHeight||0,b.offsetHeight||0);var ch=b.children;for(var i=0;i<ch.length;i++){var r=ch[i].getBoundingClientRect();if(r&&r.height>0&&r.bottom>h)h=Math.ceil(r.bottom);}return h;}catch(e){return 0;}}' +
     'function sendH(){if(' + (isDailyPreview ? 'true' : 'false') + ')return;unlockTree();var h=calcH();if(h>0&&Math.abs(h-_lastH)>2&&window.parent){_lastH=h;window.parent.postMessage({type:"helper_iframe_resize",id:fid,height:h},"*");}}' +
     'window.addEventListener("load",function(){sendH();setTimeout(sendH,120);setTimeout(sendH,450);setTimeout(sendH,1200);});' +
     'if(typeof ResizeObserver!=="undefined"){try{new ResizeObserver(sendH).observe(document.documentElement);}catch(e){}}' +
@@ -1318,12 +1505,22 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
       'getWorldbook:function(){try{if(window.parent&&window.parent.TavernHelper&&window.parent.TavernHelper.getWorldbook)return window.parent.TavernHelper.getWorldbook();}catch(e){}return Promise.resolve([]);},' +
       'getLorebookEntries:function(){return TH.getWorldbook();},' +
       'getCharWorldbookNames:function(){try{if(window.parent&&window.parent.TavernHelper&&window.parent.TavernHelper.getCharWorldbookNames)return window.parent.TavernHelper.getCharWorldbookNames();}catch(e){}return {primary:null,additional:[]};},' +
+      'getWorldbookNames:function(){try{return window.parent&&window.parent.TavernHelper?window.parent.TavernHelper.getWorldbookNames():[];}catch(e){return [];}},' +
+      'createWorldbook:function(n,e){try{if(window.parent&&window.parent.TavernHelper)return window.parent.TavernHelper.createWorldbook(n,e);}catch(err){}return Promise.resolve(false);},' +
+      'createOrReplaceWorldbook:function(n,e){return TH.createWorldbook(n,e);},' +
+      'replaceWorldbook:function(n,e){return TH.createWorldbook(n,e);},' +
+      'setLorebookEntries:function(n,e){return TH.createWorldbook(n,e);},' +
+      'createWorldbookEntries:function(n,e){try{if(window.parent&&window.parent.TavernHelper)return window.parent.TavernHelper.createWorldbookEntries(n,e);}catch(err){}return Promise.resolve(false);},' +
+      'createLorebookEntries:function(n,e){return TH.createWorldbookEntries(n,e);},' +
+      'updateWorldbookWith:function(n,fn){try{if(window.parent&&window.parent.TavernHelper)return window.parent.TavernHelper.updateWorldbookWith(n,fn);}catch(err){}return Promise.resolve([]);},' +
+      'deleteWorldbook:function(n){try{if(window.parent&&window.parent.TavernHelper)return window.parent.TavernHelper.deleteWorldbook(n);}catch(err){}return Promise.resolve(false);},' +
+      'rebindCharWorldbooks:function(o){try{if(window.parent&&window.parent.TavernHelper)return window.parent.TavernHelper.rebindCharWorldbooks(o);}catch(err){}return Promise.resolve(false);},' +
       'getPreset:function(){try{if(window.parent&&window.parent.TavernHelper&&window.parent.TavernHelper.getPreset)return window.parent.TavernHelper.getPreset();}catch(e){}return null;},' +
       'getLoadedPresetName:function(){try{if(window.parent&&window.parent.TavernHelper&&window.parent.TavernHelper.getLoadedPresetName)return window.parent.TavernHelper.getLoadedPresetName();}catch(e){}return "";},' +
       'createChatMessages:function(list){if(Array.isArray(list)&&list[0]&&list[0].message)dispatchChat(list[0].message);},' +
       'mountFloatingButton:function(label,html){try{window.parent.postMessage({type:"helper_mount_fab",label:label||"菜单",html:html||""},"*");}catch(e){}}' +
     '};' +
-    'TH.getScriptId=function(){return "helper_script_0";};TH.getScriptButtons=function(){try{return window.parent&&window.parent.TavernHelper?window.parent.TavernHelper.getScriptButtons():[];}catch(e){return [];}};TH.replaceScriptButtons=function(b){try{if(window.parent&&window.parent.TavernHelper)return window.parent.TavernHelper.replaceScriptButtons(b);}catch(e){}return b||[];};TH.getButtonEvent=function(n){return "button_"+String(n||"");};TH.eventOnButton=function(n,fn){window.eventOn("button_"+String(n||""),fn);};TH.waitGlobalInitialized=function(n){return Promise.resolve(window[n]||(window.parent&&window.parent[n])||{});};TH.updatePresetWith=function(n,fn){try{if(window.parent&&window.parent.TavernHelper)return window.parent.TavernHelper.updatePresetWith(n,fn);}catch(e){}return null;};TH.setPreset=function(){return true;};TH.replacePreset=function(){return true;};TH.registerMacroLike=function(){};TH.unregisterMacroLike=function(){};TH.errorCatched=function(fn){return function(){try{return fn.apply(this,arguments);}catch(e){try{window.parent.postMessage({type:"helper_diag_log",src:fid,msg:(e&&e.stack)||String(e)},"*");}catch(e2){}}};};window.getScriptId=TH.getScriptId;window.getScriptButtons=TH.getScriptButtons;window.replaceScriptButtons=TH.replaceScriptButtons;window.getButtonEvent=TH.getButtonEvent;window.eventOnButton=TH.eventOnButton;window.waitGlobalInitialized=TH.waitGlobalInitialized;window.updatePresetWith=TH.updatePresetWith;window.errorCatched=TH.errorCatched;window.addEventListener("error",function(ev){try{window.parent.postMessage({type:"helper_diag_log",src:fid||"iframe",msg:(ev.message||"Error")+" (L"+(ev.lineno||0)+")"},"*");}catch(e){}});window.addEventListener("unhandledrejection",function(ev){try{var r=ev&&ev.reason;window.parent.postMessage({type:"helper_diag_log",src:fid||"iframe",msg:"Promise: "+((r&&r.message)||String(r))},"*");}catch(e){}});window.TavernHelper=TH;window.Mvu={getAllVariables:TH.getAllVariables};' +
+    'TH.getScriptId=function(){return "helper_script_0";};TH.getScriptButtons=function(){try{return window.parent&&window.parent.TavernHelper?window.parent.TavernHelper.getScriptButtons():[];}catch(e){return [];}};TH.replaceScriptButtons=function(b){try{if(window.parent&&window.parent.TavernHelper)return window.parent.TavernHelper.replaceScriptButtons(b);}catch(e){}return b||[];};TH.getButtonEvent=function(n){return "button_"+String(n||"");};TH.eventOnButton=function(n,fn){window.eventOn("button_"+String(n||""),fn);};TH.waitGlobalInitialized=function(n){return Promise.resolve(window[n]||(window.parent&&window.parent[n])||{});};TH.updatePresetWith=function(n,fn){try{if(window.parent&&window.parent.TavernHelper)return window.parent.TavernHelper.updatePresetWith(n,fn);}catch(e){}return null;};TH.setPreset=function(){return true;};TH.replacePreset=function(){return true;};TH.registerMacroLike=function(){};TH.unregisterMacroLike=function(){};TH.errorCatched=function(fn){return function(){try{return fn.apply(this,arguments);}catch(e){try{window.parent.postMessage({type:"helper_diag_log",src:fid,msg:(e&&e.stack)||String(e)},"*");}catch(e2){}}};};window.getScriptId=TH.getScriptId;window.getScriptButtons=TH.getScriptButtons;window.replaceScriptButtons=TH.replaceScriptButtons;window.getButtonEvent=TH.getButtonEvent;window.eventOnButton=TH.eventOnButton;window.waitGlobalInitialized=TH.waitGlobalInitialized;window.updatePresetWith=TH.updatePresetWith;window.errorCatched=TH.errorCatched;window.addEventListener("error",function(ev){try{window.parent.postMessage({type:"helper_diag_log",src:fid||"iframe",msg:(ev.message||"Error")+" (L"+(ev.lineno||0)+")"},"*");}catch(e){}});window.addEventListener("unhandledrejection",function(ev){try{var r=ev&&ev.reason;window.parent.postMessage({type:"helper_diag_log",src:fid||"iframe",msg:"Promise: "+((r&&r.message)||String(r))},"*");}catch(e){}});window.getWorldbookNames=TH.getWorldbookNames;window.createWorldbook=TH.createWorldbook;window.createOrReplaceWorldbook=TH.createOrReplaceWorldbook;window.createWorldbookEntries=TH.createWorldbookEntries;window.createLorebookEntries=TH.createLorebookEntries;window.updateWorldbookWith=TH.updateWorldbookWith;window.replaceWorldbook=TH.replaceWorldbook;window.setLorebookEntries=TH.setLorebookEntries;window.rebindCharWorldbooks=TH.rebindCharWorldbooks;window.deleteWorldbook=TH.deleteWorldbook;window.TavernHelper=TH;window.Mvu={getAllVariables:TH.getAllVariables};' +
     'window.getVariables=TH.getVariables;window.getAllVariables=TH.getAllVariables;window.replaceVariables=TH.replaceVariables;window.insertOrAssignVariables=TH.insertOrAssignVariables;window.updateVariablesWith=TH.updateVariablesWith;window.getChatMessages=TH.getChatMessages;window.getLastMessageId=TH.getLastMessageId;window.getCurrentMessageId=TH.getCurrentMessageId;window.setChatMessage=TH.setChatMessage;window.setChatMessages=TH.setChatMessages;' +
     '})();<\/script>';
   if (isSvg && !/<html/i.test(raw)) {
@@ -1366,7 +1563,7 @@ if (typeof window !== 'undefined' && window.addEventListener) {
     if (d.type === 'helper_iframe_resize' && d.id && d.height) {
       const fr = document.querySelector('iframe.md-live-frame[data-fid="' + d.id + '"]');
       if (fr) {
-        const h = Math.max(60, Math.min(20000, Math.ceil(Number(d.height) || 360) + 6));
+        const h = Math.max(60, Math.min(12000, Math.ceil(Number(d.height) || 360)));
         fr.style.height = h + 'px';
       }
     } else if (d.type === 'helper_iframe_send' && d.text) {
@@ -2295,10 +2492,13 @@ async function send() {
   const images = pendingImages.map(x => x.data);
   pendingImages = []; pendingFiles = []; updateAttachHint();
   try {
+    const compiledPreset = (typeof buildCompiledPresetPayload === 'function') ? buildCompiledPresetPayload(fullPrompt) : null;
     const reqBody = JSON.stringify({ prompt: fullPrompt, channelId: selectedChannelId, model: selectedModel,
       images: images, sessionId: currentSessionId,
       skills: activeSkills,
-      reasoningEffort: reasoningParamMode ? reasoningEffort : '' });
+      reasoningEffort: reasoningParamMode ? reasoningEffort : '',
+      renderedPresetMain: compiledPreset ? compiledPreset.renderedPresetMain : '',
+      renderedPresetDepth: compiledPreset ? compiledPreset.renderedPresetDepth : [] });
     if (typing.parentNode) startThinkingTimer(typing, tStart);
 
     // v1.2.4：开启流式且运行环境支持 ReadableStream 时，优先走真 SSE 流式接口 /chat_stream
