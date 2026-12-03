@@ -1357,10 +1357,36 @@ function getHostTavernHelperApi() {
   return api;
 }
 
+let _mountRunnerTimer = null;
+function teardownTavernRuntime(destroyCatGod) {
+  try {
+    const old = document.getElementById('tavernHelperRunner');
+    if (old) { try { old.srcdoc = ''; } catch (e) {} old.remove(); }
+    if (chatEl && chatEl.querySelectorAll) {
+      chatEl.querySelectorAll('iframe').forEach(fr => { try { fr.srcdoc = ''; } catch (e) {} });
+    }
+    window.__helperTavernEv = {};
+    window.__helperScriptButtons = [];
+    if (destroyCatGod && window.CatGodOracle) {
+      try { if (typeof window.CatGodOracle.destroy === 'function') window.CatGodOracle.destroy(); } catch (e) {}
+      try { delete window.CatGodOracle; } catch (e) { window.CatGodOracle = undefined; }
+      ['catgod-oracle-global-style', 'catgod-oracle-qrbar', 'catgod-oracle-qr-button'].forEach(id => {
+        const el = document.getElementById(id); if (el) el.remove();
+      });
+    }
+  } catch (e) {}
+}
+
 function mountTavernHelperScripts() {
+  if (_mountRunnerTimer) { clearTimeout(_mountRunnerTimer); _mountRunnerTimer = null; }
+  _mountRunnerTimer = setTimeout(_doMountTavernHelperScripts, 90);
+}
+
+function _doMountTavernHelperScripts() {
+  _mountRunnerTimer = null;
   const api = getHostTavernHelperApi();
   const old = document.getElementById('tavernHelperRunner');
-  if (old) old.remove();
+  if (old) { try { old.srcdoc = ''; } catch (e) {} old.remove(); }
   const scripts = collectActiveHelperScripts();
   const hasCatGod = scripts.some(s => s && String(s.content || '').indexOf('CatGodOracle') >= 0);
   if (!hasCatGod && window.CatGodOracle) {
@@ -1526,18 +1552,25 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
   const charName = (curAg && curAg.name) || '小助手';
   const initVarsJson = JSON.stringify(currentSessionVars || {});
   const vendorOrigin = (typeof location !== 'undefined' && location.origin && location.origin !== 'null') ? location.origin : '';
+  const isRunnerFrame = frameId === 'helper_runner';
+  const needJq = isRunnerFrame || /jQuery|\$\s*\(/.test(raw);
+  const needLodash = isRunnerFrame || /\b_\.[a-zA-Z]/.test(raw);
+  const needYaml = isRunnerFrame || /\b(YAML|jsyaml)\b/.test(raw);
+  const needZod = isRunnerFrame || /\b(z|Zod)\s*\./.test(raw);
+  const needVue = isRunnerFrame || /\bVue\b/.test(raw);
+  const needEjs = isRunnerFrame || /\bejs\b/.test(raw);
   const vendorScripts =
-    '<script src="' + vendorOrigin + '/web/vendor/jquery.min.js"><\/script>' +
-    '<script src="' + vendorOrigin + '/web/vendor/lodash.min.js"><\/script>' +
-    '<script src="' + vendorOrigin + '/web/vendor/js-yaml.min.js"><\/script>' +
-    '<script src="' + vendorOrigin + '/web/vendor/zod.umd.js"><\/script>' +
-    '<script src="' + vendorOrigin + '/web/vendor/vue.global.prod.js"><\/script>' +
-    '<script src="' + vendorOrigin + '/web/vendor/ejs.min.js"><\/script>' +
+    (needJq ? '<script src="' + vendorOrigin + '/web/vendor/jquery.min.js"><\/script>' : '') +
+    (needLodash ? '<script src="' + vendorOrigin + '/web/vendor/lodash.min.js"><\/script>' : '') +
+    (needYaml ? '<script src="' + vendorOrigin + '/web/vendor/js-yaml.min.js"><\/script>' : '') +
+    (needZod ? '<script src="' + vendorOrigin + '/web/vendor/zod.umd.js"><\/script>' : '') +
+    (needVue ? '<script src="' + vendorOrigin + '/web/vendor/vue.global.prod.js"><\/script>' : '') +
+    (needEjs ? '<script src="' + vendorOrigin + '/web/vendor/ejs.min.js"><\/script>' : '') +
     '<script>if(window.Zod&&!window.z)window.z=window.Zod.z||window.Zod;if(window.jsyaml&&!window.YAML)window.YAML=window.jsyaml;<\/script>';
   const baseCss = (isDailyPreview
     ? '<style>html,body{margin:0;padding:12px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;box-sizing:border-box}img,svg,canvas{max-width:100%;height:auto}</style>'
     : ('<style data-helper-seamless>' +
-       (_isFullscreenStage ? ('html,body{height:auto!important;min-height:' + _vhBase + 'px!important;overflow-x:hidden!important;overflow-y:visible!important;margin:0;padding:0;display:block!important;} .screen{position:absolute!important;top:0;left:0;right:0;pointer-events:none!important;} .screen.active{position:relative!important;margin:14px auto!important;pointer-events:auto!important;height:auto!important;max-height:none!important;overflow:visible!important;}') : 'html{height:auto;margin:0;padding:0;}body{margin:0;padding:0;overflow-x:hidden;background:transparent;}') +
+       (_isFullscreenStage ? ('html,body{height:auto!important;min-height:' + _vhBase + 'px!important;overflow-x:hidden!important;overflow-y:visible!important;margin:0;padding:0;display:block!important;} .container{height:auto!important;min-height:' + _vhBase + 'px!important;align-items:flex-start!important;justify-content:flex-start!important;padding-top:16px!important;padding-bottom:24px!important;} .screen:not(.active){display:none!important;} .screen.active{position:relative!important;margin:14px auto!important;pointer-events:auto!important;height:auto!important;max-height:none!important;overflow:visible!important;}') : 'html{height:auto;margin:0;padding:0;}body{margin:0;padding:0;overflow-x:hidden;background:transparent;}') +
        'body>*{max-width:100%!important;}' +
        'img,svg,video,canvas{max-width:100%;height:auto;}' +
        '</style>')) + vendorScripts;
@@ -1870,7 +1903,7 @@ function setBubbleText(d, text) {
             try {
               const doc = fr.contentDocument;
               if (doc && doc.body) {
-                const h = Math.max(doc.body.scrollHeight || 0, doc.body.offsetHeight || 0, doc.documentElement ? doc.documentElement.scrollHeight : 0);
+                const act = doc.querySelector('.screen.active'); const h = act ? Math.max(act.offsetHeight || 0, act.scrollHeight || 0) + 40 : Math.max(doc.body.scrollHeight || 0, doc.body.offsetHeight || 0);
                 if (h > 40) fr.style.height = Math.min(20000, h + 8) + 'px';
               }
             } catch (e) {}
@@ -2064,6 +2097,7 @@ function renderList() {
       expandedAgentId = a.id;
       currentSessionId = a.activeSessionId || (a.sessions && a.sessions[0] && a.sessions[0].id) || '';
       renderList();
+      if (a.id === currentId && chatEl && chatEl.children && chatEl.children.length > 0) return;
       selectAgent(a.id, currentSessionId);
     });
     bindAgentDrag(d, a);   // v1.1.39 #3：长按拖拽删除
@@ -2140,14 +2174,19 @@ function showEmpty() {
   chatPanelEl.style.display = 'none';
   emptyEl.style.display = 'flex';
 }
+let _selectAgentSeq = 0;
 async function selectAgent(id, sid) {
+  const mySeq = ++_selectAgentSeq;
+  teardownTavernRuntime(id !== currentId);
   try {
     if (typeof sid === 'string' && sid) currentSessionId = sid;
     const [r, sr] = await Promise.all([
       fetch(API + '/agents/' + id, { method: 'GET' }),
       fetch(API + '/agents/' + id + '/sessions', { method: 'GET' })
     ]);
+    if (mySeq !== _selectAgentSeq) return;
     const data = await r.json();
+    if (mySeq !== _selectAgentSeq) return;
     if (data.error) { setStatus('智能体不存在', 'err'); return; }
     const a = data.agent;
     let msgs = a.messages || [];
