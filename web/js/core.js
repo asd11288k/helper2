@@ -785,8 +785,39 @@ function execHostSlashCommands(rawCmd) {
   return Promise.resolve(lastRes);
 }
 
+window.__tavernDiagLogs = window.__tavernDiagLogs || [];
+function pushTavernDiag(src, msg) {
+  try {
+    const d = new Date();
+    const pad = n => (n < 10 ? '0' + n : '' + n);
+    const ts = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+    const line = '[' + ts + '][' + String(src || 'sys') + '] ' + String(msg || '').slice(0, 600);
+    window.__tavernDiagLogs.push(line);
+    if (window.__tavernDiagLogs.length > 80) window.__tavernDiagLogs.shift();
+    const pre = $('tavernDiagPre');
+    if (pre) pre.textContent = window.__tavernDiagLogs.join('\n') || '暂无脚本诊断记录';
+  } catch (e) {}
+}
+
+function ensureStHostAnchors() {
+  if (document.getElementById('stHostAnchors')) return;
+  const wrap = document.createElement('div');
+  wrap.id = 'stHostAnchors';
+  wrap.style.cssText = 'position:fixed;right:12px;bottom:84px;z-index:880;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none;';
+  ['sheld', 'extensionsMenu', 'send_form', 'leftSendForm', 'top-settings-holder'].forEach(id => {
+    if (!document.getElementById(id)) {
+      const el = document.createElement('div');
+      el.id = id;
+      el.style.cssText = 'pointer-events:auto;';
+      wrap.appendChild(el);
+    }
+  });
+  if (document.body) document.body.appendChild(wrap);
+}
+
 function getHostTavernHelperApi() {
   installHostJQueryIfNeeded();
+  ensureStHostAnchors();
   const curAg = agents.find(x => x.id === currentId);
   const cfg = curAg && curAg.cardConfig ? curAg.cardConfig : {};
   const charName = (curAg && curAg.name) || '小助手';
@@ -816,12 +847,56 @@ function getHostTavernHelperApi() {
     return out;
   };
   const hostEv = window.__helperTavernEv || (window.__helperTavernEv = {});
+  const scriptButtons = window.__helperScriptButtons || (window.__helperScriptButtons = []);
   const dispatchChat = (txt) => {
     if (!txt) return;
     if (typeof inputEl !== 'undefined' && inputEl && typeof send === 'function') {
       inputEl.value = String(txt);
       send();
     }
+  };
+  const renderScriptButtonsBar = () => {
+    const w = $('tavernFabWrap');
+    if (!w) return;
+    const vis = scriptButtons.filter(b => b && b.visible !== false && b.name);
+    if (!vis.length) return;
+    w.innerHTML = '';
+    vis.forEach(b => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tavern-fab-btn';
+      btn.textContent = String(b.name).slice(0, 8);
+      btn.addEventListener('click', () => {
+        const evName = 'button_' + String(b.name);
+        api.eventEmit(evName);
+        const runner = document.getElementById('tavernHelperRunner');
+        if (runner && runner.contentWindow) {
+          try { runner.contentWindow.postMessage({ type: 'helper_fire_event', event: evName }, '*'); } catch (e) {}
+        }
+      });
+      w.appendChild(btn);
+    });
+    w.style.display = 'flex';
+  };
+  const buildStPresetObj = () => {
+    if (!(cfg.presetId && typeof presets !== 'undefined' && Array.isArray(presets))) return null;
+    const ps = presets.find(x => x.id === cfg.presetId);
+    if (!ps) return null;
+    const rawMods = Array.isArray(ps.prompts) ? ps.prompts : [];
+    return {
+      name: ps.name || '',
+      settings: { temperature: ps.temperature !== undefined ? ps.temperature : 1.0, top_p: ps.topP !== undefined ? ps.topP : 1.0, max_tokens: ps.maxTokens || 0 },
+      prompts: rawMods.map((m, idx) => ({
+        id: m.id || ('m_' + idx),
+        identifier: m.id || ('m_' + idx),
+        name: m.name || ('模块 ' + (idx + 1)),
+        role: m.role || 'system',
+        enabled: m.enabled !== false,
+        content: m.content || '',
+        position: { type: m.position === 'depth' ? 'in_chat' : 'relative', depth: m.depth !== undefined ? Number(m.depth) : 4, order: idx }
+      })),
+      extensions: {}
+    };
   };
   const api = {
     triggerSlash: execHostSlashCommands,
@@ -889,15 +964,33 @@ function getHostTavernHelperApi() {
       const p = (typeof worldbooks !== 'undefined' && Array.isArray(worldbooks)) ? worldbooks.find(w => curAg && w.boundAgentId === curAg.id) : null;
       return { primary: p ? p.name : null, additional: [] };
     },
-    getPreset: function() {
-      if (cfg.presetId && typeof presets !== 'undefined' && Array.isArray(presets)) {
-        return presets.find(x => x.id === cfg.presetId) || null;
-      }
-      return null;
+    getPreset: function() { return buildStPresetObj(); },
+    updatePresetWith: function(name, fn) {
+      const p = buildStPresetObj() || { prompts: [], settings: {}, extensions: {} };
+      if (typeof fn === 'function') fn(p);
+      return p;
     },
-    getLoadedPresetName: function() { const p = api.getPreset(); return p ? p.name : ''; },
+    setPreset: function() { return true; },
+    replacePreset: function() { return true; },
+    getLoadedPresetName: function() { const p = buildStPresetObj(); return p ? p.name : ''; },
+    getScriptId: function() { return 'helper_script_0'; },
+    getScriptButtons: function() { return scriptButtons.slice(); },
+    replaceScriptButtons: function(btns) {
+      scriptButtons.length = 0;
+      if (Array.isArray(btns)) btns.forEach(b => { if (b) scriptButtons.push(b); });
+      renderScriptButtonsBar();
+      return scriptButtons.slice();
+    },
+    getButtonEvent: function(name) { return 'button_' + String(name || ''); },
+    eventOnButton: function(name, fn) { api.eventOn('button_' + String(name || ''), fn); },
     eventOn: function(n, fn) { (hostEv[n] = hostEv[n] || []).push(fn); },
+    eventOnce: function(n, fn) { const wrap = function() { fn.apply(null, arguments); api.eventRemoveListener(n, wrap); }; api.eventOn(n, wrap); },
+    eventRemoveListener: function(n, fn) { if (hostEv[n]) hostEv[n] = hostEv[n].filter(x => x !== fn); },
     eventEmit: function(n) { const a = Array.prototype.slice.call(arguments, 1); (hostEv[n] || []).forEach(fn => { try { fn.apply(null, a); } catch (e) {} }); },
+    waitGlobalInitialized: function(name) { return Promise.resolve(window[name] || {}); },
+    registerMacroLike: function() {},
+    unregisterMacroLike: function() {},
+    errorCatched: function(fn) { return function() { try { return fn.apply(this, arguments); } catch (e) { pushTavernDiag('errorCatched', e && e.message || e); } }; },
     substParams: function(str) { return String(str || '').replace(/\{\{char\}\}/gi, charName).replace(/\{\{user\}\}/gi, '用户'); },
     mountFloatingButton: function(label, html) {
       const w = $('tavernFabWrap');
@@ -911,7 +1004,7 @@ function getHostTavernHelperApi() {
         if (html && typeof openDailyCodePreview === 'function') openDailyCodePreview(html, 'html', String(label || '面板'));
       });
       w.appendChild(btn);
-      w.style.display = 'block';
+      w.style.display = 'flex';
     }
   };
   window.TavernHelper = api;
@@ -925,7 +1018,9 @@ function getHostTavernHelperApi() {
         variables: cloneV(),
         executeSlashCommandsWithOptions: execHostSlashCommands,
         executeSlashCommands: execHostSlashCommands,
-        triggerSlash: execHostSlashCommands
+        triggerSlash: execHostSlashCommands,
+        registerMacro: function() {},
+        eventSource: { on: api.eventOn, once: api.eventOnce, emit: api.eventEmit, removeListener: api.eventRemoveListener }
       };
     }
   };
@@ -936,11 +1031,15 @@ function getHostTavernHelperApi() {
   window.executeSlashCommandsWithOptions = execHostSlashCommands;
   window.executeSlashCommands = execHostSlashCommands;
   window.STscript = execHostSlashCommands;
-  window.eventOn = api.eventOn; window.eventEmit = api.eventEmit;
+  window.eventOn = api.eventOn; window.eventOnce = api.eventOnce; window.eventEmit = api.eventEmit;
+  window.getButtonEvent = api.getButtonEvent; window.eventOnButton = api.eventOnButton;
+  window.getScriptId = api.getScriptId; window.getScriptButtons = api.getScriptButtons; window.replaceScriptButtons = api.replaceScriptButtons;
+  window.waitGlobalInitialized = api.waitGlobalInitialized; window.errorCatched = api.errorCatched;
   window.getVariables = api.getVariables; window.getAllVariables = api.getAllVariables;
   window.insertOrAssignVariables = api.insertOrAssignVariables; window.replaceVariables = api.replaceVariables;
   window.updateVariablesWith = api.updateVariablesWith; window.getChatMessages = api.getChatMessages;
   window.getWorldbook = api.getWorldbook; window.getLorebookEntries = api.getLorebookEntries;
+  window.getPreset = api.getPreset; window.updatePresetWith = api.updatePresetWith;
   return api;
 }
 
@@ -949,14 +1048,30 @@ function mountTavernHelperScripts() {
   const old = document.getElementById('tavernHelperRunner');
   if (old) old.remove();
   const scripts = collectActiveHelperScripts();
-  if (!scripts.length) return;
+  if (!scripts.length) {
+    pushTavernDiag('runner', '当前角色/预设无可运行脚本');
+    return;
+  }
+  pushTavernDiag('runner', '开始挂载 ' + scripts.length + ' 个脚本: ' + scripts.map(s => s.name || s.id).join(', '));
   const fr = document.createElement('iframe');
   fr.id = 'tavernHelperRunner';
   fr.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-modals');
   fr.style.cssText = 'position:fixed;width:0;height:0;border:none;opacity:0;pointer-events:none;';
-  const combined = scripts.map(sc => '<script>try{\n' + String(sc.content || '').replace(/<\/script>/gi, '<\\/script>') + '\n}catch(e){}<\/script>').join('\n');
+  const combined = scripts.map((sc, idx) => {
+    const scName = JSON.stringify(String(sc.name || ('script_' + idx)));
+    const code = String(sc.content || '').replace(/<\/script>/gi, '<\\/script>');
+    const isEsm = /^\s*(?:import|export)\b/m.test(code);
+    const hasAwait = /\bawait\b/.test(code);
+    if (isEsm) {
+      return '<script type="module">\n' + code + '\n<\/script>';
+    }
+    if (hasAwait) {
+      return '<script>(async function(){try{\n' + code + '\n}catch(e){window.parent&&window.parent.postMessage({type:"helper_diag_log",src:' + scName + ',msg:(e&&e.stack)||String(e)},"*");}})();<\/script>';
+    }
+    return '<script>try{\n' + code + '\n}catch(e){window.parent&&window.parent.postMessage({type:"helper_diag_log",src:' + scName + ',msg:(e&&e.stack)||String(e)},"*");}<\/script>';
+  }).join('\n');
   const probe =
-    '<script>(function(){setTimeout(function(){try{if(window.eventEmit)window.eventEmit("app_ready");}catch(e){}},80);function scan(){try{var els=document.querySelectorAll("button,[role=button],.fab,.floating-ball,[id*=ball],[id*=menu],[class*=float],[class*=ball],[class*=widget]");if(els.length&&window.TavernHelper){var b=els[0];var lbl=(b.textContent||b.getAttribute("title")||"面板").trim().slice(0,6)||"面板";window.TavernHelper.mountFloatingButton(lbl,document.documentElement.outerHTML);}}catch(e){}}setTimeout(scan,350);setTimeout(scan,1100);})();<\/script>';
+    '<script>(function(){window.addEventListener("message",function(ev){var d=ev&&ev.data;if(d&&d.type==="helper_fire_event"&&d.event&&window.eventEmit){window.eventEmit(d.event);}});setTimeout(function(){try{if(window.eventEmit)window.eventEmit("app_ready");}catch(e){}},80);function scan(){try{var els=document.querySelectorAll("button,[role=button],.fab,.floating-ball,[id*=ball],[id*=menu],[class*=float],[class*=ball],[class*=widget]");if(els.length&&window.TavernHelper){var b=els[0];var lbl=(b.textContent||b.getAttribute("title")||"面板").trim().slice(0,6)||"面板";window.TavernHelper.mountFloatingButton(lbl,document.documentElement.outerHTML);}}catch(e){}}setTimeout(scan,350);setTimeout(scan,1100);})();<\/script>';
   fr.srcdoc = buildLiveSrcDoc(combined + probe, 'html', 'helper_runner', true);
   document.body.appendChild(fr);
   setTimeout(() => { try { api.eventEmit('app_ready'); } catch (e) {} }, 150);
@@ -1016,7 +1131,7 @@ function extractBalancedHtmlBlocks(text, blocks) {
     return '@@CODEBLOCK_' + idx + '@@';
   });
 
-  const openRe = /(?:<style\b[^>]*>[\s\S]*?<\/style>\s*)*<(div|section|main|article|details|svg|table)\b[^>]*>/gi;
+  const openRe = /(?:<(?:style|script|link)\b[^>]*>(?:[\s\S]*?<\/(?:style|script)>)?\s*)*<(div|section|main|article|details|svg|table)\b[^>]*>/gi;
   let result = '';
   let pos = 0;
   while (pos < out.length) {
@@ -1026,7 +1141,7 @@ function extractBalancedHtmlBlocks(text, blocks) {
     const start = m.index;
     const tag = m[1].toLowerCase();
     const matchedLead = m[0];
-    const looksFrontend = /<style\b/i.test(matchedLead) || tag === 'svg' || /\b(?:style|class|id)\s*=/i.test(matchedLead);
+    const looksFrontend = /<(?:style|script)\b/i.test(matchedLead) || tag === 'svg' || /\b(?:style|class|id)\s*=/i.test(matchedLead);
     if (!looksFrontend) {
       result += out.slice(pos, openRe.lastIndex);
       pos = openRe.lastIndex;
@@ -1055,6 +1170,22 @@ function extractBalancedHtmlBlocks(text, blocks) {
     blocks.push({ lang: tag === 'svg' ? 'svg' : 'html', code: fullHtml, nativeLive: true, previewable: false });
     result += '@@CODEBLOCK_' + idx + '@@';
     pos = endIdx;
+  }
+
+  // Merge adjacent nativeLive blocks separated only by whitespace/comments so <style>, sibling <div>s, and <script> stay in ONE iframe
+  let merged = true;
+  while (merged) {
+    merged = false;
+    result = result.replace(/@@CODEBLOCK_(\d+)@@((?:\s|<!--[\s\S]*?-->)*)@@CODEBLOCK_(\d+)@@/g, function(full, aStr, gap, bStr) {
+      const a = Number(aStr), b = Number(bStr);
+      if (blocks[a] && blocks[b] && blocks[a].nativeLive && blocks[b].nativeLive) {
+        blocks[a].code = blocks[a].code + gap + blocks[b].code;
+        blocks[b].merged = true;
+        merged = true;
+        return '@@CODEBLOCK_' + a + '@@';
+      }
+      return full;
+    });
   }
   return result;
 }
@@ -1192,7 +1323,7 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
       'createChatMessages:function(list){if(Array.isArray(list)&&list[0]&&list[0].message)dispatchChat(list[0].message);},' +
       'mountFloatingButton:function(label,html){try{window.parent.postMessage({type:"helper_mount_fab",label:label||"菜单",html:html||""},"*");}catch(e){}}' +
     '};' +
-    'window.TavernHelper=TH;window.Mvu={getAllVariables:TH.getAllVariables};' +
+    'TH.getScriptId=function(){return "helper_script_0";};TH.getScriptButtons=function(){try{return window.parent&&window.parent.TavernHelper?window.parent.TavernHelper.getScriptButtons():[];}catch(e){return [];}};TH.replaceScriptButtons=function(b){try{if(window.parent&&window.parent.TavernHelper)return window.parent.TavernHelper.replaceScriptButtons(b);}catch(e){}return b||[];};TH.getButtonEvent=function(n){return "button_"+String(n||"");};TH.eventOnButton=function(n,fn){window.eventOn("button_"+String(n||""),fn);};TH.waitGlobalInitialized=function(n){return Promise.resolve(window[n]||(window.parent&&window.parent[n])||{});};TH.updatePresetWith=function(n,fn){try{if(window.parent&&window.parent.TavernHelper)return window.parent.TavernHelper.updatePresetWith(n,fn);}catch(e){}return null;};TH.setPreset=function(){return true;};TH.replacePreset=function(){return true;};TH.registerMacroLike=function(){};TH.unregisterMacroLike=function(){};TH.errorCatched=function(fn){return function(){try{return fn.apply(this,arguments);}catch(e){try{window.parent.postMessage({type:"helper_diag_log",src:fid,msg:(e&&e.stack)||String(e)},"*");}catch(e2){}}};};window.getScriptId=TH.getScriptId;window.getScriptButtons=TH.getScriptButtons;window.replaceScriptButtons=TH.replaceScriptButtons;window.getButtonEvent=TH.getButtonEvent;window.eventOnButton=TH.eventOnButton;window.waitGlobalInitialized=TH.waitGlobalInitialized;window.updatePresetWith=TH.updatePresetWith;window.errorCatched=TH.errorCatched;window.addEventListener("error",function(ev){try{window.parent.postMessage({type:"helper_diag_log",src:fid||"iframe",msg:(ev.message||"Error")+" (L"+(ev.lineno||0)+")"},"*");}catch(e){}});window.addEventListener("unhandledrejection",function(ev){try{var r=ev&&ev.reason;window.parent.postMessage({type:"helper_diag_log",src:fid||"iframe",msg:"Promise: "+((r&&r.message)||String(r))},"*");}catch(e){}});window.TavernHelper=TH;window.Mvu={getAllVariables:TH.getAllVariables};' +
     'window.getVariables=TH.getVariables;window.getAllVariables=TH.getAllVariables;window.replaceVariables=TH.replaceVariables;window.insertOrAssignVariables=TH.insertOrAssignVariables;window.updateVariablesWith=TH.updateVariablesWith;window.getChatMessages=TH.getChatMessages;window.getLastMessageId=TH.getLastMessageId;window.getCurrentMessageId=TH.getCurrentMessageId;window.setChatMessage=TH.setChatMessage;window.setChatMessages=TH.setChatMessages;' +
     '})();<\/script>';
   if (isSvg && !/<html/i.test(raw)) {
@@ -1200,8 +1331,8 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
       baseCss + bridge + '</head><body>' + raw + '</body></html>';
   }
   if (/<html/i.test(raw) || /<!doctype/i.test(raw)) {
-    if (/<\/head>/i.test(raw)) return raw.replace(/<\/head>/i, baseCss + bridge + '</head>');
     if (/<head[^>]*>/i.test(raw)) return raw.replace(/<head[^>]*>/i, m => m + baseCss + bridge);
+    if (/<\/head>/i.test(raw)) return raw.replace(/<\/head>/i, () => baseCss + bridge + '</head>');
     if (/<body[^>]*>/i.test(raw)) return raw.replace(/<body[^>]*>/i, m => baseCss + bridge + m);
     return baseCss + bridge + raw;
   }
@@ -1262,6 +1393,8 @@ if (typeof window !== 'undefined' && window.addEventListener) {
       }
     } else if (d.type === 'helper_vars_set' && d.vars) {
       saveSessionVars(d.vars, !!d.replace);
+    } else if (d.type === 'helper_diag_log') {
+      pushTavernDiag(d.src || 'iframe', d.msg || '');
     } else if (d.type === 'helper_mount_fab') {
       const w = $('tavernFabWrap');
       if (w) {
@@ -1364,6 +1497,7 @@ function setBubbleText(d, text) {
   const s = String(text || '');
   const isAi = d && d.className && (d.className.indexOf('ai') >= 0 || d.className.indexOf('ans') >= 0);
   if (isAi && (isCurrentTavernCard() || s.indexOf('**') >= 0 || s.indexOf('`') >= 0 || s.indexOf('http://') >= 0 || s.indexOf('https://') >= 0 || s.indexOf('](') >= 0 || s.indexOf('<style') >= 0 || s.indexOf('<!DOCTYPE') >= 0 || s.indexOf('<html') >= 0 || s.indexOf('<div ') >= 0 || s.indexOf('<%') >= 0 || /^#{1,3}\s|^>\s/m.test(s))) {
+    if (isCurrentTavernCard() && typeof getHostTavernHelperApi === 'function') getHostTavernHelperApi();
     const r = renderSafeMarkdown(s);
     d.innerHTML = r.html;
     if (d.querySelectorAll) {
@@ -2500,3 +2634,22 @@ function applyRoleAura(avatarUrl) {
     img.src = avatarUrl;
   } catch (e) {}
 }
+
+// v1.6.8+3: 尽早初始化宿主酒馆 API + 绑定「脚本运行诊断」面板
+try { getHostTavernHelperApi(); } catch (e) {}
+if ($('tavernDiagToggleBtn')) $('tavernDiagToggleBtn').addEventListener('click', () => {
+  const p = $('tavernDiagPanel'), pre = $('tavernDiagPre');
+  if (!p) return;
+  const open = p.style.display === 'none';
+  p.style.display = open ? 'block' : 'none';
+  $('tavernDiagToggleBtn').textContent = open ? '收起' : '查看';
+  if (open && pre) pre.textContent = (window.__tavernDiagLogs && window.__tavernDiagLogs.length) ? window.__tavernDiagLogs.join('\n') : '暂无脚本诊断记录';
+});
+if ($('tavernDiagCopyBtn')) $('tavernDiagCopyBtn').addEventListener('click', () => {
+  const txt = (window.__tavernDiagLogs && window.__tavernDiagLogs.length) ? window.__tavernDiagLogs.join('\n') : '暂无脚本诊断记录';
+  copyTextSafe(txt, $('tavernDiagCopyBtn'));
+});
+if ($('tavernDiagClearBtn')) $('tavernDiagClearBtn').addEventListener('click', () => {
+  window.__tavernDiagLogs = [];
+  if ($('tavernDiagPre')) $('tavernDiagPre').textContent = '暂无脚本诊断记录';
+});
