@@ -40,6 +40,7 @@ import java.io.InputStream;
 public class MainActivity extends Activity {
 
     private WebView web;
+    public static volatile boolean isAppInForeground = true;
     private LocalGateway gateway;
     private static final int REQ_IMAGE = 1001;
     private static final int REQ_FILE = 1002;
@@ -540,6 +541,18 @@ public class MainActivity extends Activity {
                     try { return readAsset(relPath); } catch (Exception e) { return null; }
                 }
             });
+            final android.content.Context appCtx = getApplicationContext();
+            gateway.setBackgroundHost(new LocalGateway.BackgroundHost() {
+                public void onActiveJobsChanged(int activeCount) {
+                    if (activeCount > 0) GenerationService.startRunning(appCtx, activeCount);
+                    else GenerationService.stopRunning(appCtx);
+                }
+                public void onReplyFinished(String agentId, String agentName, String preview, boolean failed, boolean notifyEnabled, boolean hasActiveViewer) {
+                    if (notifyEnabled && (!isAppInForeground || !hasActiveViewer)) {
+                        GenerationService.notifyReplyDone(appCtx, agentName, preview, failed);
+                    }
+                }
+            });
             gateway.start();
         } catch (Exception e) {
             Toast.makeText(this, "本地服务启动失败: " + e.getMessage(), Toast.LENGTH_LONG).show();
@@ -671,7 +684,21 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        isAppInForeground = true;
+    }
+
+    @Override
+    protected void onPause() {
+        isAppInForeground = false;
+        super.onPause();
+    }
+
+    @Override
     protected void onDestroy() {
+        isAppInForeground = false;
+        GenerationService.stopRunning(getApplicationContext());
         if (gateway != null) gateway.stop();
         if (web != null) {
             web.destroy();

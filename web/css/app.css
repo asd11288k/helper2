@@ -1190,9 +1190,9 @@
   body[data-chat-style="story"] .msg.user { font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif !important; letter-spacing: .02em !important; }
 
   /* 4) 底部悬浮输入岛（柔光微影浮岛） */
-  #row { background: var(--surface, var(--panel)) !important; border: 1px solid rgba(15, 23, 42, .08) !important; box-shadow: 0 10px 28px rgba(15, 23, 42, .09), 0 2px 6px rgba(15, 23, 42, .04) !important; transition: border-color .18s ease, box-shadow .18s ease !important; }
-  body.dark #row { border-color: rgba(255, 255, 255, .09) !important; box-shadow: 0 12px 32px rgba(0, 0, 0, .42) !important; }
-  #row:focus-within { border-color: var(--accent-border) !important; box-shadow: 0 10px 28px rgba(15, 23, 42, .09), 0 0 0 3px var(--accent-soft) !important; }
+  #row { background: var(--surface, var(--panel)) !important; border: 1px solid rgba(15, 23, 42, .10) !important; box-shadow: none !important; transition: border-color .16s ease !important; }
+  body.dark #row { border-color: rgba(255, 255, 255, .12) !important; box-shadow: none !important; }
+  #row:focus-within { border-color: var(--accent) !important; box-shadow: none !important; }
 
   /* 5) 左侧边栏：选中角色卡左侧 3.5px 主题指示竖条 + 轻盈去噪 */
   .agent-item { position: relative !important; border: 1px solid transparent !important; border-radius: 14px !important; background: transparent !important; }
@@ -1505,18 +1505,7 @@
     background: transparent !important;
     border-top: none !important;
   }
-  #bar::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: calc(100% + 22px);
-    background: linear-gradient(180deg, transparent 0%, var(--bg) 42%, var(--bg) 100%);
-    pointer-events: none;
-    z-index: 0;
-  }
-  #row, #attachBar, #multiDelBar { position: relative; z-index: 1; }
+  #row, #attachBar, #multiDelBar, #send_form { position: relative; z-index: 1; }
   #scrollBottomBtn {
     position: absolute !important;
     right: 14px !important;
@@ -1546,17 +1535,17 @@
     padding: 9px 11px 9px !important;
     border-radius: 26px !important;
     background: var(--surface, var(--panel)) !important;
-    border: 1px solid rgba(15, 23, 42, .07) !important;
-    box-shadow: 0 12px 34px rgba(15, 23, 42, .085), 0 2px 6px rgba(15, 23, 42, .035), inset 0 1px 0 rgba(255, 255, 255, .85) !important;
-    transition: border-color .18s ease, box-shadow .18s ease !important;
+    border: 1px solid rgba(15, 23, 42, .10) !important;
+    box-shadow: none !important;
+    transition: border-color .16s ease !important;
   }
   body.dark #row {
-    border-color: rgba(255, 255, 255, .09) !important;
-    box-shadow: 0 14px 36px rgba(0, 0, 0, .48), inset 0 1px 0 rgba(255, 255, 255, .06) !important;
+    border-color: rgba(255, 255, 255, .12) !important;
+    box-shadow: none !important;
   }
   #row:focus-within {
-    border-color: var(--accent-border) !important;
-    box-shadow: 0 14px 36px rgba(15, 23, 42, .10), 0 0 0 3.5px var(--accent-soft) !important;
+    border-color: var(--accent) !important;
+    box-shadow: none !important;
   }
   #inputWrap {
     position: relative !important;
@@ -2656,11 +2645,11 @@
 .md-pre-wrap.is-folded pre.md-pre, .md-pre-wrap.is-folded .md-inline-pv { display: none !important; }
 
 /* v1.6.8+7 预设输入框/QR 栏优雅对齐 */
-#send_form { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 6px 6px; box-sizing: border-box; }
+#send_form { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 6px 6px; box-sizing: border-box; background: transparent !important; position: relative; z-index: 1; }
 #send_form:empty { display: none; padding: 0; }
 #send_form > * { max-width: 100%; box-sizing: border-box; }
 
 /* v1.6.8+12 多面板零错位对齐 */
-.md-live-card { display: block !important; width: 100% !important; margin: 6px 0 !important; padding: 0 !important; border: none !important; box-sizing: border-box !important; overflow: hidden !important; }
+.md-live-card { display: block !important; width: 100% !important; margin: 4px 0 !important; padding: 0 !important; border: none !important; box-sizing: border-box !important; overflow: hidden !important; }
 .md-live-stage { display: block !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
 .md-live-frame { display: block !important; width: 100% !important; min-height: 44px !important; height: 64px; border: none !important; background: transparent !important; }

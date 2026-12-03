@@ -1252,6 +1252,8 @@ async function loadPrefs() {
     $('loopSwitch').className = 'switch' + (showToolMode ? ' on' : '');
     $('timingSwitch').className = 'switch' + (timingMode ? ' on' : '');
     if ($('tokenSwitch')) $('tokenSwitch').className = 'switch' + (showTokenMode ? ' on' : '');
+    window.replyNotifyOn = d.replyNotifyOn !== false;
+    if ($('replyNotifySwitch')) $('replyNotifySwitch').className = 'switch' + (window.replyNotifyOn ? ' on' : '');
   } catch (e) { applyTheme('light'); }
 }
 async function togglePref(key, val) {
@@ -1286,6 +1288,11 @@ function bindOptionSwitches() {
     $('tokenSwitch').className = 'switch' + (showTokenMode ? ' on' : '');
     togglePref('showTokenOn', showTokenMode);
     refreshTimingMetas();
+  });
+  if ($('replyNotifySwitch')) $('replyNotifySwitch').addEventListener('click', () => {
+    window.replyNotifyOn = !(window.replyNotifyOn !== false);
+    $('replyNotifySwitch').className = 'switch' + (window.replyNotifyOn ? ' on' : '');
+    togglePref('replyNotifyOn', window.replyNotifyOn);
   });
 }
 async function chooseTheme(theme) {

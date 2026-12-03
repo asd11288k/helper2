@@ -261,9 +261,24 @@ function slideClose(el) {
 }
 function scrollBottom() { chatEl.scrollTop = chatEl.scrollHeight; }
 /** #7 解析模型输出里的思考段；返回 { think, body }，兼容多种思考标签。 */
+function hasCustomThinkRegex() {
+  if (typeof isCurrentTavernCard !== 'function' || !isCurrentTavernCard()) return false;
+  const curAg = agents.find(x => x.id === currentId);
+  const cfg = curAg && curAg.cardConfig ? curAg.cardConfig : null;
+  const list = [];
+  if (cfg && Array.isArray(cfg.regexScripts)) list.push.apply(list, cfg.regexScripts);
+  if (cfg && cfg.presetId && typeof presets !== 'undefined' && Array.isArray(presets)) {
+    const ps = presets.find(x => x.id === cfg.presetId);
+    if (ps && Array.isArray(ps.regexScripts)) list.push.apply(list, ps.regexScripts);
+  }
+  return list.some(sc => sc && !sc.disabled && !(sc.promptOnly === true && sc.markdownOnly !== true) && /think_nya|report_nya/i.test(String(sc.findRegex || '')) && String(sc.replaceString || '').trim().length > 0);
+}
 function parseAnswer(text) {
   const src = String(text || '');
-  const re = /<\s*(think|thinking|reasoning|thought|think_nya)\s*>([\s\S]*?)<\/\s*\1\s*>/gi;
+  const keepCustomThink = hasCustomThinkRegex();
+  const re = keepCustomThink
+    ? /<\s*(think|thinking|reasoning|thought)\s*>([\s\S]*?)<\/\s*\1\s*>/gi
+    : /<\s*(think|thinking|reasoning|thought|think_nya|report_nya)~?\s*>([\s\S]*?)<\/\s*\1~?\s*>/gi;
   let think = '', body = '', last = 0, m;
   while ((m = re.exec(src)) !== null) {
     think += (think ? '\n' : '') + m[2].trim();
@@ -271,10 +286,11 @@ function parseAnswer(text) {
     last = re.lastIndex;
   }
   body += src.slice(last);
-  // 未闭合思考标签及酒馆私有工具替换标记清理，避免裸标签污染气泡
-  body = body.replace(/<\s*\/?\s*(think|thinking|reasoning|thought|think_nya)\s*>/gi, '');
+  body = keepCustomThink
+    ? body.replace(/<\s*\/?\s*(think|thinking|reasoning|thought)\s*>/gi, '')
+    : body.replace(/<\s*\/?\s*(think|thinking|reasoning|thought|think_nya|report_nya)~?\s*>/gi, '');
   body = body.replace(/<run_tool_replacement>[\s\S]*?(?:<\/run_tool_replacement>|$)/gi, '');
-  body = body.replace(/<<<\|catgodml\|[^>]*>>>/gi, '').trim();
+  body = body.replace(/<<<\|\s*catgodml\s*\|[\s\S]*?>>>/gi, '').trim();
   return { think: think, body: body };
 }
 /** 历史消息渲染仍走纯文本：开关关时剥思考段，开时保留原文。 */
@@ -1267,7 +1283,8 @@ function getHostTavernHelperApi() {
       const mapEntry = (en, idx) => {
         const keys = (en && en.strategy && Array.isArray(en.strategy.keys)) ? en.strategy.keys.join(', ')
           : (Array.isArray(en && en.keys) ? en.keys.join(', ') : String((en && en.keywords) || ''));
-        const alwaysOn = (en && en.strategy && en.strategy.type) ? (en.strategy.type === 'constant') : (en && en.constant !== undefined ? !!en.constant : true);
+        const alwaysOn = (en && en.strategy && en.strategy.type) ? (en.strategy.type === 'constant')
+          : (en && en.type ? (en.type === 'constant') : (en && en.constant !== undefined ? !!en.constant : true));
         const pos = (en && en.position && typeof en.position === 'object') ? (en.position.type || 'after_char') : (en && en.position ? String(en.position) : 'after_char');
         return {
           id: (en && en.uid !== undefined) ? String(en.uid) : ('e_' + Date.now() + '_' + idx),
@@ -1277,7 +1294,7 @@ function getHostTavernHelperApi() {
           enabled: en ? (en.enabled !== false) : true,
           position: pos,
           insertDepth: (en && en.position && en.position.depth !== undefined) ? Number(en.position.depth) : 4,
-          order: (en && en.position && en.position.order !== undefined) ? Number(en.position.order) : (100 + idx),
+          order: (en && en.position && en.position.order !== undefined) ? Number(en.position.order) : ((en && en.order !== undefined) ? Number(en.order) : (100 + idx)),
           probability: (en && en.probability !== undefined) ? Number(en.probability) : 100,
           content: String((en && en.content) || '')
         };
@@ -1330,6 +1347,9 @@ function getHostTavernHelperApi() {
       const merged = curList.concat(Array.isArray(newEntries) ? newEntries : []);
       return api.createWorldbook(name, merged);
     },
+    getLorebooks: function() { return Promise.resolve(api.getWorldbookNames()); },
+    createLorebook: function(bookName) { return api.createWorldbook(bookName, []); },
+    createLorebookEntry: function(bookName, entry) { return api.createWorldbookEntries(bookName, entry ? [entry] : []); },
     createLorebookEntries: function(bookName, entries) { return api.createWorldbookEntries(bookName, entries); },
     updateWorldbookWith: async function(bookName, updater) {
       const list = await api.getWorldbook(bookName);
@@ -1514,7 +1534,7 @@ function getHostTavernHelperApi() {
   window.insertOrAssignVariables = api.insertOrAssignVariables; window.replaceVariables = api.replaceVariables;
   window.updateVariablesWith = api.updateVariablesWith; window.getChatMessages = api.getChatMessages;
   window.getWorldbook = api.getWorldbook; window.getLorebookEntries = api.getLorebookEntries;
-  window.getWorldbookNames = api.getWorldbookNames; window.createWorldbook = api.createWorldbook; window.createOrReplaceWorldbook = api.createOrReplaceWorldbook; window.createWorldbookEntries = api.createWorldbookEntries; window.createLorebookEntries = api.createLorebookEntries; window.updateWorldbookWith = api.updateWorldbookWith; window.replaceWorldbook = api.replaceWorldbook; window.setLorebookEntries = api.setLorebookEntries; window.rebindCharWorldbooks = api.rebindCharWorldbooks; window.deleteWorldbook = api.deleteWorldbook;
+  window.getWorldbookNames = api.getWorldbookNames; window.getLorebooks = api.getLorebooks; window.createWorldbook = api.createWorldbook; window.createLorebook = api.createLorebook; window.createLorebookEntry = api.createLorebookEntry; window.createLorebookEntries = api.createLorebookEntries; window.createWorldbookEntries = api.createWorldbookEntries; window.setLorebookEntries = api.setLorebookEntries; window.createOrReplaceWorldbook = api.createOrReplaceWorldbook; window.createWorldbookEntries = api.createWorldbookEntries; window.createLorebookEntries = api.createLorebookEntries; window.updateWorldbookWith = api.updateWorldbookWith; window.replaceWorldbook = api.replaceWorldbook; window.setLorebookEntries = api.setLorebookEntries; window.rebindCharWorldbooks = api.rebindCharWorldbooks; window.deleteWorldbook = api.deleteWorldbook;
   window.getPreset = api.getPreset; window.updatePresetWith = api.updatePresetWith;
   return api;
 }
@@ -1629,8 +1649,58 @@ function filterStreamingTavernText(raw) {
   return s.trim();
 }
 
+function applyJsonPatchFromMessage(raw) {
+  try {
+    const src = String(raw || '');
+    const m = src.match(/<JSONPatch>([\s\S]*?)<\/JSONPatch>/i);
+    if (!m) return;
+    const ops = JSON.parse(m[1].trim());
+    if (!Array.isArray(ops) || !ops.length) return;
+    const sig = m[1].trim().slice(0, 180) + ':' + ops.length;
+    window.__appliedPatchSigs = window.__appliedPatchSigs || {};
+    const k = (currentId || '') + '::' + (currentSessionId || '') + '::' + sig;
+    if (window.__appliedPatchSigs[k]) return;
+    window.__appliedPatchSigs[k] = true;
+    const root = (currentSessionVars && typeof currentSessionVars === 'object') ? currentSessionVars : (currentSessionVars = {});
+    const targetRoot = (root.stat_data && typeof root.stat_data === 'object') ? root.stat_data : (root.stat_data = {});
+    const setByPath = (base, pathStr, op, val) => {
+      const parts = String(pathStr || '').replace(/^\/+/, '').split('/').filter(Boolean).map(p => p.replace(/~1/g, '/').replace(/~0/g, '~'));
+      if (!parts.length) return;
+      let cur = base;
+      for (let i = 0; i < parts.length - 1; i++) {
+        const seg = parts[i];
+        if (cur[seg] === undefined || cur[seg] === null || typeof cur[seg] !== 'object') {
+          cur[seg] = (parts[i + 1] === '-' || /^\d+$/.test(parts[i + 1])) ? [] : {};
+        }
+        cur = cur[seg];
+      }
+      const last = parts[parts.length - 1];
+      if (op === 'remove') {
+        if (Array.isArray(cur)) { const idx = parseInt(last, 10); if (!isNaN(idx)) cur.splice(idx, 1); }
+        else delete cur[last];
+      } else if (op === 'delta') {
+        const prev = Number(cur[last]) || 0;
+        cur[last] = prev + (Number(val) || 0);
+      } else {
+        if (Array.isArray(cur) && last === '-') cur.push(val);
+        else cur[last] = val;
+      }
+    };
+    ops.forEach(o => {
+      if (!o || !o.path) return;
+      const op = String(o.op || 'replace').toLowerCase();
+      setByPath(targetRoot, o.path, op, o.value);
+      setByPath(root, o.path, op, o.value);
+    });
+    if (typeof saveSessionVars === 'function') saveSessionVars();
+  } catch (e) {}
+}
+
 function applyTavernRegex(text) {
   let out = String(text || '');
+  // 容错修复：模型偶发漏写开头尖括号（如行首裸 UpdateVariable + 后文 </UpdateVariable>）
+  out = out.replace(/(^|\n)[ \t]*(UpdateVariable|Update)[ \t]*\r?\n(?=[\s\S]*?(?:<Analysis\b|<JSONPatch\b|<\/\2>))/gi, '$1<$2>\n');
+  if (/<JSONPatch>/i.test(out)) applyJsonPatchFromMessage(out);
   const scripts = [];
   const curAg = agents.find(x => x.id === currentId);
   const cfg = curAg && curAg.cardConfig ? curAg.cardConfig : null;
@@ -1903,6 +1973,9 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
       'replaceWorldbook:function(n,e){return TH.createWorldbook(n,e);},' +
       'setLorebookEntries:function(n,e){return TH.createWorldbook(n,e);},' +
       'createWorldbookEntries:function(n,e){try{if(window.parent&&window.parent.TavernHelper)return window.parent.TavernHelper.createWorldbookEntries(n,e);}catch(err){}return Promise.resolve(false);},' +
+      'getLorebooks:function(){try{if(window.parent&&window.parent.TavernHelper&&window.parent.TavernHelper.getLorebooks)return window.parent.TavernHelper.getLorebooks();}catch(err){}return Promise.resolve(TH.getWorldbookNames());},' +
+      'createLorebook:function(n){return TH.createWorldbook(n,[]);},' +
+      'createLorebookEntry:function(n,e){return TH.createWorldbookEntries(n,e?[e]:[]);},' +
       'createLorebookEntries:function(n,e){return TH.createWorldbookEntries(n,e);},' +
       'updateWorldbookWith:function(n,fn){try{if(window.parent&&window.parent.TavernHelper)return window.parent.TavernHelper.updateWorldbookWith(n,fn);}catch(err){}return Promise.resolve([]);},' +
       'deleteWorldbook:function(n){try{if(window.parent&&window.parent.TavernHelper)return window.parent.TavernHelper.deleteWorldbook(n);}catch(err){}return Promise.resolve(false);},' +
@@ -1913,7 +1986,7 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
       'mountFloatingButton:function(label,html){try{window.parent.postMessage({type:"helper_mount_fab",label:label||"菜单",html:html||""},"*");}catch(e){}}' +
     '};' +
     'TH.getScriptId=function(){return "helper_script_0";};TH.getScriptButtons=function(){try{return window.parent&&window.parent.TavernHelper?window.parent.TavernHelper.getScriptButtons():[];}catch(e){return [];}};TH.replaceScriptButtons=function(b){try{if(window.parent&&window.parent.TavernHelper)return window.parent.TavernHelper.replaceScriptButtons(b);}catch(e){}return b||[];};TH.getButtonEvent=function(n){return "button_"+String(n||"");};TH.eventOnButton=function(n,fn){window.eventOn("button_"+String(n||""),fn);};TH.waitGlobalInitialized=function(n){return Promise.resolve(window[n]||(window.parent&&window.parent[n])||{});};TH.updatePresetWith=function(n,fn){try{if(window.parent&&window.parent.TavernHelper)return window.parent.TavernHelper.updatePresetWith(n,fn);}catch(e){}return null;};TH.setPreset=function(){return true;};TH.replacePreset=function(){return true;};TH.registerMacroLike=function(){};TH.unregisterMacroLike=function(){};TH.errorCatched=function(fn){return function(){try{return fn.apply(this,arguments);}catch(e){try{window.parent.postMessage({type:"helper_diag_log",src:fid,msg:(e&&e.stack)||String(e)},"*");}catch(e2){}}};};window.getScriptId=TH.getScriptId;window.getScriptButtons=TH.getScriptButtons;window.replaceScriptButtons=TH.replaceScriptButtons;window.getButtonEvent=TH.getButtonEvent;window.eventOnButton=TH.eventOnButton;window.waitGlobalInitialized=TH.waitGlobalInitialized;window.updatePresetWith=TH.updatePresetWith;window.errorCatched=TH.errorCatched;window.addEventListener("error",function(ev){try{window.parent.postMessage({type:"helper_diag_log",src:fid||"iframe",msg:(ev.message||"Error")+" (L"+(ev.lineno||0)+")"},"*");}catch(e){}});window.addEventListener("unhandledrejection",function(ev){try{var r=ev&&ev.reason;window.parent.postMessage({type:"helper_diag_log",src:fid||"iframe",msg:"Promise: "+((r&&r.message)||String(r))},"*");}catch(e){}});window.getWorldbookNames=TH.getWorldbookNames;window.createWorldbook=TH.createWorldbook;window.createOrReplaceWorldbook=TH.createOrReplaceWorldbook;window.createWorldbookEntries=TH.createWorldbookEntries;window.createLorebookEntries=TH.createLorebookEntries;window.updateWorldbookWith=TH.updateWorldbookWith;window.replaceWorldbook=TH.replaceWorldbook;window.setLorebookEntries=TH.setLorebookEntries;window.rebindCharWorldbooks=TH.rebindCharWorldbooks;window.deleteWorldbook=TH.deleteWorldbook;window.TavernHelper=TH;window.Mvu={getAllVariables:TH.getAllVariables};' +
-    'window.getVariables=TH.getVariables;window.getAllVariables=TH.getAllVariables;window.replaceVariables=TH.replaceVariables;window.insertOrAssignVariables=TH.insertOrAssignVariables;window.updateVariablesWith=TH.updateVariablesWith;window.getChatMessages=TH.getChatMessages;window.getLastMessageId=TH.getLastMessageId;window.getCurrentMessageId=TH.getCurrentMessageId;window.setChatMessage=TH.setChatMessage;window.setChatMessages=TH.setChatMessages;' +
+    'window.getLorebooks=TH.getLorebooks;window.createLorebook=TH.createLorebook;window.createLorebookEntry=TH.createLorebookEntry;window.createLorebookEntries=TH.createLorebookEntries;window.getLorebookEntries=TH.getLorebookEntries;window.setLorebookEntries=TH.setLorebookEntries;window.getWorldbook=TH.getWorldbook;window.getWorldbookNames=TH.getWorldbookNames;window.createWorldbook=TH.createWorldbook;window.createWorldbookEntries=TH.createWorldbookEntries;window.updateWorldbookWith=TH.updateWorldbookWith;window.rebindCharWorldbooks=TH.rebindCharWorldbooks;window.getVariables=TH.getVariables;window.getAllVariables=TH.getAllVariables;window.replaceVariables=TH.replaceVariables;window.insertOrAssignVariables=TH.insertOrAssignVariables;window.updateVariablesWith=TH.updateVariablesWith;window.getChatMessages=TH.getChatMessages;window.getLastMessageId=TH.getLastMessageId;window.getCurrentMessageId=TH.getCurrentMessageId;window.setChatMessage=TH.setChatMessage;window.setChatMessages=TH.setChatMessages;' +
     '})();<\/script>';
   if (isSvg && !/<html/i.test(raw)) {
     return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=0.5,maximum-scale=5.0,user-scalable=yes">' +
@@ -2031,6 +2104,11 @@ function renderSafeMarkdown(raw) {
   if (isTavern) {
     tmp = extractBalancedHtmlBlocks(tmp, blocks);
     tmp = tmp.replace(/<\/?(?:game|story|content|narration|response)\b[^>]*>/gi, '');
+    // 收紧相邻卡片及卡片前后的多余空行，避免 white-space:pre-wrap 撑出大片空白
+    tmp = tmp.replace(/[ \t]*\n{2,}[ \t]*(?=@@CODEBLOCK_\d+@@)/g, '\n');
+    tmp = tmp.replace(/(@@CODEBLOCK_\d+@@)[ \t]*\n{2,}[ \t]*/g, '$1\n');
+    tmp = tmp.replace(/(@@CODEBLOCK_\d+@@)\n+(?=@@CODEBLOCK_\d+@@)/g, '$1');
+    tmp = tmp.replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
   }
 
   let out = escHtml(tmp);
@@ -2374,12 +2452,23 @@ function renderList() {
 }
 async function loadAgents() {
   try {
+    if (window.__roleResourcesReady) {
+      await Promise.race([window.__roleResourcesReady, new Promise(r => setTimeout(r, 4000))]);
+    }
     const r = await fetch(API + '/agents', { method: 'GET' });
     const data = await r.json();
     agents = data.agents || [];
     renderList();
     if (!agents.length) showEmpty();
-    else if (!currentId || !agents.find(a => a.id === currentId)) await selectAgent(agents[0].id);
+    else if (!currentId || !agents.find(a => a.id === currentId)) {
+      let savedId = '', savedSid = '';
+      try {
+        savedId = localStorage.getItem('helper_last_agent_id') || '';
+        savedSid = localStorage.getItem('helper_last_session_id') || '';
+      } catch (e) {}
+      const pick = (savedId && agents.find(a => a.id === savedId)) ? savedId : agents[0].id;
+      await selectAgent(pick, pick === savedId ? savedSid : '');
+    }
   } catch (e) { setStatus('加载智能体失败', 'err'); }
 }
 function showEmpty() {
@@ -2387,8 +2476,30 @@ function showEmpty() {
   emptyEl.style.display = 'flex';
 }
 let _selectAgentSeq = 0;
+let _viewerDetached = false;
+let _activeResumeAbort = null;
+function detachCurrentStreamViewer() {
+  if (pendingAbort) {
+    _viewerDetached = true;
+    try { pendingAbort.abort(); } catch (e) {}
+    pendingAbort = null;
+  }
+  if (_activeResumeAbort) {
+    try { _activeResumeAbort.abort(); } catch (e) {}
+    _activeResumeAbort = null;
+  }
+  busy = false;
+  isModelOutputting = false;
+  if (sendBtn) {
+    sendBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
+    sendBtn.classList.remove('cancel');
+    sendBtn.disabled = false;
+  }
+  if (typeof updateForceSendVisibility === 'function') updateForceSendVisibility();
+}
 async function selectAgent(id, sid) {
   const mySeq = ++_selectAgentSeq;
+  detachCurrentStreamViewer();
   const nextAg = agents.find(x => x.id === id);
   const nextPsId = nextAg && nextAg.cardConfig ? nextAg.cardConfig.presetId : '';
   const nextPs = (nextPsId && typeof presets !== 'undefined' && Array.isArray(presets)) ? presets.find(p => p.id === nextPsId) : null;
@@ -2544,9 +2655,120 @@ async function selectAgent(id, sid) {
     emptyEl.style.display = 'none';
     const _fw = $('tavernFabWrap'); if (_fw) { _fw.style.display = 'none'; _fw.innerHTML = ''; }
     loadSessionVars();
+    try {
+      localStorage.setItem('helper_last_agent_id', currentId || '');
+      localStorage.setItem('helper_last_session_id', currentSessionId || '');
+    } catch (e) {}
     setStatus('已连接', 'ok');
+    checkAndResumeActiveTask(currentId, currentSessionId, mySeq);
   } catch (e) { setStatus('加载智能体失败', 'err'); }
 }
+
+async function checkAndResumeActiveTask(aid, sid, expectSeq) {
+  if (!aid) return;
+  try {
+    const r = await fetch(API + '/agents/' + encodeURIComponent(aid) + '/active_task?sessionId=' + encodeURIComponent(sid || ''));
+    if (!r.ok) return;
+    const d = await r.json();
+    if (expectSeq !== undefined && expectSeq !== _selectAgentSeq) return;
+    if (aid !== currentId || (sid && sid !== currentSessionId)) return;
+    if (!d || !d.active) return;
+    attachToActiveStream(aid, sid || currentSessionId || '', d.startedAt || Date.now());
+  } catch (e) {}
+}
+
+async function attachToActiveStream(aid, sid, startedAt) {
+  if (_activeResumeAbort) { try { _activeResumeAbort.abort(); } catch (e) {} }
+  const ac = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  _activeResumeAbort = ac;
+  busy = true;
+  isModelOutputting = true;
+  if (sendBtn) {
+    sendBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>';
+    sendBtn.classList.add('cancel');
+    sendBtn.disabled = false;
+  }
+  const typing = document.createElement('div');
+  typing.className = 'msg ai streaming-bare';
+  typing.innerHTML = '<span class="ans">正在后台继续生成…</span>';
+  chatEl.appendChild(typing);
+  scrollBottom();
+  let accThink = '', accText = '', gotDone = false;
+  try {
+    const sr = await fetch(API + '/agents/' + encodeURIComponent(aid) + '/active_stream?sessionId=' + encodeURIComponent(sid || ''), {
+      method: 'GET', signal: ac ? ac.signal : undefined
+    });
+    if (!sr.ok || !sr.body || typeof sr.body.getReader !== 'function') throw new Error('stream unavailable');
+    const reader = sr.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let buf = '', evType = '', dataLines = [];
+    const handleEv = (type, raw) => {
+      let obj = null;
+      try { obj = JSON.parse(raw); } catch (e) { return; }
+      if (aid !== currentId) return;
+      if (type === 'think') {
+        accThink += (obj.text || '');
+        const bodyShow = isCurrentTavernCard() ? filterStreamingTavernText(accText) : accText;
+        renderAnswerInto(typing, { think: accThink, body: bodyShow }, bodyShow || '正在思考…', [], { open: true });
+        scrollBottom();
+      } else if (type === 'delta') {
+        accText += (obj.text || '');
+        const bodyShow = isCurrentTavernCard() ? filterStreamingTavernText(accText) : accText;
+        renderAnswerInto(typing, { think: accThink, body: bodyShow }, bodyShow || '正在生成…', [], { open: false });
+        scrollBottom();
+      } else if (type === 'done') {
+        gotDone = true;
+      }
+    };
+    while (true) {
+      const ch = await reader.read();
+      if (ch.done) break;
+      buf += decoder.decode(ch.value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, nl).replace(/\r$/, '');
+        buf = buf.slice(nl + 1);
+        if (line === '') {
+          if (dataLines.length) handleEv(evType || 'message', dataLines.join('\n'));
+          evType = ''; dataLines = [];
+        } else if (line.startsWith('event:')) evType = line.slice(6).trim();
+        else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+      }
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+  } finally {
+    if (_activeResumeAbort === ac) _activeResumeAbort = null;
+  }
+  if (aid === currentId) {
+    busy = false; isModelOutputting = false;
+    if (sendBtn) {
+      sendBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
+      sendBtn.classList.remove('cancel');
+    }
+    if (gotDone) {
+      try { await selectAgent(currentId, currentSessionId); } catch (e) {}
+    } else {
+      typing.remove();
+    }
+  }
+}
+
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !currentId) return;
+  try {
+    const r = await fetch(API + '/agents/' + encodeURIComponent(currentId) + '/active_task?sessionId=' + encodeURIComponent(currentSessionId || ''));
+    if (!r.ok) return;
+    const d = await r.json();
+    if (!d) return;
+    if (d.active && !busy) {
+      attachToActiveStream(currentId, currentSessionId || '', d.startedAt || Date.now());
+    } else if (!d.active && (d.status === 'done' || d.status === 'error') && d.finishedAt && (!window.__lastSyncedFinishTs || d.finishedAt > window.__lastSyncedFinishTs)) {
+      window.__lastSyncedFinishTs = d.finishedAt;
+      await selectAgent(currentId, currentSessionId);
+    }
+  } catch (e) {}
+});
 let pendingModalAvatar = '';
 const DEFAULT_AVATAR_SVG = '<svg width="100%" height="100%" viewBox="0 0 24 24" fill="currentColor" style="display:block;opacity:.45"><circle cx="12" cy="8.0" r="4.3"/><path d="M3 22.6c1-5.1 4.5-8.0 9-8.0s8 2.9 9 8.0z"/></svg>';
 const SIDE_AVATAR_PLACEHOLDER_SVG = '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="display:block;opacity:.42"><circle cx="12" cy="8.8" r="4.3"/><path d="M3.5 22c.8-4.8 4.1-7.6 8.5-7.6s7.7 2.8 8.5 7.6z"/></svg>';
@@ -3178,6 +3400,14 @@ async function send() {
     }
   } catch (e) {
     stopTypingTimer();
+    if (_viewerDetached) {
+      _viewerDetached = false;
+      return;
+    }
+    if (document.hidden) {
+      // 切后台导致 WebView 断开前端 fetch，但 Java 后台任务仍在继续跑；回前台会自动续接
+      return;
+    }
     if (e && e.name === 'AbortError') {
       const partialFull = (activeStreamThink ? ('<think>\n' + activeStreamThink + '\n</think>\n') : '') + (activeStreamPartial || '');
       if (partialFull.trim()) {
@@ -3229,10 +3459,19 @@ function refreshTimingMetas() {
  *  让之后的 AI 确知这条用户消息存在但本轮未完成（消息本身在网关入口已落库）。 */
 function onSendCancel(customNote) {
   if (!busy) return;
+  _viewerDetached = false;
   const savedPartial = (activeStreamThink ? ('<think>\n' + activeStreamThink + '\n</think>\n') : '') + (activeStreamPartial || '');
   if (pendingAbort) { try { pendingAbort.abort(); } catch (e) {} }
   pendingAbort = null;
+  if (_activeResumeAbort) { try { _activeResumeAbort.abort(); } catch (e) {} }
+  _activeResumeAbort = null;
   if (currentId) {
+    try {
+      fetch(API + '/agents/' + encodeURIComponent(currentId) + '/cancel_task', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: currentSessionId })
+      });
+    } catch (e) {}
     try {
       fetch(API + '/agents/' + currentId + '/interrupt', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },

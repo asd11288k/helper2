@@ -53,7 +53,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.6.8+17";
+    public static final String KERNEL_VERSION = "1.6.8+18";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 内置引擎架构能力手册。 */
@@ -81,6 +81,13 @@ public final class LocalGateway {
     private final Tools tools;
     private final Store store;
     public interface AssetProvider { byte[] read(String relPath); }
+    public interface BackgroundHost {
+        void onActiveJobsChanged(int activeCount);
+        void onReplyFinished(String agentId, String agentName, String preview, boolean failed, boolean notifyEnabled, boolean hasActiveViewer);
+    }
+    private volatile BackgroundHost backgroundHost;
+    private final Object promptAssembleLock = new Object();
+    private final java.util.concurrent.ConcurrentHashMap<String, ChatJob> chatJobs = new java.util.concurrent.ConcurrentHashMap<String, ChatJob>();
     private final byte[] page;
     private AssetProvider assetProvider;
     private final BackupService backupService;
@@ -169,6 +176,7 @@ public final class LocalGateway {
     public void registerPromptHook(PromptHook hook) { promptEngine.registerHook(hook); }
 
     public void setAssetProvider(AssetProvider p) { this.assetProvider = p; }
+    public void setBackgroundHost(BackgroundHost h) { this.backgroundHost = h; }
 
     public int port() {
         return server == null ? -1 : server.getLocalPort();
@@ -273,6 +281,13 @@ public final class LocalGateway {
             if ("POST".equals(method) && path.startsWith("/agents/") && path.endsWith("/chat_stream")) {
                 String aid = path.substring("/agents/".length(), path.length() - "/chat_stream".length());
                 handleChatStream(s.getOutputStream(), aid, body);
+                return;
+            }
+            if ("GET".equals(method) && path.startsWith("/agents/") && path.endsWith("/active_stream")) {
+                String aid = path.substring("/agents/".length(), path.length() - "/active_stream".length());
+                Map<String, String> q = parseQuery(rawQuery);
+                String sid = q.containsKey("sessionId") ? q.get("sessionId") : "";
+                handleActiveStream(s.getOutputStream(), aid, sid);
                 return;
             }
             Response resp = route(method, path, parseQuery(rawQuery), body);
@@ -644,7 +659,219 @@ public final class LocalGateway {
         } catch (Exception ignored) {}
     }
 
-    private void handleChatStream(final OutputStream os, String id, byte[] body) {
+    private static String jobKey(String agentId, String sessionId) {
+        return (agentId == null ? "" : agentId) + "::" + (sessionId == null ? "" : sessionId);
+    }
+
+    private ChatJob findChatJob(String agentId, String sessionId) {
+        String key = jobKey(agentId, sessionId);
+        ChatJob job = chatJobs.get(key);
+        if (job != null) return job;
+        if (sessionId == null || sessionId.length() == 0) {
+            String prefix = (agentId == null ? "" : agentId) + "::";
+            for (ChatJob j : chatJobs.values()) {
+                if (j != null && j.key.startsWith(prefix) && "running".equals(j.status)) return j;
+            }
+        }
+        return null;
+    }
+
+    private int countRunningJobs() {
+        int n = 0;
+        for (ChatJob j : chatJobs.values()) {
+            if (j != null && "running".equals(j.status)) n++;
+        }
+        return n;
+    }
+
+    private void notifyActiveJobsChanged() {
+        BackgroundHost h = this.backgroundHost;
+        if (h != null) {
+            try { h.onActiveJobsChanged(countRunningJobs()); } catch (Throwable ignored) {}
+        }
+    }
+
+    private final class ChatJob {
+        final String key;
+        final String agentId;
+        final String sessionId;
+        volatile String agentName = "小助手";
+        volatile String status = "running";
+        volatile String statusText = "正在思考…";
+        final StringBuilder thinkBuf = new StringBuilder();
+        final StringBuilder answerBuf = new StringBuilder();
+        final JSONArray toolTrace = new JSONArray();
+        volatile JSONObject donePayload = null;
+        volatile Thread workerThread = null;
+        volatile boolean cancelled = false;
+        final long startedAt = System.currentTimeMillis();
+        volatile long finishedAt = 0;
+        final java.util.List<OutputStream> listeners = new java.util.concurrent.CopyOnWriteArrayList<OutputStream>();
+
+        ChatJob(String agentId, String sessionId, String agentName) {
+            this.agentId = agentId;
+            this.sessionId = sessionId == null ? "" : sessionId;
+            this.key = jobKey(agentId, this.sessionId);
+            if (agentName != null && agentName.length() > 0) this.agentName = agentName;
+        }
+
+        void requestCancel() {
+            this.cancelled = true;
+            Thread t = this.workerThread;
+            if (t != null) {
+                try { t.interrupt(); } catch (Throwable ignored) {}
+            }
+        }
+
+        private boolean sendFrame(OutputStream out, String event, JSONObject data) {
+            try {
+                String frame = "event: " + event + "\ndata: " + data.toString() + "\n\n";
+                synchronized (out) {
+                    out.write(frame.getBytes(UTF8));
+                    out.flush();
+                }
+                return true;
+            } catch (Exception e) {
+                listeners.remove(out);
+                return false;
+            }
+        }
+
+        synchronized void onStatus(String text) {
+            if (cancelled) return;
+            statusText = text == null ? "" : text;
+            JSONObject o = new JSONObject();
+            try { o.put("text", statusText); } catch (JSONException ignored) {}
+            for (OutputStream out : listeners) sendFrame(out, "status", o);
+        }
+
+        synchronized void onThink(String chunk) {
+            if (cancelled || chunk == null || chunk.length() == 0) return;
+            thinkBuf.append(chunk);
+            JSONObject o = new JSONObject();
+            try { o.put("text", chunk); } catch (JSONException ignored) {}
+            for (OutputStream out : listeners) sendFrame(out, "think", o);
+        }
+
+        synchronized void onDelta(String chunk) {
+            if (cancelled || chunk == null || chunk.length() == 0) return;
+            answerBuf.append(chunk);
+            JSONObject o = new JSONObject();
+            try { o.put("text", chunk); } catch (JSONException ignored) {}
+            for (OutputStream out : listeners) sendFrame(out, "delta", o);
+        }
+
+        synchronized void onTool(JSONObject toolEvent) {
+            if (cancelled || toolEvent == null) return;
+            toolTrace.put(toolEvent);
+            for (OutputStream out : listeners) sendFrame(out, "tool", toolEvent);
+        }
+
+        synchronized void finish(JSONObject done, boolean failed) {
+            this.donePayload = done;
+            this.status = cancelled ? "cancelled" : (failed ? "error" : "done");
+            this.finishedAt = System.currentTimeMillis();
+            if (done != null) {
+                for (OutputStream out : listeners) sendFrame(out, "done", done);
+            }
+            notifyAll();
+        }
+
+        synchronized boolean attachAndReplay(OutputStream out) {
+            if (statusText != null && statusText.length() > 0) {
+                JSONObject o = new JSONObject();
+                try { o.put("text", statusText); } catch (JSONException ignored) {}
+                if (!sendFrame(out, "status", o)) return false;
+            }
+            if (thinkBuf.length() > 0) {
+                JSONObject o = new JSONObject();
+                try { o.put("text", thinkBuf.toString()); } catch (JSONException ignored) {}
+                if (!sendFrame(out, "think", o)) return false;
+            }
+            if (answerBuf.length() > 0) {
+                JSONObject o = new JSONObject();
+                try { o.put("text", answerBuf.toString()); } catch (JSONException ignored) {}
+                if (!sendFrame(out, "delta", o)) return false;
+            }
+            for (int i = 0; i < toolTrace.length(); i++) {
+                JSONObject te = toolTrace.optJSONObject(i);
+                if (te != null && !sendFrame(out, "tool", te)) return false;
+            }
+            if (!"running".equals(status)) {
+                if (donePayload != null) sendFrame(out, "done", donePayload);
+                return false;
+            }
+            listeners.add(out);
+            return true;
+        }
+
+        void detach(OutputStream out) {
+            listeners.remove(out);
+        }
+
+        boolean hasActiveListener() {
+            return !listeners.isEmpty();
+        }
+
+        synchronized JSONObject toSnapshotJson() {
+            JSONObject o = new JSONObject();
+            try {
+                o.put("active", "running".equals(status))
+                 .put("status", status)
+                 .put("statusText", statusText)
+                 .put("think", thinkBuf.toString())
+                 .put("answer", answerBuf.toString())
+                 .put("toolCalls", toolTrace)
+                 .put("startedAt", startedAt)
+                 .put("finishedAt", finishedAt);
+                if (donePayload != null) o.put("donePayload", donePayload);
+            } catch (JSONException ignored) {}
+            return o;
+        }
+    }
+
+    private void awaitStreamListener(ChatJob job, OutputStream os) {
+        try {
+            if (!job.attachAndReplay(os)) return;
+            while ("running".equals(job.status) && job.listeners.contains(os)) {
+                synchronized (job) {
+                    if (!"running".equals(job.status) || !job.listeners.contains(os)) break;
+                    try { job.wait(15000L); } catch (InterruptedException ie) { break; }
+                }
+                if ("running".equals(job.status) && job.listeners.contains(os)) {
+                    try {
+                        synchronized (os) {
+                            os.write(": keepalive\n\n".getBytes(ASCII));
+                            os.flush();
+                        }
+                    } catch (Exception broken) {
+                        job.detach(os);
+                        break;
+                    }
+                }
+            }
+        } finally {
+            job.detach(os);
+        }
+    }
+
+    private void handleActiveStream(final OutputStream os, String id, String sessionId) {
+        try {
+            os.write(("HTTP/1.1 200 OK\r\n"
+                    + "Content-Type: text/event-stream; charset=utf-8\r\n"
+                    + "Cache-Control: no-cache\r\n"
+                    + "Connection: close\r\n\r\n").getBytes(ASCII));
+            os.flush();
+        } catch (Exception e) { return; }
+        ChatJob job = findChatJob(id, sessionId);
+        if (job == null) {
+            try { writeSseEvent(os, "done", new JSONObject().put("idle", true)); } catch (JSONException ignored) {}
+            return;
+        }
+        awaitStreamListener(job, os);
+    }
+
+    private void handleChatStream(final OutputStream os, final String id, byte[] body) {
         try {
             os.write(("HTTP/1.1 200 OK\r\n"
                     + "Content-Type: text/event-stream; charset=utf-8\r\n"
@@ -653,7 +880,7 @@ public final class LocalGateway {
             os.flush();
         } catch (Exception e) { return; }
 
-        long t0 = System.currentTimeMillis();
+        final long t0 = System.currentTimeMillis();
         JSONObject data = parse(body);
         if (data == null) {
             try { writeSseEvent(os, "error", new JSONObject().put("error", "bad json")); } catch (JSONException ignored) {}
@@ -669,9 +896,9 @@ public final class LocalGateway {
             return;
         }
 
-        String channelId = data.optString("channelId", "");
-        String rPresetMain = data.optString("renderedPresetMain", "");
-        this.pendingRenderedPresetMain = rPresetMain.length() > 0 ? rPresetMain : null;
+        final String channelId = data.optString("channelId", "");
+        final String rPresetMain = data.optString("renderedPresetMain", "");
+        final java.util.List<JSONObject> rPresetDepth;
         JSONArray rPresetDepthArr = data.optJSONArray("renderedPresetDepth");
         if (rPresetDepthArr != null && rPresetDepthArr.length() > 0) {
             java.util.List<JSONObject> rList = new java.util.ArrayList<JSONObject>();
@@ -679,21 +906,22 @@ public final class LocalGateway {
                 JSONObject ro = rPresetDepthArr.optJSONObject(ri);
                 if (ro != null) rList.add(ro);
             }
-            this.pendingRenderedPresetDepth = rList;
+            rPresetDepth = rList;
         } else {
-            this.pendingRenderedPresetDepth = null;
+            rPresetDepth = null;
         }
-        String model = data.optString("model", "");
-        String sessionId = data.optString("sessionId", "");
+        final String model = data.optString("model", "");
+        final String sessionId = data.optString("sessionId", "");
         JSONArray activeSkillNames = data.optJSONArray("skills");
-        String skillPrompt = "";
+        String sp = "";
         if (skills != null) {
-            if (activeSkillNames != null && activeSkillNames.length() > 0) skillPrompt = skills.promptForNames(activeSkillNames);
-            if (skillPrompt.length() == 0) skillPrompt = skills.promptFor(prompt);
+            if (activeSkillNames != null && activeSkillNames.length() > 0) sp = skills.promptForNames(activeSkillNames);
+            if (sp.length() == 0) sp = skills.promptFor(prompt);
         }
+        final String skillPrompt = sp;
         JSONObject prefs = configStore.readPrefsJson();
-        String effort = normalizeEffort(data.optString("reasoningEffort", prefs.optString("reasoningEffort", "high")));
-        boolean paramOn = configStore.prefBoolean("reasoningParamOn", false);
+        final String effort = normalizeEffort(data.optString("reasoningEffort", prefs.optString("reasoningEffort", "high")));
+        final boolean paramOn = configStore.prefBoolean("reasoningParamOn", false);
         OpenAiClient.setReasoningEffort(paramOn ? effort : "");
 
         JSONObject snapshot;
@@ -715,173 +943,218 @@ public final class LocalGateway {
             } catch (JSONException ignored) {}
         }
 
-        int autoCompressedCount = 0;
-        if (configStore.prefBoolean("autoCompressOn", true)) {
-            int thresholdRounds = Math.max(2, configStore.readPrefsJson().optInt("compressRounds", 20));
-            JSONArray curMsgs = snapshot.optJSONArray("messages");
-            int curLen = curMsgs == null ? 0 : curMsgs.length();
-            if (curLen >= thresholdRounds * 2 && curLen >= 6) {
-                int cCount = Math.max(2, curLen - 4);
-                try { writeSseEvent(os, "status", new JSONObject().put("text", "正在自动压缩早期上下文…")); } catch (JSONException ignored) {}
-                String autoSummary = summarizeMessagesWithLlm(curMsgs, cCount);
-                boolean applied = false;
-                synchronized (store) {
-                    applied = store.applyCompression(id, sessionId, cCount, autoSummary);
-                    if (applied) {
-                        JSONObject sAfter = store.findSession(id, sessionId);
-                        JSONArray mAfter = sAfter == null ? null : sAfter.optJSONArray("messages");
-                        if (mAfter != null) {
-                            JSONArray freshCopy = new JSONArray();
-                            for (int i = 0; i < mAfter.length(); i++) freshCopy.put(mAfter.opt(i));
-                            try { snapshot.put("messages", freshCopy); } catch (JSONException ignored) {}
+        final String agentName = snapshot.optString("name", "小助手");
+        final String setting = snapshot.optString("setting", "");
+        final String finalPrompt = prompt;
+        final String upPrompt = stripZeroWidth(prompt);
+
+        final ChatJob job = new ChatJob(id, sessionId, agentName);
+        ChatJob prevJob = chatJobs.put(job.key, job);
+        if (prevJob != null && "running".equals(prevJob.status)) {
+            prevJob.requestCancel();
+        }
+        notifyActiveJobsChanged();
+
+        final JSONObject initSnapshot = snapshot;
+        Thread worker = new Thread(new Runnable() {
+            public void run() {
+                try {
+                    int autoCompressedCount = 0;
+                    if (configStore.prefBoolean("autoCompressOn", true)) {
+                        int thresholdRounds = Math.max(2, configStore.readPrefsJson().optInt("compressRounds", 20));
+                        JSONArray curMsgs = initSnapshot.optJSONArray("messages");
+                        int curLen = curMsgs == null ? 0 : curMsgs.length();
+                        if (curLen >= thresholdRounds * 2 && curLen >= 6) {
+                            int cCount = Math.max(2, curLen - 4);
+                            job.onStatus("正在自动压缩早期上下文…");
+                            String autoSummary = summarizeMessagesWithLlm(curMsgs, cCount);
+                            boolean applied = false;
+                            synchronized (store) {
+                                applied = store.applyCompression(id, sessionId, cCount, autoSummary);
+                                if (applied) {
+                                    JSONObject sAfter = store.findSession(id, sessionId);
+                                    JSONArray mAfter = sAfter == null ? null : sAfter.optJSONArray("messages");
+                                    if (mAfter != null) {
+                                        JSONArray freshCopy = new JSONArray();
+                                        for (int i = 0; i < mAfter.length(); i++) freshCopy.put(mAfter.opt(i));
+                                        try { initSnapshot.put("messages", freshCopy); } catch (JSONException ignored) {}
+                                    }
+                                }
+                            }
+                            if (applied) autoCompressedCount = cCount;
                         }
                     }
-                }
-                if (applied) autoCompressedCount = cCount;
-            }
-        }
-        synchronized (store) {
-            store.appendMessage(id, sessionId, "user", prompt);
-        }
-
-        String setting = snapshot.optString("setting", "");
-        String agentName = snapshot.optString("name", "小助手");
-        final String upPrompt = stripZeroWidth(prompt);
-        final JSONArray hist = ContextManager.prepareHistory(snapshot.optJSONArray("messages"), ContextManager.DEFAULT_MAX_HISTORY_CHARS, 0);
-
-        String effectiveChannel = (channelId.length() == 0) ? (channels == null ? "builtin" : channels.defaultId()) : channelId;
-        String effectiveModel = model;
-        if (effectiveModel.length() == 0 && channels != null) {
-            JSONObject c = channels.find(effectiveChannel);
-            if (c != null) effectiveModel = c.optString("model", "");
-        }
-        configStore.rememberLastChannel(effectiveChannel, effectiveModel);
-
-        String attachSummary = attachmentManager.summaryForPrompt(images);
-        String recalledMem = memoryStore.recallForPrompt(upPrompt, 3);
-        PromptContext pctx = buildPromptContext(
-                id, agentName, setting, sessionId, effectiveChannel, effectiveModel,
-                skillPrompt, attachSummary, recalledMem, effort, paramOn, upPrompt);
-        final SystemPromptEngine.AssemblyResult assembled = promptEngine.assemble(pctx);
-        String protocol = pctx.protocol;
-
-        final JSONArray histWithDepth = RoleResourceStore.applyDepthInjections(hist, this.lastDepthWorldbooks);
-        JSONArray reqViewAll = ProtocolViewBuilder.buildMessagesView(protocol, assembled.systemText, histWithDepth, upPrompt);
-        try {
-            JSONObject realSnap = new JSONObject();
-            realSnap.put("ts", System.currentTimeMillis());
-            realSnap.put("protocol", protocol);
-            realSnap.put("channel", effectiveChannel);
-            realSnap.put("model", effectiveModel);
-            realSnap.put("reasoningEffort", paramOn ? effort : "");
-            realSnap.put("system", assembled.systemText);
-            realSnap.put("messages", reqViewAll);
-            realSnap.put("tools", com.helper.app.core.llm.OperitLlmClient.buildOpenAiTools(toolRegistry.listJson()));
-            realSnap.put("segments", assembled.segmentsJson);
-            realSnap.put("prompt", upPrompt);
-            this.lastRealRequest = realSnap;
-        } catch (Exception ignored) {}
-        if (configStore.prefBoolean("promptHistoryOn", false)) {
-            promptAudit.record(sessionId, protocol, assembled.systemText, assembled.segmentsJson,
-                    reqViewAll, setting, upPrompt, hist, effectiveChannel, effectiveModel);
-        }
-
-        final JSONArray toolTrace = new JSONArray();
-        boolean loopOn = configStore.prefBoolean("agentLoop", true);
-        String answer;
-
-        OperitAgentExecutor.EventSink sink = new OperitAgentExecutor.EventSink() {
-            public void onStatus(String message) {
-                try { writeSseEvent(os, "status", new JSONObject().put("text", message)); } catch (JSONException ignored) {}
-            }
-            public void onThink(String chunk) {
-                try { writeSseEvent(os, "think", new JSONObject().put("text", chunk)); } catch (JSONException ignored) {}
-            }
-            public void onDelta(String chunk) {
-                try { writeSseEvent(os, "delta", new JSONObject().put("text", chunk)); } catch (JSONException ignored) {}
-            }
-            public void onToolEvent(JSONObject toolEvent) {
-                writeSseEvent(os, "tool", toolEvent);
-            }
-        };
-
-        if ("openai".equals(protocol)) {
-            String baseUrl = "", apiKey = "", chosenModel = effectiveModel, chErr = null;
-            if (channels == null) {
-                baseUrl = settings.baseUrl(); apiKey = settings.apiKey(); chosenModel = settings.model();
-            } else {
-                JSONObject ch = channels.find(effectiveChannel);
-                if (ch == null) chErr = "未配置上游：所选渠道不存在，请到设置里重新选择";
-                else if (!ch.optBoolean("enabled", true)) chErr = "未配置上游：该渠道已停用";
-                else {
-                    baseUrl = ch.optString("baseUrl", "");
-                    apiKey = ch.optString("apiKey", "");
-                    chosenModel = pickChannelModel(ch, model);
-                }
-            }
-            if (chErr != null) answer = chErr;
-            else if (baseUrl.length() == 0 || chosenModel == null || chosenModel.length() == 0) {
-                answer = "未配置上游：请在设置里补全该渠道的 Base URL 和模型名";
-            } else {
-                String llmUserPrompt = (skillPrompt != null && skillPrompt.trim().length() > 0)
-                        ? ("【系统已加载用户本轮激活的技能定义，请严格遵循】\n" + skillPrompt.trim() + "\n\n【用户消息】\n" + upPrompt)
-                        : upPrompt;
-                answer = operitExecutor.runOpenAiNative(
-                        baseUrl, apiKey, chosenModel,
-                        assembled.systemText, histWithDepth, llmUserPrompt, images,
-                        paramOn ? effort : "", loopOn, toolTrace, sink);
-            }
-        } else {
-            sink.onStatus("正在思考…");
-            if (loopOn) {
-                answer = agentRuntime.run(upPrompt, new AgentRuntime.UpstreamInvoker() {
-                    public String invoke(String p, JSONArray extra) {
-                        return callUpstreamWithSystem(channelId, p, hist, assembled.systemText, model, images, extra);
+                    synchronized (store) {
+                        store.appendMessage(id, sessionId, "user", finalPrompt);
                     }
-                }, toolTrace);
-            } else {
-                answer = routeChatWithSystem(channelId, upPrompt, hist, assembled.systemText, model, images);
-            }
-            if (!isFailureAnswer(answer)) sink.onDelta(answer);
-        }
 
-        boolean failed = isFailureAnswer(answer);
-        long elapsedMs = failed ? 0 : (System.currentTimeMillis() - t0);
-        int pTok = 0, cTok = 0, tTok = 0;
-        boolean uExact = false;
-        if (!failed) {
-            if (operitExecutor != null && operitExecutor.lastUsageExact) {
-                pTok = operitExecutor.lastPromptTokens;
-                cTok = operitExecutor.lastCompletionTokens;
-                tTok = operitExecutor.lastTotalTokens > 0 ? operitExecutor.lastTotalTokens : (pTok + cTok);
-                uExact = true;
-            } else {
-                pTok = com.helper.app.core.log.PromptAuditStore.estimateTokens(assembled.systemText, upPrompt, hist);
-                cTok = com.helper.app.core.log.PromptAuditStore.estimateTextTokens(answer);
-                tTok = pTok + cTok;
-            }
-            if (configStore.prefBoolean("promptHistoryOn", false)) {
-                promptAudit.updateLastTokens(sessionId, pTok, cTok, tTok, uExact);
-            }
-        }
-        JSONObject done = new JSONObject();
-        try {
-            done.put("answer", answer).put("elapsedMs", elapsedMs)
-                .put("promptTokens", pTok).put("completionTokens", cTok)
-                .put("totalTokens", tTok).put("usageExact", uExact);
-            synchronized (store) {
-                if (!failed) {
-                    store.appendMessage(id, sessionId, "assistant", answer, elapsedMs, toolTrace, pTok, cTok, tTok);
-                    maybeAutoTitleSession(id, sessionId, upPrompt);
+                    final JSONArray hist = ContextManager.prepareHistory(initSnapshot.optJSONArray("messages"), ContextManager.DEFAULT_MAX_HISTORY_CHARS, 0);
+                    String effectiveChannel = (channelId.length() == 0) ? (channels == null ? "builtin" : channels.defaultId()) : channelId;
+                    String effectiveModel = model;
+                    if (effectiveModel.length() == 0 && channels != null) {
+                        JSONObject c = channels.find(effectiveChannel);
+                        if (c != null) effectiveModel = c.optString("model", "");
+                    }
+                    configStore.rememberLastChannel(effectiveChannel, effectiveModel);
+
+                    String attachSummary = attachmentManager.summaryForPrompt(images);
+                    String recalledMem = memoryStore.recallForPrompt(upPrompt, 3);
+
+                    final SystemPromptEngine.AssemblyResult assembled;
+                    final String protocol;
+                    final JSONArray histWithDepth;
+                    final JSONArray hitWbs;
+                    synchronized (promptAssembleLock) {
+                        pendingRenderedPresetMain = rPresetMain.length() > 0 ? rPresetMain : null;
+                        pendingRenderedPresetDepth = rPresetDepth;
+                        PromptContext pctx = buildPromptContext(
+                                id, agentName, setting, sessionId, effectiveChannel, effectiveModel,
+                                skillPrompt, attachSummary, recalledMem, effort, paramOn, upPrompt);
+                        assembled = promptEngine.assemble(pctx);
+                        protocol = pctx.protocol;
+                        histWithDepth = RoleResourceStore.applyDepthInjections(hist, lastDepthWorldbooks);
+                        hitWbs = lastHitWorldbooks;
+                        pendingRenderedPresetMain = null;
+                        pendingRenderedPresetDepth = null;
+                    }
+                    JSONArray reqViewAll = ProtocolViewBuilder.buildMessagesView(protocol, assembled.systemText, histWithDepth, upPrompt);
+                    try {
+                        JSONObject realSnap = new JSONObject();
+                        realSnap.put("ts", System.currentTimeMillis());
+                        realSnap.put("protocol", protocol);
+                        realSnap.put("channel", effectiveChannel);
+                        realSnap.put("model", effectiveModel);
+                        realSnap.put("reasoningEffort", paramOn ? effort : "");
+                        realSnap.put("system", assembled.systemText);
+                        realSnap.put("messages", reqViewAll);
+                        realSnap.put("tools", com.helper.app.core.llm.OperitLlmClient.buildOpenAiTools(toolRegistry.listJson()));
+                        realSnap.put("segments", assembled.segmentsJson);
+                        realSnap.put("prompt", upPrompt);
+                        lastRealRequest = realSnap;
+                    } catch (Exception ignored) {}
+                    if (configStore.prefBoolean("promptHistoryOn", false)) {
+                        promptAudit.record(sessionId, protocol, assembled.systemText, assembled.segmentsJson,
+                                reqViewAll, setting, upPrompt, hist, effectiveChannel, effectiveModel);
+                    }
+
+                    final JSONArray jobToolTrace = new JSONArray();
+                    boolean loopOn = configStore.prefBoolean("agentLoop", true);
+                    String answer;
+                    final OperitAgentExecutor jobExecutor = new OperitAgentExecutor(toolRegistry, toolOutputGuard, logger);
+
+                    OperitAgentExecutor.EventSink sink = new OperitAgentExecutor.EventSink() {
+                        public void onStatus(String message) { job.onStatus(message); }
+                        public void onThink(String chunk) { job.onThink(chunk); }
+                        public void onDelta(String chunk) { job.onDelta(chunk); }
+                        public void onToolEvent(JSONObject toolEvent) { job.onTool(toolEvent); }
+                    };
+
+                    if ("openai".equals(protocol)) {
+                        String baseUrl = "", apiKey = "", chosenModel = effectiveModel, chErr = null;
+                        if (channels == null) {
+                            baseUrl = settings.baseUrl(); apiKey = settings.apiKey(); chosenModel = settings.model();
+                        } else {
+                            JSONObject ch = channels.find(effectiveChannel);
+                            if (ch == null) chErr = "未配置上游：所选渠道不存在，请到设置里重新选择";
+                            else if (!ch.optBoolean("enabled", true)) chErr = "未配置上游：该渠道已停用";
+                            else {
+                                baseUrl = ch.optString("baseUrl", "");
+                                apiKey = ch.optString("apiKey", "");
+                                chosenModel = pickChannelModel(ch, model);
+                            }
+                        }
+                        if (chErr != null) answer = chErr;
+                        else if (baseUrl.length() == 0 || chosenModel == null || chosenModel.length() == 0) {
+                            answer = "未配置上游：请在设置里补全该渠道的 Base URL 和模型名";
+                        } else {
+                            String llmUserPrompt = (skillPrompt != null && skillPrompt.trim().length() > 0)
+                                    ? ("【系统已加载用户本轮激活的技能定义，请严格遵循】\n" + skillPrompt.trim() + "\n\n【用户消息】\n" + upPrompt)
+                                    : upPrompt;
+                            answer = jobExecutor.runOpenAiNative(
+                                    baseUrl, apiKey, chosenModel,
+                                    assembled.systemText, histWithDepth, llmUserPrompt, images,
+                                    paramOn ? effort : "", loopOn, jobToolTrace, sink);
+                        }
+                    } else {
+                        sink.onStatus("正在思考…");
+                        if (loopOn) {
+                            answer = agentRuntime.run(upPrompt, new AgentRuntime.UpstreamInvoker() {
+                                public String invoke(String p, JSONArray extra) {
+                                    return callUpstreamWithSystem(channelId, p, hist, assembled.systemText, model, images, extra);
+                                }
+                            }, jobToolTrace);
+                        } else {
+                            answer = routeChatWithSystem(channelId, upPrompt, hist, assembled.systemText, model, images);
+                        }
+                        if (!isFailureAnswer(answer)) sink.onDelta(answer);
+                    }
+
+                    if (job.cancelled) {
+                        JSONObject cDone = new JSONObject();
+                        try { cDone.put("cancelled", true); } catch (JSONException ignored) {}
+                        job.finish(cDone, false);
+                        return;
+                    }
+
+                    boolean failed = isFailureAnswer(answer);
+                    long elapsedMs = failed ? 0 : (System.currentTimeMillis() - t0);
+                    int pTok = 0, cTok = 0, tTok = 0;
+                    boolean uExact = false;
+                    if (!failed) {
+                        if (jobExecutor.lastUsageExact) {
+                            pTok = jobExecutor.lastPromptTokens;
+                            cTok = jobExecutor.lastCompletionTokens;
+                            tTok = jobExecutor.lastTotalTokens > 0 ? jobExecutor.lastTotalTokens : (pTok + cTok);
+                            uExact = true;
+                        } else {
+                            pTok = com.helper.app.core.log.PromptAuditStore.estimateTokens(assembled.systemText, upPrompt, hist);
+                            cTok = com.helper.app.core.log.PromptAuditStore.estimateTextTokens(answer);
+                            tTok = pTok + cTok;
+                        }
+                        if (configStore.prefBoolean("promptHistoryOn", false)) {
+                            promptAudit.updateLastTokens(sessionId, pTok, cTok, tTok, uExact);
+                        }
+                    }
+                    JSONObject done = new JSONObject();
+                    try {
+                        done.put("answer", answer).put("elapsedMs", elapsedMs)
+                            .put("promptTokens", pTok).put("completionTokens", cTok)
+                            .put("totalTokens", tTok).put("usageExact", uExact);
+                        synchronized (store) {
+                            if (!failed) {
+                                store.appendMessage(id, sessionId, "assistant", answer, elapsedMs, jobToolTrace, pTok, cTok, tTok);
+                                maybeAutoTitleSession(id, sessionId, upPrompt);
+                            }
+                            JSONObject a2 = store.find(id);
+                            if (a2 != null) done.put("agent", publicAgent(a2));
+                        }
+                        if (jobToolTrace.length() > 0) done.put("toolCalls", jobToolTrace);
+                        if (hitWbs != null && hitWbs.length() > 0) done.put("hitWorldbooks", hitWbs);
+                        if (autoCompressedCount > 0) done.put("autoCompressedCount", autoCompressedCount);
+                    } catch (JSONException ignored) {}
+
+                    boolean hasViewer = job.hasActiveListener();
+                    job.finish(done, failed);
+                    BackgroundHost bh = backgroundHost;
+                    if (bh != null) {
+                        boolean notifyOn = configStore.prefBoolean("replyNotifyOn", true);
+                        String preview = answer == null ? "" : answer.replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ").trim();
+                        try { bh.onReplyFinished(id, agentName, preview, failed, notifyOn, hasViewer); } catch (Throwable ignored) {}
+                    }
+                } catch (Throwable ex) {
+                    logger.error("GATEWAY", "Background chat job error", ex);
+                    JSONObject errDone = new JSONObject();
+                    try { errDone.put("answer", "生成出错：" + ex.getMessage()).put("elapsedMs", 0); } catch (JSONException ignored) {}
+                    job.finish(errDone, true);
+                } finally {
+                    notifyActiveJobsChanged();
                 }
-                JSONObject a2 = store.find(id);
-                if (a2 != null) done.put("agent", publicAgent(a2));
             }
-            if (toolTrace.length() > 0) done.put("toolCalls", toolTrace);
-            if (this.lastHitWorldbooks != null && this.lastHitWorldbooks.length() > 0) done.put("hitWorldbooks", this.lastHitWorldbooks);
-            if (autoCompressedCount > 0) done.put("autoCompressedCount", autoCompressedCount);
-        } catch (JSONException ignored) {}
-        writeSseEvent(os, "done", done);
+        }, "helper-chat-" + id);
+        job.workerThread = worker;
+        worker.start();
+
+        awaitStreamListener(job, os);
     }
 
     /** 首轮对话自动生成简洁会话标题（仅当会话仍为默认名称时触发）。 */
@@ -1416,6 +1689,43 @@ public final class LocalGateway {
             JSONArray tbls = d.optJSONArray("tables");
             if (tbls == null) return err(400, "tables required");
             memoryTableStore.setTables(id, sid, tbls);
+            return okJson();
+        }
+        if (rest.endsWith("/active_task")) {
+            if (!"GET".equals(method)) return err(405, "method not allowed");
+            String id = rest.substring(0, rest.length() - "/active_task".length());
+            String sid = query.containsKey("sessionId") ? query.get("sessionId") : "";
+            ChatJob job = findChatJob(id, sid);
+            JSONObject out = new JSONObject();
+            try {
+                out.put("ok", true);
+                if (job != null) {
+                    JSONObject snap = job.toSnapshotJson();
+                    java.util.Iterator<String> it = snap.keys();
+                    while (it.hasNext()) {
+                        String k = it.next();
+                        out.put(k, snap.opt(k));
+                    }
+                } else {
+                    out.put("active", false).put("status", "idle");
+                }
+                JSONArray runningKeys = new JSONArray();
+                for (ChatJob j : chatJobs.values()) {
+                    if (j != null && "running".equals(j.status)) {
+                        runningKeys.put(j.agentId + "::" + j.sessionId);
+                    }
+                }
+                out.put("runningJobs", runningKeys);
+            } catch (JSONException ignored) {}
+            return json(200, out);
+        }
+        if (rest.endsWith("/cancel_task")) {
+            if (!"POST".equals(method)) return err(405, "method not allowed");
+            String id = rest.substring(0, rest.length() - "/cancel_task".length());
+            JSONObject d = parse(body);
+            String sid = d == null ? "" : d.optString("sessionId", "");
+            ChatJob job = findChatJob(id, sid);
+            if (job != null) job.requestCancel();
             return okJson();
         }
         if (rest.endsWith("/chat")) {

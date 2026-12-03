@@ -423,6 +423,8 @@ let editingPresetHelperVars = {};
 let wbAlwaysOn = true;
 let wbEnabledOn = true;
 
+let _resolveRoleResourcesReady = null;
+window.__roleResourcesReady = new Promise(resolve => { _resolveRoleResourcesReady = resolve; });
 async function loadRoleResources() {
   try {
     const [r1, r2] = await Promise.all([fetch(API + '/worldbooks'), fetch(API + '/presets')]);
@@ -436,6 +438,7 @@ async function loadRoleResources() {
       mountTavernHelperScripts();
     }
   } catch (e) {}
+  if (_resolveRoleResourcesReady) { _resolveRoleResourcesReady(true); _resolveRoleResourcesReady = null; }
 }
 
 // 5) SillyTavern 酒馆角色卡（PNG tEXt/chara + JSON V1/V2）纯前端解析导入 (#16 / #18)
