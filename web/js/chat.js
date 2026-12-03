@@ -1820,15 +1820,22 @@ function putDevPref(k, v) {
 }
 $('aboutVersion').style.cursor = 'pointer';
 $('aboutVersion').addEventListener('click', () => {
+  if (testMode && devUnlocked) {
+    if (typeof showToast === 'function') showToast('测试模式已开启');
+    return;
+  }
   const now = Date.now();
-  if (now - devTapLast > 1500) devTapCount = 0;   // 停顿超 1.5s 重新计数
+  if (now - devTapLast > 2000) devTapCount = 0;
   devTapLast = now;
   devTapCount += 1;
-  if (devTapCount >= 7) {
+  const remain = 7 - devTapCount;
+  if (remain > 0) {
+    if (typeof showToast === 'function') showToast('再点击 ' + remain + ' 次开启测试模式');
+  } else {
     devTapCount = 0;
-    if (!testMode) { testMode = true; putDevPref('testMode', true); }  // 点满 7 次默认开启测试模式
+    if (!testMode) { testMode = true; putDevPref('testMode', true); }
     applyTestModeUI();
-    // v1.1.28 #4：取消「测试模式已开启」提示——它不会自动消失，反而一直占着状态栏
+    if (typeof showToast === 'function') showToast('已开启测试模式');
   }
 });
 $('devModeSwitch').addEventListener('click', () => {

@@ -587,16 +587,45 @@ function renderEjsTemplate(src, extraCtx, _depth) {
       });
       return hits.join('\n');
     };
+    const delvar = function(k) {
+      const key = String(k || '').trim();
+      if (!key) return false;
+      if (key.indexOf('.') < 0) { delete currentSessionVars[key]; }
+      else {
+        const ps = key.split('.'); let cur = currentSessionVars;
+        for (let i = 0; i < ps.length - 1; i++) { if (!cur || typeof cur !== 'object') return false; cur = cur[ps[i]]; }
+        if (cur && typeof cur === 'object') delete cur[ps[ps.length - 1]];
+      }
+      saveSessionVars(currentSessionVars, true);
+      return true;
+    };
+    const addvar = function(k, v) {
+      const cur = getvar(k, { defaults: '' });
+      if (Array.isArray(cur)) { cur.push(v); return setvar(k, cur); }
+      return setvar(k, String(cur) + String(v !== undefined ? v : ''));
+    };
+    const getchatbook = function() {
+      const p = (typeof worldbooks !== 'undefined' && Array.isArray(worldbooks)) ? worldbooks.find(w => w && a && w.boundAgentId === a.id) : null;
+      return p ? p.name : '';
+    };
+    const getallwi = function() { return getwi('', ''); };
+    const _macros = {};
+    const define = function(name, fn) { _macros[String(name || '')] = fn; return ''; };
+    const match = function(str, pat) {
+      try { const re = pat instanceof RegExp ? pat : new RegExp(String(pat || '')); return re.test(String(str || '')); } catch (e) { return false; }
+    };
     const ctx = Object.assign({
       variables: currentSessionVars,
-      getvar, setvar, incvar, decvar, getwi,
+      getvar, setvar, incvar, decvar, delvar, addvar, getwi, getchatbook, getallwi, define, match,
       getchar: function() { return charName; },
       getuser: function() { return userName; },
       char: charName,
       user: userName,
       _: window._ || {},
-      lastUserMessage: (extraCtx && extraCtx.lastUserMessage) || ''
-    }, extraCtx || {});
+      lastUserMessage: (extraCtx && extraCtx.lastUserMessage) || '',
+      lastCharMessage: (a && a.firstMes) || '',
+      chat_history: []
+    }, _macros, extraCtx || {});
     if (window.ejs && typeof window.ejs.render === 'function') {
       return window.ejs.render(raw, ctx, { context: ctx });
     }
@@ -1185,17 +1214,35 @@ function getHostTavernHelperApi() {
   };
   window.TavernHelper = api;
   window.Mvu = { getAllVariables: api.getAllVariables };
+  if (!window.extension_settings || typeof window.extension_settings !== 'object') {
+    try {
+      const savedExt = localStorage.getItem('helper_st_ext_settings');
+      window.extension_settings = savedExt ? JSON.parse(savedExt) : {};
+    } catch (e) { window.extension_settings = {}; }
+  }
+  const saveExtSettings = function() {
+    try { localStorage.setItem('helper_st_ext_settings', JSON.stringify(window.extension_settings || {})); } catch (e) {}
+  };
+  if (!window.chat_metadata || typeof window.chat_metadata !== 'object') window.chat_metadata = {};
   window.SillyTavern = {
     getContext: function() {
       return {
         name1: '用户',
         name2: charName,
         chat: api.getChatMessages(),
+        chatMetadata: window.chat_metadata,
+        characters: [{ name: charName, data: { name: charName, extensions: {} } }],
+        characterId: 0,
         variables: cloneV(),
+        extensionSettings: window.extension_settings,
+        saveSettingsDebounced: saveExtSettings,
+        saveMetadata: function() { return Promise.resolve(); },
+        saveChat: function() { return Promise.resolve(); },
         executeSlashCommandsWithOptions: execHostSlashCommands,
         executeSlashCommands: execHostSlashCommands,
         triggerSlash: execHostSlashCommands,
         registerMacro: function() {},
+        eventTypes: window.tavern_events || {},
         eventSource: { on: api.eventOn, once: api.eventOnce, emit: api.eventEmit, removeListener: api.eventRemoveListener }
       };
     }
@@ -1468,6 +1515,7 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
     'if(typeof ResizeObserver!=="undefined"){try{new ResizeObserver(sendH).observe(document.documentElement);}catch(e){}}' +
     'if(typeof MutationObserver!=="undefined"){try{new MutationObserver(sendH).observe(document.documentElement,{childList:true,subtree:true,attributes:true});}catch(e){}}' +
     'setInterval(sendH,900);' +
+    (isDailyPreview ? '(function(){var _sc=1,_d0=0,_s0=1;function dist(ts){var dx=ts[0].clientX-ts[1].clientX,dy=ts[0].clientY-ts[1].clientY;return Math.sqrt(dx*dx+dy*dy);}document.addEventListener("touchstart",function(e){if(e.touches&&e.touches.length===2){_d0=dist(e.touches);_s0=_sc;}},{passive:true});document.addEventListener("touchmove",function(e){if(e.touches&&e.touches.length===2&&_d0>10){e.preventDefault();var r=dist(e.touches)/_d0;_sc=Math.max(0.5,Math.min(4.0,_s0*r));document.body.style.transformOrigin="0 0";document.body.style.transform="scale("+_sc+")";}},{passive:false});})();' : '') +
     'function dispatchChat(txt){if(!txt)return;try{window.parent.postMessage({type:"helper_iframe_send",text:String(txt)},"*");}catch(e){}}' +
     'function dispatchSwipe(idx,txt){try{window.parent.postMessage({type:"helper_swipe_greeting",index:idx,text:txt},"*");}catch(e){}}' +
     'function syncVars(rep){try{window.parent.postMessage({type:"helper_vars_set",vars:_vars,replace:!!rep},"*");}catch(e){}}' +
@@ -1482,7 +1530,9 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
     'var _reSend=new RegExp("^/send\\\\s+","i");var _reSwipe=new RegExp("^/swipes?\\\\s+(\\\\d+)","i");' +
     'function runSlash(cmd){try{if(window.parent&&typeof window.parent.executeSlashCommandsWithOptions==="function")return window.parent.executeSlashCommandsWithOptions(cmd);}catch(e){}var c=String(cmd||"").trim();if(_reSend.test(c))dispatchChat(c.replace(_reSend,""));else if(_reSwipe.test(c)){var m=c.match(_reSwipe);if(m)dispatchSwipe(parseInt(m[1],10),null);}else if(c&&c[0]!=="/")dispatchChat(c);return Promise.resolve("");}' +
     'window.triggerSlash=runSlash;window.triggerSlashWithResult=runSlash;window.executeSlashCommandsWithOptions=runSlash;window.executeSlashCommands=runSlash;window.STscript=runSlash;' +
-    'window.SillyTavern={getContext:function(){return {name1:"用户",name2:' + JSON.stringify(charName) + ',chat:[],variables:_vars,executeSlashCommandsWithOptions:runSlash,executeSlashCommands:runSlash,triggerSlash:runSlash};}};' +
+    'var _extSet=(function(){try{if(window.parent&&window.parent.extension_settings)return window.parent.extension_settings;}catch(e){}return {};})();' +
+    'window.extension_settings=_extSet;' +
+    'window.SillyTavern={getContext:function(){return {name1:"用户",name2:' + JSON.stringify(charName) + ',chat:[],chatMetadata:{},characters:[{name:' + JSON.stringify(charName) + ',data:{extensions:{}}}],characterId:0,variables:_vars,extensionSettings:_extSet,saveSettingsDebounced:function(){try{if(window.parent&&window.parent.SillyTavern)window.parent.SillyTavern.getContext().saveSettingsDebounced();}catch(e){}},saveMetadata:function(){return Promise.resolve();},saveChat:function(){return Promise.resolve();},executeSlashCommandsWithOptions:runSlash,executeSlashCommands:runSlash,triggerSlash:runSlash,registerMacro:function(){},eventTypes:window.tavern_events,eventSource:{on:window.eventOn,once:window.eventOn,emit:window.eventEmit,removeListener:function(){}}};}};' +
     'var TH={' +
       'triggerSlash:runSlash,triggerSlashWithResult:runSlash,executeSlashCommandsWithOptions:runSlash,executeSlashCommands:runSlash,STscript:runSlash,' +
       'sendMessage:dispatchChat,' +
@@ -1524,7 +1574,7 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
     'window.getVariables=TH.getVariables;window.getAllVariables=TH.getAllVariables;window.replaceVariables=TH.replaceVariables;window.insertOrAssignVariables=TH.insertOrAssignVariables;window.updateVariablesWith=TH.updateVariablesWith;window.getChatMessages=TH.getChatMessages;window.getLastMessageId=TH.getLastMessageId;window.getCurrentMessageId=TH.getCurrentMessageId;window.setChatMessage=TH.setChatMessage;window.setChatMessages=TH.setChatMessages;' +
     '})();<\/script>';
   if (isSvg && !/<html/i.test(raw)) {
-    return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=0.5,maximum-scale=5.0,user-scalable=yes">' +
       baseCss + bridge + '</head><body>' + raw + '</body></html>';
   }
   if (/<html/i.test(raw) || /<!doctype/i.test(raw)) {
@@ -1533,7 +1583,7 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
     if (/<body[^>]*>/i.test(raw)) return raw.replace(/<body[^>]*>/i, m => baseCss + bridge + m);
     return baseCss + bridge + raw;
   }
-  return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=0.5,maximum-scale=5.0,user-scalable=yes">' +
     baseCss + bridge + '</head><body>' + raw + '</body></html>';
 }
 let _curDailyPreview = { code: '', lang: 'html' };
@@ -1681,8 +1731,10 @@ function renderSafeMarkdown(raw) {
       const opsHtml = blk.previewable
         ? ('<div class="md-pre-ops"><button type="button" class="md-pv-btn" data-daily-pv="' + i + '">▶ 预览</button>' + copyBtn + '</div>')
         : ('<div class="md-pre-ops">' + copyBtn + '</div>');
+      const pvFid = blk.previewable ? ('ipv_' + (++_liveFrameSeq)) : '';
+      blk.pvFid = pvFid;
       const inlinePvHtml = blk.previewable
-        ? '<div class="md-inline-pv" style="display:none"><iframe class="md-inline-pv-frame" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups" referrerpolicy="no-referrer"></iframe></div>'
+        ? '<div class="md-inline-pv" style="display:none"><iframe class="md-inline-pv-frame" data-fid="' + pvFid + '" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups" referrerpolicy="no-referrer"></iframe></div>'
         : '';
       const codeHtml = '<div class="md-pre-wrap"><div class="md-pre-bar"><span class="md-lang">' + escHtml(blk.lang) + '</span>' + opsHtml + '</div><pre class="md-pre">' + escHtml(blk.code) + '</pre>' + inlinePvHtml + '</div>';
       out = out.replace('@@CODEBLOCK_' + i + '@@', codeHtml);
@@ -1726,22 +1778,28 @@ function setBubbleText(d, text) {
           fr.srcdoc = buildLiveSrcDoc(blk.code, blk.lang, blk.fid || '', false);
         }
       });
+      const _askedCodeOnly = (function() {
+        try {
+          let prev = d.previousElementSibling;
+          while (prev && !(prev.className && prev.className.indexOf('me') >= 0)) prev = prev.previousElementSibling;
+          const ut = prev ? String(prev.textContent || '') : '';
+          return /只输出代码|只要代码|纯代码|不要预览|别预览|直接输出代码|只给代码|仅输出代码|code\s*only|no\s*preview/i.test(ut);
+        } catch (e) { return false; }
+      })();
       d.querySelectorAll('[data-daily-pv]').forEach(btn => {
-        btn.addEventListener('click', ev => {
-          ev.stopPropagation();
-          const idx = parseInt(btn.getAttribute('data-daily-pv'), 10);
-          const blk = r.blocks[idx];
-          const wrap = btn.closest('.md-pre-wrap');
-          if (!blk || !wrap) return;
-          const preEl = wrap.querySelector('pre.md-pre');
-          const pvBox = wrap.querySelector('.md-inline-pv');
-          const pvFrame = pvBox ? pvBox.querySelector('iframe.md-inline-pv-frame') : null;
-          const rightBtn = wrap.querySelector('.md-copy-btn');
-          if (!preEl || !pvBox || !pvFrame) return;
-          const toPreview = pvBox.style.display === 'none';
+        const idx = parseInt(btn.getAttribute('data-daily-pv'), 10);
+        const blk = r.blocks[idx];
+        const wrap = btn.closest('.md-pre-wrap');
+        if (!blk || !wrap) return;
+        const preEl = wrap.querySelector('pre.md-pre');
+        const pvBox = wrap.querySelector('.md-inline-pv');
+        const pvFrame = pvBox ? pvBox.querySelector('iframe.md-inline-pv-frame') : null;
+        const rightBtn = wrap.querySelector('.md-copy-btn');
+        if (!preEl || !pvBox || !pvFrame) return;
+        const setPreviewMode = (toPreview) => {
           if (toPreview) {
             if (!pvFrame.getAttribute('data-loaded')) {
-              pvFrame.srcdoc = buildLiveSrcDoc(blk.code, blk.lang, 'inline_pv_' + idx, true);
+              pvFrame.srcdoc = buildLiveSrcDoc(blk.code, blk.lang, blk.pvFid || ('ipv_' + idx), false);
               pvFrame.setAttribute('data-loaded', '1');
             }
             preEl.style.display = 'none';
@@ -1760,7 +1818,13 @@ function setBubbleText(d, text) {
               rightBtn.innerHTML = COPY_ICON_SVG + '<span>复制</span>';
             }
           }
+        };
+        btn.addEventListener('click', ev => {
+          ev.stopPropagation();
+          setPreviewMode(pvBox.style.display === 'none');
         });
+        // 默认直接预览展示；仅当用户明确强调只输出代码时默认展示代码页（两者随时可互切）
+        if (!_askedCodeOnly) setPreviewMode(true);
       });
       d.querySelectorAll('[data-live-toggle]').forEach(btn => {
         btn.addEventListener('click', ev => {
@@ -2310,12 +2374,17 @@ async function dropDrag(aid) {   // 拖入红色垃圾桶 = 二次确认后才�
   }
   vibrate(45);
   playTrashSound();
+  const boundWbs = (typeof worldbooks !== 'undefined' && Array.isArray(worldbooks))
+    ? worldbooks.filter(w => w && w.boundAgentId === aid)
+    : [];
+  const delName = a.name || '角色卡';
   try {
     await fetch(API + '/agents/' + aid, { method: 'DELETE' });
     if (currentId === aid) currentId = null;
     await loadAgents();
-    if (typeof loadRoleResources === 'function') loadRoleResources();
+    if (typeof loadRoleResources === 'function') await loadRoleResources();
     if (!agents.length) { showEmpty(); stopDragMode(); }
+    notifyDeletedAgentWithWorldbooks(delName, boundWbs);
   } catch (e) { setStatus('删除失败', 'err'); }
 }
 function bindAgentDrag(d, a) {   // 长按拖拽：进入抖动模式时不主动弹出卡片锁定手指，仅在手指真正拖动时才跟手显现
@@ -2853,3 +2922,14 @@ if ($('tavernDiagClearBtn')) $('tavernDiagClearBtn').addEventListener('click', (
   window.__tavernDiagLogs = [];
   if ($('tavernDiagPre')) $('tavernDiagPre').textContent = '暂无脚本诊断记录';
 });
+
+function notifyDeletedAgentWithWorldbooks(delName, boundWbs) {
+  if (typeof showToast !== 'function') return;
+  showToast('已删除角色卡「' + (delName || '角色卡') + '」');
+  if (Array.isArray(boundWbs) && boundWbs.length > 0) {
+    const wbMsg = boundWbs.length === 1
+      ? ('已删除绑定的世界书「' + (boundWbs[0].name || '未命名') + '」')
+      : ('已删除绑定的世界书（' + boundWbs.length + ' 本）');
+    setTimeout(() => { showToast(wbMsg); }, 1700);
+  }
+}

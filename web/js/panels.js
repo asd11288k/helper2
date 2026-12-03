@@ -628,14 +628,8 @@ function renderRoleCardManager() {
       await fetch(API + '/agents/' + a.id, { method: 'DELETE' });
       if (currentId === a.id) currentId = null;
       await loadAgents(); if (typeof loadRoleResources === 'function') await loadRoleResources(); renderRoleCardManager();
-      if (typeof showToast === 'function') {
-        showToast('已删除角色卡「' + delName + '」');
-        if (boundWbs.length > 0) {
-          const wbMsg = boundWbs.length === 1
-            ? ('已同步删除绑定的世界书「' + (boundWbs[0].name || '未命名') + '」')
-            : ('已同步删除绑定的世界书（' + boundWbs.length + ' 本）');
-          setTimeout(() => { showToast(wbMsg); }, 1700);
-        }
+      if (typeof notifyDeletedAgentWithWorldbooks === 'function') {
+        notifyDeletedAgentWithWorldbooks(delName, boundWbs);
       }
     });
     foot.appendChild(bEd); foot.appendChild(bDel);
