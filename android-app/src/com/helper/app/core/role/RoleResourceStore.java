@@ -216,7 +216,12 @@ public final class RoleResourceStore {
     }
 
     private static String normalizePos(String pos) {
-        if ("after_sys".equals(pos) || "before_char".equals(pos) || "after_char".equals(pos) || "at_depth".equals(pos)) return pos;
+        if (pos == null) return "after_char";
+        String p = pos.trim().toLowerCase();
+        if ("after_sys".equals(p) || "before_char".equals(p) || "after_char".equals(p) || "at_depth".equals(p)) return p;
+        if ("before_character_definition".equals(p) || "before_char_defs".equals(p) || "before".equals(p)) return "before_char";
+        if ("after_character_definition".equals(p) || "after_char_defs".equals(p) || "after".equals(p)) return "after_char";
+        if ("in_chat".equals(p) || "depth".equals(p)) return "at_depth";
         return "after_char";
     }
 

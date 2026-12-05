@@ -305,9 +305,25 @@ function renderAnswerInto(bubble, parsed, progress, toolCalls, thinkOpts) {
   let thinkBox = bubble.querySelector('.think');
   let toolsBox = bubble.querySelector('.tools');
   let ansBox = bubble.querySelector('.ans');
-  if (!thinkBox) { thinkBox = document.createElement('div'); thinkBox.className = 'think'; bubble.appendChild(thinkBox); }
-  if (!toolsBox) { toolsBox = document.createElement('div'); toolsBox.className = 'tools'; bubble.appendChild(toolsBox); }
-  if (!ansBox) { ansBox = document.createElement('span'); ansBox.className = 'ans'; bubble.appendChild(ansBox); }
+  if (!thinkBox) {
+    thinkBox = document.createElement('div');
+    thinkBox.className = 'think';
+    if (bubble.firstChild) bubble.insertBefore(thinkBox, bubble.firstChild);
+    else bubble.appendChild(thinkBox);
+  } else if (bubble.firstChild !== thinkBox) {
+    bubble.insertBefore(thinkBox, bubble.firstChild);
+  }
+  if (!toolsBox) {
+    toolsBox = document.createElement('div');
+    toolsBox.className = 'tools';
+    if (thinkBox.nextSibling) bubble.insertBefore(toolsBox, thinkBox.nextSibling);
+    else bubble.appendChild(toolsBox);
+  }
+  if (!ansBox) {
+    ansBox = document.createElement('span');
+    ansBox.className = 'ans';
+    bubble.appendChild(ansBox);
+  }
   if (parsed.think) {
     thinkBox.style.display = 'block';
     const wasOpen = (thinkOpts && thinkOpts.open !== undefined) ? !!thinkOpts.open
@@ -1283,11 +1299,16 @@ function getHostTavernHelperApi() {
       const mapEntry = (en, idx) => {
         const keys = (en && en.strategy && Array.isArray(en.strategy.keys)) ? en.strategy.keys.join(', ')
           : (Array.isArray(en && en.keys) ? en.keys.join(', ') : String((en && en.keywords) || ''));
-        const alwaysOn = (en && en.strategy && en.strategy.type) ? (en.strategy.type === 'constant')
-          : (en && en.type ? (en.type === 'constant') : (en && en.constant !== undefined ? !!en.constant : true));
-        const pos = (en && en.position && typeof en.position === 'object') ? (en.position.type || 'after_char') : (en && en.position ? String(en.position) : 'after_char');
+        const alwaysOn = (en && en.alwaysOn !== undefined) ? !!en.alwaysOn
+          : ((en && en.strategy && en.strategy.type) ? (en.strategy.type === 'constant')
+          : (en && en.type ? (en.type === 'constant') : (en && en.constant !== undefined ? !!en.constant : true)));
+        const rawPos = (en && en.position && typeof en.position === 'object') ? (en.position.type || 'after_char') : (en && en.position ? String(en.position) : 'after_char');
+        const posLow = rawPos.trim().toLowerCase();
+        const pos = (posLow === 'before_character_definition' || posLow === 'before_char_defs' || posLow === 'before') ? 'before_char'
+          : ((posLow === 'after_character_definition' || posLow === 'after_char_defs' || posLow === 'after') ? 'after_char'
+          : ((posLow === 'in_chat' || posLow === 'depth') ? 'at_depth' : posLow));
         return {
-          id: (en && en.uid !== undefined) ? String(en.uid) : ('e_' + Date.now() + '_' + idx),
+          id: (en && en.id) ? String(en.id) : ((en && en.uid !== undefined) ? String(en.uid) : ('e_' + Date.now() + '_' + idx)),
           title: String((en && (en.name || en.comment || en.title)) || ('条目 ' + (idx + 1))),
           keywords: keys,
           alwaysOn: alwaysOn,
@@ -1329,7 +1350,11 @@ function getHostTavernHelperApi() {
           });
         }
         if (typeof loadRoleResources === 'function') await loadRoleResources();
-        if (typeof showToast === 'function') showToast('已自动创建世界书「' + name + '」');
+        if (typeof showToast === 'function' && entries.length > 0) {
+          if (window.__wbToastTimer) clearTimeout(window.__wbToastTimer);
+          const _wbN = name, _wbC = entries.length;
+          window.__wbToastTimer = setTimeout(() => { showToast('已更新世界书「' + _wbN + '」（' + _wbC + ' 条）'); }, 350);
+        }
         pushTavernDiag('worldbook', '创建/更新世界书: ' + name + ' (' + entries.length + ' 条)');
         return true;
       } catch (e) {
@@ -1344,7 +1369,15 @@ function getHostTavernHelperApi() {
       const name = String(bookName || '').trim() || (charName + ' · 开局人物设定');
       const existing = (typeof worldbooks !== 'undefined' && Array.isArray(worldbooks)) ? worldbooks.find(w => w && w.name === name) : null;
       const curList = (existing && Array.isArray(existing.entries)) ? existing.entries.slice() : [];
-      const merged = curList.concat(Array.isArray(newEntries) ? newEntries : []);
+      const incoming = Array.isArray(newEntries) ? newEntries : [];
+      const merged = curList.slice();
+      incoming.forEach(en => {
+        if (!en) return;
+        const t = String(en.name || en.comment || en.title || '').trim();
+        const dupIdx = t ? merged.findIndex(x => x && String(x.title || x.name || x.comment || '').trim() === t) : -1;
+        if (dupIdx >= 0) merged[dupIdx] = en;
+        else merged.push(en);
+      });
       return api.createWorldbook(name, merged);
     },
     getLorebooks: function() { return Promise.resolve(api.getWorldbookNames()); },
@@ -1921,12 +1954,19 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
     'var _vars=' + initVarsJson + ';' +
     'var _ev={};' +
     'var _lastH=0;' +
-    'function unlockTree(){try{var all=document.querySelectorAll("body, body *");for(var i=0;i<all.length;i++){var el=all[i];var cs=getComputedStyle(el);if((cs.overflowY==="auto"||cs.overflowY==="scroll"||cs.overflowY==="hidden")&&el.scrollHeight>el.clientHeight+10&&el.clientHeight>=60){el.style.height="auto";el.style.maxHeight="none";el.style.overflowY="visible";}}}catch(e){}}' +
-    'function calcH(){try{var b=document.body;if(!b)return 0;if(' + (_isFullscreenStage ? 'true' : 'false') + '){var act=b.querySelector(".screen.active");if(act){return Math.max(' + String(_vhBase) + ',Math.ceil((act.offsetHeight||act.scrollHeight||0)+44));}return ' + String(_vhBase) + ';}var h=Math.max(b.scrollHeight||0,b.offsetHeight||0);var ch=b.children;for(var i=0;i<ch.length;i++){var el=ch[i];var cs=getComputedStyle(el);if(cs.display==="none"||cs.visibility==="hidden"||cs.opacity==="0")continue;var r=el.getBoundingClientRect();if(r&&r.height>0&&r.bottom>h)h=Math.ceil(r.bottom);}return h;}catch(e){return 0;}}' +
-    'var _shT=null;function sendH(){if(' + (isDailyPreview ? 'true' : 'false') + ')return;if(_shT)clearTimeout(_shT);_shT=setTimeout(function(){var h=calcH();if(h>0&&Math.abs(h-_lastH)>14&&window.parent){_lastH=h;window.parent.postMessage({type:"helper_iframe_resize",id:fid,height:h},"*");}},140);}' +
-    'window.addEventListener("load",function(){unlockTree();sendH();setTimeout(sendH,250);setTimeout(sendH,750);});' +
-    'if(typeof ResizeObserver!=="undefined"){try{new ResizeObserver(sendH).observe(document.body||document.documentElement);}catch(e){}}' +
-    'if(typeof MutationObserver!=="undefined"){try{new MutationObserver(function(muts){for(var i=0;i<muts.length;i++){var t=muts[i].target;if(t&&t.closest&&t.closest("#background-particles,.particle"))continue;sendH();break;}}).observe(document.body||document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["class","open","hidden"]});}catch(e){}}' +
+    'var _isFs=' + (_isFullscreenStage ? 'true' : 'false') + ';' +
+    'function unlockTree(){if(_isFs)return;try{var all=document.querySelectorAll("body, body *");for(var i=0;i<all.length;i++){var el=all[i];var cs=getComputedStyle(el);if((cs.overflowY==="auto"||cs.overflowY==="scroll")&&el.scrollHeight>el.clientHeight+10&&el.clientHeight>=60){el.style.height="auto";el.style.maxHeight="none";el.style.overflowY="visible";}}}catch(e){}}' +
+    'function calcH(){try{var b=document.body;if(!b)return 0;if(_isFs){return ' + String(_vhBase) + ';}var h=0;var ch=b.children;for(var i=0;i<ch.length;i++){var el=ch[i];var tn=el.tagName;if(tn==="SCRIPT"||tn==="STYLE"||tn==="LINK")continue;var cs=getComputedStyle(el);if(cs.display==="none"||cs.visibility==="hidden"||cs.opacity==="0")continue;var r=el.getBoundingClientRect();var mb=parseFloat(cs.marginBottom)||0;if(r&&r.height>0){var bot=Math.ceil(r.bottom+mb);if(bot>h)h=bot;}}if(h<=0)h=Math.max(b.scrollHeight||0,b.offsetHeight||0);return h;}catch(e){return 0;}}' +
+    'var _shT=null;function sendH(force){if(' + (isDailyPreview ? 'true' : 'false') + ')return;if(_shT)clearTimeout(_shT);_shT=setTimeout(function(){var h=calcH();if(h>0&&(force||Math.abs(h-_lastH)>4)&&window.parent){_lastH=h;window.parent.postMessage({type:"helper_iframe_resize",id:fid,height:h},"*");}},90);}' +
+    'document.addEventListener("DOMContentLoaded",function(){unlockTree();sendH(true);});' +
+    'setTimeout(function(){unlockTree();sendH(true);},60);' +
+    'window.addEventListener("load",function(){unlockTree();sendH(true);if(!_isFs){setTimeout(function(){sendH(false);},260);setTimeout(function(){sendH(false);},650);}});' +
+    'if(!_isFs){' +
+      'document.addEventListener("click",function(){setTimeout(function(){sendH(true);},120);setTimeout(function(){sendH(true);},340);setTimeout(function(){sendH(true);},600);},true);' +
+      'document.addEventListener("transitionend",function(){sendH(true);},true);' +
+      'if(typeof ResizeObserver!=="undefined"){try{new ResizeObserver(function(){sendH(false);}).observe(document.body||document.documentElement);}catch(e){}}' +
+      'if(typeof MutationObserver!=="undefined"){try{new MutationObserver(function(muts){for(var i=0;i<muts.length;i++){var t=muts[i].target;if(t&&t.closest&&t.closest("#background-particles,.particle"))continue;sendH(false);break;}}).observe(document.body||document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["class","open","hidden","style"]});}catch(e){}}' +
+    '}' +
     (isDailyPreview ? '(function(){var sc=1,tx=0,ty=0,d0=0,s0=1,tx0=0,ty0=0,mx0=0,my0=0,panning=false,px0=0,py0=0;function dist(ts){var dx=ts[0].clientX-ts[1].clientX,dy=ts[0].clientY-ts[1].clientY;return Math.sqrt(dx*dx+dy*dy);}function mid(ts){return {x:(ts[0].clientX+ts[1].clientX)/2,y:(ts[0].clientY+ts[1].clientY)/2};}function apply(){if(sc<=1.01){sc=1;tx=0;ty=0;document.body.style.transform="";document.body.style.transformOrigin="";return;}document.body.style.transformOrigin="0 0";document.body.style.transform="translate3d("+tx.toFixed(1)+"px,"+ty.toFixed(1)+"px,0) scale("+sc.toFixed(3)+")";}window.addEventListener("message",function(ev){if(ev&&ev.data&&ev.data.type==="helper_zoom_reset"){sc=1;tx=0;ty=0;apply();}});document.addEventListener("touchstart",function(e){if(!e.touches)return;if(e.touches.length===2){panning=false;d0=dist(e.touches);s0=sc;tx0=tx;ty0=ty;var m=mid(e.touches);mx0=m.x;my0=m.y;}else if(e.touches.length===1&&sc>1.02){panning=true;px0=e.touches[0].clientX-tx;py0=e.touches[0].clientY-ty;}},{passive:true});document.addEventListener("touchmove",function(e){if(!e.touches)return;if(e.touches.length===2&&d0>10){e.preventDefault();var m=mid(e.touches);var ns=Math.max(1.0,Math.min(4.0,s0*(dist(e.touches)/d0)));var ratio=ns/s0;tx=m.x-(mx0-tx0)*ratio;ty=m.y-(my0-ty0)*ratio;sc=ns;apply();}else if(e.touches.length===1&&panning&&sc>1.02){e.preventDefault();tx=e.touches[0].clientX-px0;ty=e.touches[0].clientY-py0;apply();}},{passive:false});document.addEventListener("touchend",function(e){if(!e.touches||e.touches.length<2)d0=0;if(!e.touches||e.touches.length===0)panning=false;},{passive:true});})();' : '') +
     'function dispatchChat(txt){if(!txt)return;try{window.parent.postMessage({type:"helper_iframe_send",text:String(txt)},"*");}catch(e){}}' +
     'function dispatchSwipe(idx,txt){try{window.parent.postMessage({type:"helper_swipe_greeting",index:idx,text:txt},"*");}catch(e){}}' +
@@ -2032,8 +2072,17 @@ if (typeof window !== 'undefined' && window.addEventListener) {
     if (d.type === 'helper_iframe_resize' && d.id && d.height) {
       const fr = document.querySelector('iframe.md-live-frame[data-fid="' + d.id + '"]');
       if (fr) {
-        const h = Math.max(40, Math.min(12000, Math.ceil(Number(d.height) || 360)));
+        const h = Math.max(40, Math.min(12000, Math.ceil(Number(d.height) || 64) + 6));
         fr.style.height = h + 'px';
+      }
+    } else if (d.type === 'resizeIframe' && ev && ev.source) {
+      const frames = document.querySelectorAll('iframe.md-live-frame');
+      for (let fi = 0; fi < frames.length; fi++) {
+        if (frames[fi].contentWindow === ev.source) {
+          const h = Math.max(40, Math.min(12000, Math.ceil(Number(d.height) || 64) + 6));
+          frames[fi].style.height = h + 'px';
+          break;
+        }
       }
     } else if (d.type === 'helper_iframe_send' && d.text) {
       const m = $('htmlPreviewModal'), f = $('htmlPreviewFrame');
@@ -2677,7 +2726,8 @@ async function checkAndResumeActiveTask(aid, sid, expectSeq) {
   } catch (e) {}
 }
 
-async function attachToActiveStream(aid, sid, startedAt) {
+async function attachToActiveStream(aid, sid, startedAt, retryCount) {
+  const attempt = Number(retryCount) || 0;
   if (_activeResumeAbort) { try { _activeResumeAbort.abort(); } catch (e) {} }
   const ac = (typeof AbortController !== 'undefined') ? new AbortController() : null;
   _activeResumeAbort = ac;
@@ -2688,12 +2738,24 @@ async function attachToActiveStream(aid, sid, startedAt) {
     sendBtn.classList.add('cancel');
     sendBtn.disabled = false;
   }
-  const typing = document.createElement('div');
+  const existingResume = chatEl.querySelector('.msg.ai[data-resume-job="1"]');
+  const typing = existingResume || document.createElement('div');
   typing.className = 'msg ai streaming-bare';
-  typing.innerHTML = '<span class="ans">正在后台继续生成…</span>';
-  chatEl.appendChild(typing);
+  typing.setAttribute('data-resume-job', '1');
+  if (!existingResume) {
+    typing.innerHTML = '';
+    bindLongPress(typing);
+    chatEl.appendChild(typing);
+  }
   scrollBottom();
   let accThink = '', accText = '', gotDone = false;
+  const syncView = (thinkOpen) => {
+    const bodyShow = isCurrentTavernCard() ? filterStreamingTavernText(accText) : accText;
+    activeStreamThink = accThink;
+    activeStreamPartial = accText;
+    renderAnswerInto(typing, { think: accThink, body: bodyShow }, bodyShow, [], { open: !!thinkOpen });
+    scrollBottom();
+  };
   try {
     const sr = await fetch(API + '/agents/' + encodeURIComponent(aid) + '/active_stream?sessionId=' + encodeURIComponent(sid || ''), {
       method: 'GET', signal: ac ? ac.signal : undefined
@@ -2708,14 +2770,10 @@ async function attachToActiveStream(aid, sid, startedAt) {
       if (aid !== currentId) return;
       if (type === 'think') {
         accThink += (obj.text || '');
-        const bodyShow = isCurrentTavernCard() ? filterStreamingTavernText(accText) : accText;
-        renderAnswerInto(typing, { think: accThink, body: bodyShow }, bodyShow || '正在思考…', [], { open: true });
-        scrollBottom();
+        syncView(!accText);
       } else if (type === 'delta') {
         accText += (obj.text || '');
-        const bodyShow = isCurrentTavernCard() ? filterStreamingTavernText(accText) : accText;
-        renderAnswerInto(typing, { think: accThink, body: bodyShow }, bodyShow || '正在生成…', [], { open: false });
-        scrollBottom();
+        syncView(false);
       } else if (type === 'done') {
         gotDone = true;
       }
@@ -2740,17 +2798,43 @@ async function attachToActiveStream(aid, sid, startedAt) {
   } finally {
     if (_activeResumeAbort === ac) _activeResumeAbort = null;
   }
-  if (aid === currentId) {
+  if (aid !== currentId) return;
+  if (gotDone) {
     busy = false; isModelOutputting = false;
     if (sendBtn) {
       sendBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
       sendBtn.classList.remove('cancel');
     }
-    if (gotDone) {
-      try { await selectAgent(currentId, currentSessionId); } catch (e) {}
-    } else {
-      typing.remove();
+    try { await selectAgent(currentId, currentSessionId); } catch (e) {}
+    return;
+  }
+  // 如果 SSE 意外提前断掉，立刻补查 active_task：已跑完就刷落盘结果，还在跑就自动重连续流，绝不卡住！
+  try {
+    const chk = await fetch(API + '/agents/' + encodeURIComponent(aid) + '/active_task?sessionId=' + encodeURIComponent(sid || ''));
+    if (chk.ok) {
+      const d = await chk.json();
+      if (aid !== currentId) return;
+      if (d && d.active && attempt < 15) {
+        setTimeout(() => { if (currentId === aid) attachToActiveStream(aid, sid, startedAt, attempt + 1); }, 600);
+        return;
+      }
+      busy = false; isModelOutputting = false;
+      if (sendBtn) {
+        sendBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
+        sendBtn.classList.remove('cancel');
+      }
+      if (d && (d.status === 'done' || d.status === 'error')) {
+        await selectAgent(currentId, currentSessionId);
+      } else {
+        typing.remove();
+      }
+      return;
     }
+  } catch (e) {}
+  busy = false; isModelOutputting = false;
+  if (sendBtn) {
+    sendBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
+    sendBtn.classList.remove('cancel');
   }
 }
 

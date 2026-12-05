@@ -53,7 +53,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.6.8+20";
+    public static final String KERNEL_VERSION = "1.6.8+21";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 内置引擎架构能力手册。 */
@@ -667,13 +667,17 @@ public final class LocalGateway {
         String key = jobKey(agentId, sessionId);
         ChatJob job = chatJobs.get(key);
         if (job != null) return job;
-        if (sessionId == null || sessionId.length() == 0) {
-            String prefix = (agentId == null ? "" : agentId) + "::";
-            for (ChatJob j : chatJobs.values()) {
-                if (j != null && j.key.startsWith(prefix) && "running".equals(j.status)) return j;
+        String prefix = (agentId == null ? "" : agentId) + "::";
+        ChatJob latestDone = null;
+        long now = System.currentTimeMillis();
+        for (ChatJob j : chatJobs.values()) {
+            if (j == null || !j.key.startsWith(prefix)) continue;
+            if ("running".equals(j.status)) return j;
+            if (j.finishedAt > 0 && (now - j.finishedAt) < 120000L) {
+                if (latestDone == null || j.finishedAt > latestDone.finishedAt) latestDone = j;
             }
         }
-        return null;
+        return latestDone;
     }
 
     private int countRunningJobs() {
