@@ -354,11 +354,13 @@ function textToModels(text) {
 }
 async function saveChannel() {
   const name = $('chName').value.trim();
-  if (!name) { $('chHint').textContent = '请填写渠道名称'; return; }
+  if (!name) {
+    $('chHint').textContent = '请填写渠道名称';
+    if (typeof showToast === 'function') showToast('请先填写渠道名称');
+    return;
+  }
   const names = textToModels($('chModel').value);
   const model = names.length ? names[0] : '';
-  // v1.1.20 #6：以「模型名」文本框为唯一真相存 models，不再并入 candidateModels 勾选并集。
-  // 否则在文本框把模型1改成模型3后，候选里残留的模型1会被重新并回（表现为 1,2,3 而非 2,3）。
   const models = names;
   const payload = {
     name: name,
@@ -368,18 +370,32 @@ async function saveChannel() {
     model: model,
     models: models
   };
+  const btn = $('chSaveBtn');
+  if (btn && btn.disabled) return;
+  if (btn) btn.disabled = true;
   try {
-    const url = editingChannelId ? API + '/channels/' + editingChannelId : API + '/channels';
+    const url = editingChannelId ? (API + '/channels/' + encodeURIComponent(editingChannelId)) : (API + '/channels');
     const r = await fetch(url, {
       method: editingChannelId ? 'PUT' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
     const data = await r.json();
-    if (!r.ok || data.error) { $('chHint').textContent = '保存失败：' + (data.error || r.status); return; }
+    if (!r.ok || data.error) {
+      const msg = '保存失败：' + (data.error || r.status);
+      $('chHint').textContent = msg;
+      if (typeof showToast === 'function') showToast(msg);
+      return;
+    }
     closeChannelForm();
     await loadChannels();
-  } catch (e) { $('chHint').textContent = '保存失败：' + e.message; }
+  } catch (e) {
+    const msg = '保存失败：' + e.message;
+    $('chHint').textContent = msg;
+    if (typeof showToast === 'function') showToast(msg);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 /** ③ 拉取上游 /models；点「拉取模型」后弹出滑动列表（需求⑥）：搜索/全选/重置/多选。 */
 async function pullModels() {
@@ -395,7 +411,9 @@ async function pullModels() {
     const data = await r.json();
     if (!r.ok || data.error) { $('chHint').textContent = '拉取失败：' + (data.error || r.status); return; }
     pickerModels = data.models || [];
-    pickerSelected = candidateModels.slice();
+    const curTyped = textToModels($('chModel').value);
+    const seed = curTyped.length ? curTyped : candidateModels;
+    pickerSelected = seed.filter(m => pickerModels.indexOf(m) >= 0);
     $('mpTitle').textContent = '共 ' + pickerModels.length + ' 个模型，勾选后点确定';
     $('mpSearch').value = '';
     renderModelPicker();
@@ -433,11 +451,9 @@ function renderModelPicker() {
 function closeModelPicker(apply) {
   $('modelPicker').style.display = 'none';
   if (apply) {
-    candidateModels = pickerSelected.slice();
-    if (candidateModels.length) $('chModel').value = candidateModels.join(',');
-    $('chHint').textContent = candidateModels.length
-      ? '已选 ' + candidateModels.length + ' 个模型，保存渠道后生效。'
-      : '未选择模型，可手动填写模型名。';
+    candidateModels = pickerSelected.filter(m => pickerModels.indexOf(m) >= 0);
+    $('chModel').value = candidateModels.join(',');
+    $('chHint').textContent = '';
   }
 }
 
@@ -859,22 +875,29 @@ if ($('openBackupBtn')) $('openBackupBtn').addEventListener('click', () => {
 });
 if ($('bkCloseBtn')) $('bkCloseBtn').addEventListener('click', () => { $('backupModal').style.display = 'none'; });
 
-if ($('bkCopyBtn')) $('bkCopyBtn').addEventListener('click', () => copyTextSafe($('backupText').value, $('bkCopyBtn')));
+if ($('bkCopyBtn')) $('bkCopyBtn').addEventListener('click', () => copyTextSafe(window.__lastBackupJson || $('backupText').value, $('bkCopyBtn')));
 if ($('bkImportBtn')) $('bkImportBtn').addEventListener('click', async () => {
-  const raw = ($('backupText').value || '').trim();
-  if (!raw) { $('backupTip').textContent = '请先粘贴备份 JSON'; return; }
+  const btn = $('bkImportBtn');
+  if (btn.disabled) return;
+  const raw = String(window.__pendingImportJson || $('backupText').value || '').trim();
+  if (!raw || raw.startsWith('【')) { $('backupTip').textContent = '请先点击「选 JSON 文件」或粘贴备份 JSON'; return; }
+  btn.disabled = true;
+  $('backupTip').textContent = '正在恢复数据，请稍候…';
   try {
+    await new Promise(r => setTimeout(r, 30));
     const r = await fetch(API + '/backup', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: raw
     });
     const d = await r.json();
     if (r.ok && d.ok) {
-      $('backupTip').textContent = '恢复成功（共导入 ' + (d.restored || 0) + ' 项），已自动刷新！';
+      window.__pendingImportJson = '';
+      $('backupTip').textContent = '✅ 恢复成功（共导入 ' + (d.restored || 0) + ' 项），已自动刷新！';
       loadPlugins(); loadTools(); loadSkills();
     } else {
       $('backupTip').textContent = '恢复失败：' + (d.error || '格式错误');
     }
   } catch (e) { $('backupTip').textContent = '恢复失败：' + e.message; }
+  finally { btn.disabled = false; }
 });
 if ($('logsCopyBtn')) $('logsCopyBtn').addEventListener('click', async () => {
   try {
@@ -1631,9 +1654,9 @@ function onHardwareBack() {
   if ($('skForm').style.display === 'flex' || $('skForm').style.display === 'block') { closeSkillForm(); return; }
   if ($('userPage').style.display === 'flex') { closeUserPage(); return; }
   if ($('promptOverridePage').style.display === 'flex') { closePromptOverridePage(); return; }
+  if ($('modelPicker').style.display === 'flex') { closeModelPicker(false); return; }
   if ($('chForm').style.display === 'block') { closeChannelForm(); return; }
   if (channelPicker.style.display === 'flex' || channelPicker.style.display === 'block') { closeChannelPicker(); return; }
-  if ($('modelPicker').style.display === 'flex') { closeModelPicker(false); return; }
   if ($('plusMenu').style.display === 'flex' || $('plusMenu').style.display === 'grid' || $('plusMenu').style.display === 'block') { closePlusMenu(); return; }
   if ($('atList').style.display === 'block') { closeAtList(); return; }
   if (modalEl.style.display === 'flex') { closeModal(); return; }

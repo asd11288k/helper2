@@ -569,6 +569,10 @@ public final class Store {
         }
         try {
             a.put("sessions", next);
+            if (next.length() == 0) {
+                JSONObject fallback = new JSONObject().put("id", "s1").put("name", "会话 1").put("messages", new JSONArray());
+                next.put(fallback);
+            }
             if (sessionId.equals(a.optString("activeSessionId", "")))
                 a.put("activeSessionId", next.optJSONObject(0).optString("id", "s1"));
             save();

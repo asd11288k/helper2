@@ -157,12 +157,18 @@ public final class Channels {
     /** 带 models 的更新；models 省略时保留渠道已存的多模型列表（并把 model 补进去）。 */
     public synchronized JSONObject update(String id, String name, String baseUrl,
                                            String apiKey, String model, JSONArray models) throws JSONException {
+        return update(id, name, baseUrl, apiKey, model, models, null);
+    }
+
+    public synchronized JSONObject update(String id, String name, String baseUrl,
+                                           String apiKey, String model, JSONArray models, String providerId) throws JSONException {
         if (BUILTIN_ID.equals(id)) return null;
         JSONObject c = find(id);
         if (c == null) return null;
         c.put("name", name.trim());
         c.put("baseUrl", trimSlash(baseUrl));
         if (apiKey != null && apiKey.trim().length() > 0) c.put("apiKey", apiKey.trim());
+        if (providerId != null) c.put("providerId", providerId.trim());
         c.put("model", model == null ? "" : model.trim());
         if (models != null) c.put("models", normModels(models, model));
         else c.put("models", withModel(c.optJSONArray("models"), model));
@@ -219,6 +225,7 @@ public final class Channels {
                 .put("type", c.optString("type", "openai"))
                 .put("enabled", c.optBoolean("enabled", true))
                 .put("locked", c.optBoolean("locked", false))
+                .put("providerId", c.optString("providerId", ""))
                 .put("baseUrl", c.optString("baseUrl", ""))
                 .put("model", c.optString("model", ""))
                 .put("models", modelsArray(c))

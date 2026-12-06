@@ -71,8 +71,7 @@ public final class MemoryTableStore {
 
     public synchronized void clearSession(String agentId, String sessionId) {
         String k = keyOf(agentId, sessionId);
-        root.remove(k);
-        save();
+        if (root.remove(k) != null) save();
     }
 
     public synchronized void clearAgent(String agentId) {

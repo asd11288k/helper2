@@ -53,7 +53,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.6.8+23";
+    public static final String KERNEL_VERSION = "1.6.9";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 内置引擎架构能力手册。 */
@@ -117,6 +117,7 @@ public final class LocalGateway {
 
     private ServerSocket server;
     private Thread acceptThread;
+    private java.util.concurrent.ExecutorService httpPool;
     private volatile boolean running;
 
     public LocalGateway(Settings settings, Store store, byte[] page) {
@@ -183,7 +184,8 @@ public final class LocalGateway {
     }
 
     public void start() throws IOException {
-        server = new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"));
+        server = new ServerSocket(0, 128, InetAddress.getByName("127.0.0.1"));
+        httpPool = java.util.concurrent.Executors.newCachedThreadPool();
         running = true;
         logger.info("GATEWAY", "LocalGateway started on 127.0.0.1:" + server.getLocalPort());
         acceptThread = new Thread(new Runnable() {
@@ -191,9 +193,9 @@ public final class LocalGateway {
                 while (running) {
                     try {
                         final Socket s = server.accept();
-                        new Thread(new Runnable() {
+                        httpPool.execute(new Runnable() {
                             public void run() { handle(s); }
-                        }, "gw-" + s.getPort()).start();
+                        });
                     } catch (IOException e) {
                         if (!running) break;
                     }
@@ -208,6 +210,7 @@ public final class LocalGateway {
         running = false;
         logger.info("GATEWAY", "LocalGateway stopping");
         try { if (server != null) server.close(); } catch (IOException ignored) {}
+        if (httpPool != null) { try { httpPool.shutdownNow(); } catch (Exception ignored) {} }
     }
 
     private static String readLine(InputStream in) throws IOException {
@@ -255,6 +258,7 @@ public final class LocalGateway {
 
     private void handle(Socket s) {
         try {
+            try { s.setSoTimeout(15000); } catch (Exception ignored) {}
             BufferedInputStream in = new BufferedInputStream(s.getInputStream());
             String first = readLine(in);
             if (first == null) return;
@@ -279,11 +283,13 @@ public final class LocalGateway {
             }
             byte[] body = len > 0 ? readBody(in, len) : new byte[0];
             if ("POST".equals(method) && path.startsWith("/agents/") && path.endsWith("/chat_stream")) {
+                try { s.setSoTimeout(0); } catch (Exception ignored) {}
                 String aid = path.substring("/agents/".length(), path.length() - "/chat_stream".length());
                 handleChatStream(s.getOutputStream(), aid, body);
                 return;
             }
             if ("GET".equals(method) && path.startsWith("/agents/") && path.endsWith("/active_stream")) {
+                try { s.setSoTimeout(0); } catch (Exception ignored) {}
                 String aid = path.substring("/agents/".length(), path.length() - "/active_stream".length());
                 Map<String, String> q = parseQuery(rawQuery);
                 String sid = q.containsKey("sessionId") ? q.get("sessionId") : "";
@@ -1887,10 +1893,21 @@ public final class LocalGateway {
             }
             if ("DELETE".equals(method)) {
                 if (!store.deleteSession(aid, sid)) return err(400, "delete failed");
-                if (roleResources != null) roleResources.deleteWorldbooksBySession(aid, sid);
-                if (memoryTableStore != null) memoryTableStore.clearSession(aid, sid);
+                // 只返回极简 {"ok":true}，绝不回传几百KB的 publicAgent 阻塞连接池
                 JSONObject o = new JSONObject();
-                try { o.put("ok", true).put("agent", publicAgent(store.find(aid))); } catch (JSONException ignored) {}
+                try { o.put("ok", true); } catch (JSONException ignored) {}
+                // 清理世界书与记忆表放到 store 锁外异步执行，避免锁嵌套和延长持锁
+                if (roleResources != null || memoryTableStore != null) {
+                    final String fAid = aid, fSid = sid;
+                    if (httpPool != null) {
+                        httpPool.execute(new Runnable() {
+                            public void run() {
+                                try { if (roleResources != null) roleResources.deleteWorldbooksBySession(fAid, fSid); } catch (Exception ignored) {}
+                                try { if (memoryTableStore != null) memoryTableStore.clearSession(fAid, fSid); } catch (Exception ignored) {}
+                            }
+                        });
+                    }
+                }
                 return json(200, o);
             }
             return err(405, "method not allowed");
@@ -2454,7 +2471,8 @@ public final class LocalGateway {
             try {
                 JSONObject c = channels.update(rest, d.optString("name", ""),
                         d.optString("baseUrl", ""), d.optString("apiKey", ""),
-                        d.optString("model", ""), d.optJSONArray("models"));
+                        d.optString("model", ""), d.optJSONArray("models"),
+                        d.has("providerId") ? d.optString("providerId", "") : null);
                 if (c == null) return err(400, "内置模型不可编辑，或渠道不存在");
                 return json(200, new JSONObject().put("channel", c));
             } catch (JSONException e) { return err(400, "update failed"); }

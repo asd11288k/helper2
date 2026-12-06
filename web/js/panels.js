@@ -359,11 +359,14 @@ if ($('forceSendBtn')) $('forceSendBtn').addEventListener('click', () => {
   }, { passive: true });
 })();
 
-// 3) 备份弹窗升级：导出只读 + 保存到手机文件并告知精确路径 (#4)
+// 3) 备份弹窗升级：导出只读 + 保存到手机文件 + 彻底解决大备份卡死与选文件按钮隐藏 (#4)
+window.__lastBackupJson = '';
+window.__pendingImportJson = '';
 (function upgradeBackupModal() {
   const mExp = $('bkModeExport'), mImp = $('bkModeImport'), ta = $('backupText'), tip = $('backupTip');
-  const bExp = $('bkExportBtn'), bCopy = $('bkCopyBtn'), bPick = $('bkPickFileBtn'), bImp = $('bkImportBtn');
+  const bExp = $('bkExportBtn'), bCopy = $('bkCopyBtn'), bImp = $('bkImportBtn');
   if (!mExp || !mImp || !ta) return;
+  const fmtSize = (n) => n >= 1048576 ? ((n / 1048576).toFixed(2) + ' MB') : (n >= 1024 ? ((n / 1024).toFixed(1) + ' KB') : (n + ' 字节'));
   const setMode = (isExport) => {
     mExp.className = isExport ? 'btn primary small' : 'btn ghost small';
     mImp.className = isExport ? 'btn ghost small' : 'btn primary small';
@@ -371,40 +374,46 @@ if ($('forceSendBtn')) $('forceSendBtn').addEventListener('click', () => {
     ta.placeholder = isExport ? '点击「导出并保存文件」生成只读备份…' : '粘贴备份 JSON 内容，或点击下方「选 JSON 文件」导入…';
     if (bExp) bExp.style.display = isExport ? '' : 'none';
     if (bCopy) bCopy.style.display = isExport ? '' : 'none';
-    if (bPick) bPick.style.display = isExport ? 'none' : '';
+    const curPick = $('bkPickFileBtn');
+    if (curPick) curPick.style.display = isExport ? 'none' : '';
     if (bImp) bImp.style.display = isExport ? 'none' : '';
-    if (!isExport) { ta.value = ''; if (tip) tip.textContent = '请选择之前导出的备份文件或粘贴完整 JSON。'; }
+    window.__pendingImportJson = '';
+    if (!isExport) { ta.value = ''; if (tip) tip.textContent = '请点击下方「选 JSON 文件」导入，或粘贴完整 JSON。'; }
+    else if (window.__lastBackupJson) {
+      ta.value = window.__lastBackupJson.length > 60000
+        ? ('【备份已就绪：共 ' + fmtSize(window.__lastBackupJson.length) + '，为防止界面卡顿已折叠全文。文件已自动保存，点「复制」可复制完整备份】')
+        : window.__lastBackupJson;
+    }
   };
+  ta.addEventListener('input', () => { window.__pendingImportJson = ''; });
   mExp.addEventListener('click', () => setMode(true));
   mImp.addEventListener('click', () => setMode(false));
   if (bExp) bExp.addEventListener('click', async () => {
+    if (bExp.disabled) return;
+    bExp.disabled = true;
+    if (tip) tip.textContent = '正在打包备份数据，请稍候…';
     try {
+      await new Promise(r => setTimeout(r, 30));
       const r = await fetch(API + '/backup');
-      const d = await r.json();
-      const txt = JSON.stringify(d, null, 2);
+      if (!r.ok) { if (tip) tip.textContent = '导出失败（HTTP ' + r.status + '）'; return; }
+      const txt = await r.text();
+      window.__lastBackupJson = txt;
       ta.readOnly = true;
-      ta.value = txt;
+      ta.value = txt.length > 60000
+        ? ('【备份已生成：共 ' + fmtSize(txt.length) + '，为防止大文本卡死已折叠全文。文件已自动保存，点「复制」仍可复制完整备份】')
+        : txt;
       if (window.AppBridge && window.AppBridge.saveBackupFile) {
+        await new Promise(r => setTimeout(r, 20));
         const saved = window.AppBridge.saveBackupFile(txt);
         if (saved && !String(saved).startsWith('ERR:')) {
-          if (tip) tip.textContent = '✅ 已导出并保存到手机路径：' + saved;
+          if (tip) tip.textContent = '✅ 已导出（' + fmtSize(txt.length) + '）并保存到手机路径：' + saved;
           showToast('备份已保存到手机');
           return;
         }
       }
-      if (tip) tip.textContent = '已生成只读备份（共 ' + txt.length + ' 字符），可点「复制」妥善保存。';
+      if (tip) tip.textContent = '已生成只读备份（共 ' + fmtSize(txt.length) + '），可点「复制」妥善保存。';
     } catch (e) { if (tip) tip.textContent = '导出失败：' + e.message; }
-  });
-  if (bPick) bPick.addEventListener('click', () => {
-    const inp = document.createElement('input');
-    inp.type = 'file'; inp.accept = '.json,application/json,text/plain';
-    inp.onchange = () => {
-      const f = inp.files && inp.files[0]; if (!f) return;
-      const fr = new FileReader();
-      fr.onload = () => { ta.value = String(fr.result || ''); if (tip) tip.textContent = '已载入文件：' + f.name + '，点击「确认恢复」即可导入。'; };
-      fr.readAsText(f, 'utf-8');
-    };
-    inp.click();
+    finally { bExp.disabled = false; }
   });
 })();
 
@@ -1401,8 +1410,13 @@ if ($('bkPickFileBtn')) {
   nb2.addEventListener('click', () => {
     pickBinaryFileCross('.json,application/json', (file) => {
       try {
-        $('backupText').value = new TextDecoder('utf-8').decode(file.bytes);
-        if ($('backupTip')) $('backupTip').textContent = '已载入文件：' + file.name + '，点击「确认恢复」即可导入。';
+        const decoded = new TextDecoder('utf-8').decode(file.bytes);
+        window.__pendingImportJson = decoded;
+        const sz = decoded.length >= 1048576 ? ((decoded.length / 1048576).toFixed(2) + ' MB') : ((decoded.length / 1024).toFixed(1) + ' KB');
+        $('backupText').value = decoded.length > 60000
+          ? ('【已载入备份文件：' + (file.name || 'backup.json') + '（' + sz + '），为防止卡顿已折叠全文，点击「确认恢复」立即导入】')
+          : decoded;
+        if ($('backupTip')) $('backupTip').textContent = '✅ 已载入文件：' + (file.name || 'backup.json') + '（' + sz + '），点击「确认恢复」即可导入。';
       } catch (e) { showToast('读取备份文件失败'); }
     });
   });

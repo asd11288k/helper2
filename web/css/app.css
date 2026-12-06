@@ -363,7 +363,8 @@
   
   
   
-  #toolTestModal, #backupModal { position: fixed; inset: 0; z-index: 90; background: rgba(15,23,42,.45); display: none; align-items: center; justify-content: center; padding: 16px; }
+  #toolTestModal, #backupModal { position: fixed; inset: 0; z-index: 90; background: rgba(15,23,42,.45); display: none; align-items: center; justify-content: center; padding: 16px; transform: translateZ(0); backface-visibility: hidden; }
+  #backupModal .m-box { animation: none !important; }
   .m-box { width: 100%; max-width: 440px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: 0 12px 32px rgba(0,0,0,.22); }
   .m-box textarea { width: 100%; box-sizing: border-box; margin: 8px 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); font-size: 12px; font-family: monospace; }
   .plg-form { display: none; margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
@@ -432,7 +433,9 @@
     /* v1.1.42 #2：会话删除改为红色"删除"文字，点击变红色"确认"（两段式内联确认，无弹窗）。armed 态更醒目 */
     .sess-item .sdel { color: var(--danger); font-size: 12px; padding: 2px 8px; border: none; border-radius: 8px; cursor: pointer; flex-shrink: 0; -webkit-user-select: none; user-select: none; }   /* v1.1.43 #3：去掉红色边框 */
     .sess-item .sdel.armed { background: var(--danger); color: #fff !important; }   /* v1.1.43 #3：armed 白字必须 !important，否则被第121行 danger !important 盖成红底红字看不见 */
-   .sess-add { font-size: 11px; color: var(--accent); background: transparent; border: none; text-align: left; padding: 4px; cursor: pointer; }
+   .sess-add { display: flex; align-items: center; width: 100%; min-height: 34px; font-size: 12px; font-weight: 600; color: var(--accent); background: transparent; border: none; border-radius: 9px; text-align: left; padding: 7px 9px; cursor: pointer; box-sizing: border-box; }
+   .sess-add:active { background: var(--accent-soft); }
+   .sess-add:disabled { opacity: .5; }
    .opt-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--line); margin-top: 10px; }
    .opt-row .tip { margin: 0; }
    .switch { position: relative; cursor: pointer; flex-shrink: 0; }

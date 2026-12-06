@@ -261,23 +261,49 @@ function slideClose(el) {
 }
 let autoFollowBottom = true;
 let _userTouchingChat = false;
+let _manualFreezeAt = 0;
+let _touchStartY = 0;
+let _touchDraggedToBottom = false;
 function scrollBottom(force) {
   if (!chatEl) return;
   if (!force && !autoFollowBottom) return;
   chatEl.scrollTop = chatEl.scrollHeight;
 }
 if (chatEl) {
-  const _freezeFollow = () => { autoFollowBottom = false; };
-  chatEl.addEventListener('touchstart', () => { _userTouchingChat = true; _freezeFollow(); }, { passive: true });
-  chatEl.addEventListener('touchend', () => { _userTouchingChat = false; }, { passive: true });
-  chatEl.addEventListener('touchcancel', () => { _userTouchingChat = false; }, { passive: true });
-  chatEl.addEventListener('pointerdown', _freezeFollow, { passive: true });
-  chatEl.addEventListener('wheel', _freezeFollow, { passive: true });
+  const _freezeFollow = () => { autoFollowBottom = false; _manualFreezeAt = Date.now(); };
+  chatEl.addEventListener('touchstart', (ev) => {
+    _userTouchingChat = true;
+    _touchDraggedToBottom = false;
+    _touchStartY = (ev.touches && ev.touches[0]) ? ev.touches[0].clientY : 0;
+    _freezeFollow();
+  }, { passive: true });
+  chatEl.addEventListener('touchmove', (ev) => {
+    if (!ev.touches || !ev.touches[0]) return;
+    const dy = ev.touches[0].clientY - _touchStartY;
+    if (dy < -12) _touchDraggedToBottom = true;
+    else if (dy > 8) _touchDraggedToBottom = false;
+  }, { passive: true });
+  const _onTouchDone = () => {
+    _userTouchingChat = false;
+    const dist = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight;
+    if (_touchDraggedToBottom && dist <= 48) autoFollowBottom = true;
+  };
+  chatEl.addEventListener('touchend', _onTouchDone, { passive: true });
+  chatEl.addEventListener('touchcancel', _onTouchDone, { passive: true });
+  chatEl.addEventListener('pointerdown', (ev) => { if (ev.pointerType !== 'touch') _freezeFollow(); }, { passive: true });
+  chatEl.addEventListener('wheel', (ev) => {
+    if (ev.deltaY < 0) _freezeFollow();
+    else if (ev.deltaY > 0) {
+      _touchDraggedToBottom = true;
+      const dist = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight;
+      if (dist <= 48) autoFollowBottom = true;
+    }
+  }, { passive: true });
   chatEl.addEventListener('scroll', () => {
     if (_userTouchingChat) return;
     const dist = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight;
-    if (dist <= 24) autoFollowBottom = true;
-    else if (dist > 36) autoFollowBottom = false;
+    if (dist > 56) { autoFollowBottom = false; }
+    else if (dist <= 32 && _touchDraggedToBottom && (Date.now() - _manualFreezeAt) > 120) { autoFollowBottom = true; }
   }, { passive: true });
 }
 /** #7 解析模型输出里的思考段；返回 { think, body }，兼容多种思考标签。 */
@@ -1928,11 +1954,21 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
   let raw = String(code || '').trim();
   if (!isDailyPreview) raw = raw.replace(/@import\s+url\([^)]*fonts\.googleapis\.com[^)]*\)\s*;?/gi, '');
   const _vhBase = Math.max(560, Math.round((window.innerHeight || 780) * 0.78));
-  const _isFullscreenStage = !isDailyPreview && (/(?:html\s*,\s*)?body\s*\{[^}]*height\s*:\s*(?:100%|100vh)/i.test(raw) || /min-height\s*:\s*100vh/i.test(raw)) && /overflow\s*:\s*hidden/i.test(raw);
+  const _isFullscreenStage = !isDailyPreview &&
+    (/(?:html\s*,\s*)?body\s*\{[^}]*height\s*:\s*(?:100%|100vh)/i.test(raw) || /min-height\s*:\s*100vh/i.test(raw)) &&
+    /overflow\s*:\s*hidden/i.test(raw) &&
+    /(?:id=["'](?:start-screen|intro-screen|character-creation-screen|background-particles)["']|\.screen\b)/i.test(raw);
   if (!isDailyPreview) {
-    raw = raw.replace(/(\d+(?:\.\d+)?)(?:d|s|l)?vh\b/gi, function(_, n) {
-      return Math.max(24, Math.round(_vhBase * (parseFloat(n) || 100) / 100)) + 'px';
-    });
+    if (_isFullscreenStage) {
+      raw = raw.replace(/(\d+(?:\.\d+)?)(?:d|s|l)?vh\b/gi, function(_, n) {
+        return Math.max(24, Math.round(_vhBase * (parseFloat(n) || 100) / 100)) + 'px';
+      });
+    } else {
+      raw = raw.replace(/\b(min-height|height)\s*:\s*\d+(?:\.\d+)?(?:d|s|l)?vh\b/gi, '$1:auto');
+      raw = raw.replace(/(\d+(?:\.\d+)?)(?:d|s|l)?vh\b/gi, function(_, n) {
+        return Math.max(24, Math.round(_vhBase * (parseFloat(n) || 100) / 100)) + 'px';
+      });
+    }
   }
   const curAg = agents.find(x => x.id === currentId);
   const charName = (curAg && curAg.name) || '小助手';
@@ -1956,7 +1992,7 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
   const baseCss = (isDailyPreview
     ? '<style>html,body{margin:0;padding:12px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;box-sizing:border-box}img,svg,canvas{max-width:100%;height:auto}</style>'
     : ('<style data-helper-seamless>' +
-       (_isFullscreenStage ? ('html,body{width:100%!important;max-width:100%!important;height:auto!important;min-height:' + _vhBase + 'px!important;overflow-x:hidden!important;overflow-y:visible!important;touch-action:pan-y;overscroll-behavior-x:none;margin:0;padding:0;display:block!important;} .container{height:auto!important;min-height:' + _vhBase + 'px!important;align-items:flex-start!important;justify-content:flex-start!important;padding-top:16px!important;padding-bottom:24px!important;} .screen:not(.active){display:none!important;} .screen.active,#start-screen.active,#character-creation-screen.active,#intro-screen.active{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;transform:none!important;margin:14px auto!important;pointer-events:auto!important;height:auto!important;max-height:none!important;overflow:visible!important;justify-content:flex-start!important;} .auth-overlay,.daoyuan-letter-overlay{position:fixed!important;inset:0!important;overflow-y:auto!important;align-items:flex-start!important;padding:16px 0!important;}') : 'html,body{width:100%;max-width:100%;height:auto;margin:0;padding:0;overflow-x:hidden!important;touch-action:pan-y;overscroll-behavior-x:none;background:transparent;}') +
+       (_isFullscreenStage ? ('html,body{width:100%!important;max-width:100%!important;height:100%!important;min-height:100%!important;overflow:hidden!important;overflow-anchor:none!important;touch-action:pan-y;overscroll-behavior:contain;margin:0;padding:0;display:flex!important;align-items:center!important;justify-content:center!important;} #background-particles{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;overflow:hidden!important;contain:strict!important;pointer-events:none!important;} .container{width:100%!important;height:100%!important;overflow:hidden!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:10px 0!important;box-sizing:border-box!important;} .screen:not(.active){display:none!important;} .screen.active,#start-screen.active,#character-creation-screen.active,#intro-screen.active{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;transform:none!important;margin:0 auto!important;pointer-events:auto!important;box-sizing:border-box!important;max-height:calc(100% - 20px)!important;overflow-y:auto!important;overflow-x:hidden!important;overflow-anchor:none!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;justify-content:flex-start!important;} .auth-overlay,.daoyuan-letter-overlay{position:fixed!important;inset:0!important;overflow-y:auto!important;overflow-anchor:none!important;align-items:flex-start!important;padding:16px 0!important;}') : 'html,body{width:100%;max-width:100%;height:auto!important;min-height:0!important;margin:0;padding:0;overflow:hidden!important;touch-action:pan-y!important;overscroll-behavior:none;background:transparent;}') +
        'body>*{max-width:100%!important;}' +
        'img,svg,video,canvas{max-width:100%;height:auto;}' +
        '</style>')) + vendorScripts;
@@ -2028,7 +2064,8 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
     'var _isFs=' + (_isFullscreenStage ? 'true' : 'false') + ';' +
     'function unlockTree(){if(_isFs)return;try{var all=document.querySelectorAll("body, body *");for(var i=0;i<all.length;i++){var el=all[i];var cs=getComputedStyle(el);if((cs.overflowY==="auto"||cs.overflowY==="scroll")&&el.scrollHeight>el.clientHeight+10&&el.clientHeight>=60){el.style.height="auto";el.style.maxHeight="none";el.style.overflowY="visible";}}}catch(e){}}' +
     'function calcH(){try{var b=document.body;if(!b)return 0;if(_isFs){return ' + String(_vhBase) + ';}var h=0;var ch=b.children;for(var i=0;i<ch.length;i++){var el=ch[i];var tn=el.tagName;if(tn==="SCRIPT"||tn==="STYLE"||tn==="LINK")continue;var cs=getComputedStyle(el);if(cs.display==="none"||cs.visibility==="hidden"||cs.opacity==="0"||cs.position==="fixed"||cs.position==="absolute")continue;var r=el.getBoundingClientRect();var mb=parseFloat(cs.marginBottom)||0;if(r&&r.height>0){var bot=Math.ceil(r.bottom+mb);if(bot>h)h=bot;}}if(h<=0)h=Math.max(b.scrollHeight||0,b.offsetHeight||0);return h;}catch(e){return 0;}}' +
-    'var _shT=null;function sendH(force){if(' + (isDailyPreview ? 'true' : 'false') + ')return;if(_shT)clearTimeout(_shT);_shT=setTimeout(function(){var h=calcH();if(h>0&&(force||Math.abs(h-_lastH)>4)&&window.parent){_lastH=h;window.parent.postMessage({type:"helper_iframe_resize",id:fid,height:h},"*");}},90);}' +
+    'var _shT=null;function sendH(force){if(' + (isDailyPreview ? 'true' : 'false') + ')return;if(_shT)clearTimeout(_shT);_shT=setTimeout(function(){var h=calcH();if(h>0&&(force||Math.abs(h-_lastH)>8)&&window.parent){_lastH=h;window.parent.postMessage({type:"helper_iframe_resize",id:fid,height:h},"*");}},90);}' +
+    'document.addEventListener("touchstart",function(){try{if(window.parent)window.parent.postMessage({type:"helper_iframe_user_touch"},"*");}catch(e){}},{passive:true});' +
     'document.addEventListener("DOMContentLoaded",function(){unlockTree();sendH(true);});' +
     'setTimeout(function(){unlockTree();sendH(true);},60);' +
     'window.addEventListener("load",function(){unlockTree();sendH(true);if(!_isFs){setTimeout(function(){sendH(false);},260);setTimeout(function(){sendH(false);},650);}});' +
@@ -2140,18 +2177,31 @@ if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('message', ev => {
     const d = ev && ev.data;
     if (!d || typeof d !== 'object') return;
-    if (d.type === 'helper_iframe_resize' && d.id && d.height) {
+    if (d.type === 'helper_iframe_user_touch') {
+      autoFollowBottom = false;
+      _manualFreezeAt = Date.now();
+    } else if (d.type === 'helper_iframe_resize' && d.id && d.height) {
       const fr = document.querySelector('iframe.md-live-frame[data-fid="' + d.id + '"]');
       if (fr) {
-        const h = Math.max(40, Math.min(12000, Math.ceil(Number(d.height) || 64) + 6));
-        fr.style.height = h + 'px';
+        const h = Math.max(40, Math.min(12000, Math.ceil(Number(d.height) || 64) + 2));
+        const curH = parseInt(fr.style.height, 10) || 0;
+        if (Math.abs(h - curH) > 2) {
+          const prevTop = chatEl ? chatEl.scrollTop : 0;
+          fr.style.height = h + 'px';
+          if (chatEl && !autoFollowBottom) chatEl.scrollTop = prevTop;
+        }
       }
     } else if (d.type === 'resizeIframe' && ev && ev.source) {
       const frames = document.querySelectorAll('iframe.md-live-frame');
       for (let fi = 0; fi < frames.length; fi++) {
         if (frames[fi].contentWindow === ev.source) {
-          const h = Math.max(40, Math.min(12000, Math.ceil(Number(d.height) || 64) + 6));
-          frames[fi].style.height = h + 'px';
+          const h = Math.max(40, Math.min(12000, Math.ceil(Number(d.height) || 64) + 2));
+          const curH = parseInt(frames[fi].style.height, 10) || 0;
+          if (Math.abs(h - curH) > 2) {
+            const prevTop = chatEl ? chatEl.scrollTop : 0;
+            frames[fi].style.height = h + 'px';
+            if (chatEl && !autoFollowBottom) chatEl.scrollTop = prevTop;
+          }
           break;
         }
       }
@@ -2265,7 +2315,7 @@ function renderSafeMarkdown(raw) {
       blk.fid = fid;
       const liveHtml =
         '<div class="md-live-card" data-cb="' + i + '">' +
-          '<div class="md-live-stage"><iframe class="md-live-frame" data-fid="' + fid + '" data-cb-frame="' + i + '" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups" referrerpolicy="no-referrer"></iframe></div>' +
+          '<div class="md-live-stage"><iframe class="md-live-frame" scrolling="no" data-fid="' + fid + '" data-cb-frame="' + i + '" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups" referrerpolicy="no-referrer"></iframe></div>' +
         '</div>';
       out = out.replace('@@CODEBLOCK_' + i + '@@', liveHtml);
     } else {
@@ -2525,10 +2575,10 @@ function renderList() {
         row.addEventListener('click', (ev) => {
           ev.stopPropagation();
           currentSessionId = ss.id;
-          fetch(API + '/agents/' + a.id + '/sessions/' + ss.id, {
+          fetch(API + '/agents/' + encodeURIComponent(a.id) + '/sessions/' + encodeURIComponent(ss.id), {
             method: 'PUT', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ active: true })
-          });
+          }).then(r => r.text()).catch(() => {});
           selectAgent(a.id, ss.id);
           renderList();
         });
@@ -2546,24 +2596,74 @@ function renderList() {
             return;
           }
           disarmDel();
-          await fetch(API + '/agents/' + a.id + '/sessions/' + ss.id, { method: 'DELETE' });
-          await loadAgents();
-          currentSessionId = '';
-          selectAgent(a.id, '');
+          if (window._sessMutating) return;
+          window._sessMutating = true;
+          try {
+            const wasCurrent = (a.id === currentId && ss.id === currentSessionId);
+            const ac = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+            const tId = ac ? setTimeout(() => { try { ac.abort(); } catch (e) {} }, 10000) : null;
+            let dr;
+            try {
+              dr = await fetch(API + '/agents/' + encodeURIComponent(a.id) + '/sessions/' + encodeURIComponent(ss.id), {
+                method: 'DELETE', signal: ac ? ac.signal : undefined
+              });
+              await dr.text().catch(() => '');
+            } finally {
+              if (tId) clearTimeout(tId);
+            }
+            if (!dr || !dr.ok) {
+              if (typeof showToast === 'function') showToast('删除会话失败');
+              return;
+            }
+            await loadAgents();
+            if (wasCurrent) {
+              currentSessionId = '';
+              await selectAgent(a.id, '');
+            }
+          } catch (e) {
+            if (typeof showToast === 'function') showToast('删除会话异常，请重试');
+          } finally {
+            window._sessMutating = false;
+          }
         });
         box.appendChild(row);
       });
       const add = document.createElement('button');
+      add.type = 'button';
       add.className = 'sess-add'; add.textContent = '＋ 新建会话';
       add.addEventListener('click', async (ev) => {
         ev.stopPropagation();
-        const r = await fetch(API + '/agents/' + a.id + '/sessions', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}'
-        });
-        const d2 = await r.json();
-        if (d2.session) currentSessionId = d2.session.id;
-        await loadAgents();
-        selectAgent(a.id, currentSessionId);
+        haptic(10);
+        if (window._sessMutating) return;
+        window._sessMutating = true;
+        add.disabled = true;
+        try {
+          const ac2 = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+          const tId2 = ac2 ? setTimeout(() => { try { ac2.abort(); } catch (e) {} }, 10000) : null;
+          let r, rawTxt = '';
+          try {
+            r = await fetch(API + '/agents/' + encodeURIComponent(a.id) + '/sessions', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+              signal: ac2 ? ac2.signal : undefined
+            });
+            rawTxt = await r.text().catch(() => '');
+          } finally {
+            if (tId2) clearTimeout(tId2);
+          }
+          if (!r || !r.ok) {
+            if (typeof showToast === 'function') showToast('新建会话失败（HTTP ' + (r ? r.status : 0) + '）');
+            return;
+          }
+          const d2 = rawTxt ? JSON.parse(rawTxt) : {};
+          if (d2 && d2.session) currentSessionId = d2.session.id;
+          await loadAgents();
+          await selectAgent(a.id, currentSessionId);
+        } catch (e) {
+          if (typeof showToast === 'function') showToast('新建会话失败，请重试');
+        } finally {
+          window._sessMutating = false;
+          add.disabled = false;
+        }
       });
       box.appendChild(add);
       agentListEl.appendChild(box);
@@ -3027,7 +3127,8 @@ async function deleteCurrentSession() {
   const sid = currentSessionId || list[0].id;
   if (!(await askConfirm('确定删除该会话吗？该会话的历史消息会一并删除，且不可恢复。', '删除', '取消'))) return;
   try {
-    await fetch(API + '/agents/' + currentId + '/sessions/' + sid, { method: 'DELETE' });
+    const drTop = await fetch(API + '/agents/' + encodeURIComponent(currentId) + '/sessions/' + encodeURIComponent(sid), { method: 'DELETE' });
+    await drTop.text().catch(() => '');
     if (currentSessionId === sid) currentSessionId = '';
     await loadAgents();
     selectAgent(currentId, '');
