@@ -257,8 +257,6 @@ function refreshEmptyHero() {
   if (!chatEl) return;
   const oldHero = chatEl.querySelector && chatEl.querySelector('.empty-hero');
   const hasMsgs = chatEl.querySelectorAll && chatEl.querySelectorAll('.msg').length > 0;
-  const hintEl = $('barHint');
-  if (hintEl) hintEl.style.display = (pendingImages.length || pendingFiles.length || !hasMsgs) ? '' : 'none';
   if (hasMsgs) { if (oldHero) oldHero.remove(); return; }
   const agName = ($('agentName') && $('agentName').textContent) || '小助手';
   const agSub = ($('agentSetting') && $('agentSetting').textContent) || '随时为你解答、搜索实时资讯或沉淀长期记忆';
@@ -1246,7 +1244,7 @@ loadRoleResources();
 
 if ($('wbEnabledSwitch')) $('wbEnabledSwitch').addEventListener('click', () => {
   wbEnabledOn = !wbEnabledOn;
-  $('wbEnabledSwitch').className = 'switch' + (wbEnabledOn ? ' on' : '');
+  if ($('wbEnabledSwitch')) $('wbEnabledSwitch').className = 'switch' + (wbEnabledOn ? ' on' : '');
 });
 if ($('memModal')) $('memModal').addEventListener('click', ev => { if (ev.target === $('memModal')) $('memModal').style.display = 'none'; });
 

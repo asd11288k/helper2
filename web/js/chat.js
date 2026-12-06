@@ -944,16 +944,9 @@ function onFilePicked(payload) {
 }
 /** 需求⑧：发送后清空提示；未发送时列出附件名，便于回看历史。 */
 function updateAttachHint() {
-  const names = pendingImages.map(x => '🖼 ' + x.name).concat(pendingFiles.map(x => '📄 ' + x.name));
-  $('barHint').textContent = names.length
-    ? names.join(' · ') + ' · 发送时随消息上传'
-    : '＋ 附件 · @ 引用技能/工具 · 点首字母切换渠道模型';
   const bar = $('attachBar');
   if (!bar) return;
   bar.innerHTML = '';
-  const hintEl = $('barHint');
-  const hasMsgs = chatEl && chatEl.querySelectorAll && chatEl.querySelectorAll('.msg').length > 0;
-  if (hintEl) hintEl.style.display = (pendingImages.length || pendingFiles.length || !hasMsgs) ? '' : 'none';
   if (!pendingImages.length && !pendingFiles.length) {
     bar.style.display = 'none';
     return;

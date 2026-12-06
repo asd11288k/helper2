@@ -32,6 +32,8 @@ public final class RoleResourceStore {
     private final File wbFile;
     private final File piFile;
     private final List<JSONObject> worldbooks = new ArrayList<JSONObject>();
+    private volatile String activeMatchSessionId = "";
+    public void setActiveMatchSessionId(String sid) { this.activeMatchSessionId = sid == null ? "" : sid.trim(); }
     private final List<JSONObject> promptInserts = new ArrayList<JSONObject>();
 
     public RoleResourceStore(File dataDir) {
@@ -128,6 +130,7 @@ public final class RoleResourceStore {
             wb.put("name", name);
             wb.put("enabled", d.optBoolean("enabled", true));
             wb.put("boundAgentId", d.optString("boundAgentId", "").trim());
+            wb.put("boundSessionId", d.optString("boundSessionId", "").trim());
             wb.put("boundAgentName", d.optString("boundAgentName", "").trim());
             wb.put("source", d.optString("source", "manual").trim());
             JSONArray entries = new JSONArray();
@@ -168,6 +171,7 @@ public final class RoleResourceStore {
                 if (d.has("name")) wb.put("name", d.optString("name", wb.optString("name", "")).trim());
                 if (d.has("enabled")) wb.put("enabled", d.optBoolean("enabled", true));
                 if (d.has("boundAgentId")) wb.put("boundAgentId", d.optString("boundAgentId", "").trim());
+                if (d.has("boundSessionId")) wb.put("boundSessionId", d.optString("boundSessionId", "").trim());
                 if (d.has("boundAgentName")) wb.put("boundAgentName", d.optString("boundAgentName", "").trim());
                 if (d.has("source")) wb.put("source", d.optString("source", "manual").trim());
                 if (d.has("entries")) {
@@ -187,6 +191,85 @@ public final class RoleResourceStore {
             return wb;
         }
         return null;
+    }
+
+    public synchronized JSONObject upsertWorldbookEntry(JSONObject d) {
+        if (d == null) return null;
+        String name = d.optString("name", "").trim();
+        if (name.length() == 0) name = "开局世界书";
+        String aid = d.optString("boundAgentId", "").trim();
+        String sid = d.optString("boundSessionId", "").trim();
+        String src = d.optString("source", "tavern").trim();
+        JSONObject incomingEntry = d.optJSONObject("entry");
+        JSONArray incomingArr = d.optJSONArray("entries");
+
+        JSONObject target = null;
+        for (int i = 0; i < worldbooks.size(); i++) {
+            JSONObject w = worldbooks.get(i);
+            if (w == null) continue;
+            if (!name.equals(w.optString("name", "").trim())) continue;
+            if (aid.length() > 0 && !aid.equals(w.optString("boundAgentId", "").trim())) continue;
+            String wSid = w.optString("boundSessionId", "").trim();
+            if (sid.length() > 0 && !sid.equals(wSid)) continue;
+            target = w;
+            break;
+        }
+        if (target == null) {
+            JSONObject createReq = new JSONObject();
+            try {
+                createReq.put("name", name).put("source", src).put("boundAgentId", aid)
+                         .put("boundSessionId", sid).put("entries", new JSONArray());
+            } catch (JSONException ignored) {}
+            target = createWorldbook(createReq);
+        }
+        if (target == null) return null;
+
+        JSONArray cur = target.optJSONArray("entries");
+        if (cur == null) cur = new JSONArray();
+        List<JSONObject> toAdd = new ArrayList<JSONObject>();
+        if (incomingEntry != null) toAdd.add(incomingEntry);
+        if (incomingArr != null) {
+            for (int i = 0; i < incomingArr.length(); i++) {
+                JSONObject o = incomingArr.optJSONObject(i);
+                if (o != null) toAdd.add(o);
+            }
+        }
+        for (int a = 0; a < toAdd.size(); a++) {
+            JSONObject raw = toAdd.get(a);
+            JSONObject norm = normalizeEntry(raw, cur.length() + 1);
+            String t = norm.optString("title", "").trim();
+            int dup = -1;
+            if (t.length() > 0) {
+                for (int j = 0; j < cur.length(); j++) {
+                    JSONObject ex = cur.optJSONObject(j);
+                    if (ex != null && t.equals(ex.optString("title", "").trim())) { dup = j; break; }
+                }
+            }
+            try {
+                if (dup >= 0) cur.put(dup, norm);
+                else cur.put(norm);
+            } catch (JSONException ignored) {}
+        }
+        try {
+            target.put("entries", cur);
+            target.put("updatedAt", System.currentTimeMillis());
+        } catch (JSONException ignored) {}
+        saveList(wbFile, worldbooks);
+        return target;
+    }
+
+    public synchronized int deleteWorldbooksBySession(String agentId, String sessionId) {
+        if (agentId == null || agentId.trim().length() == 0 || sessionId == null || sessionId.trim().length() == 0) return 0;
+        int removed = 0;
+        for (int i = worldbooks.size() - 1; i >= 0; i--) {
+            JSONObject w = worldbooks.get(i);
+            if (w != null && agentId.equals(w.optString("boundAgentId", "")) && sessionId.equals(w.optString("boundSessionId", ""))) {
+                worldbooks.remove(i);
+                removed++;
+            }
+        }
+        if (removed > 0) saveList(wbFile, worldbooks);
+        return removed;
     }
 
     public synchronized int deleteWorldbooksByAgent(String agentId) {
@@ -306,6 +389,9 @@ public final class RoleResourceStore {
             boolean isBound = agentId != null && agentId.length() > 0 && agentId.equals(bound);
             boolean isExtra = extra.contains(id);
             if (!isBound && !isExtra) continue;
+            String boundSid = wb.optString("boundSessionId", "").trim();
+            String curSid = activeMatchSessionId;
+            if (boundSid.length() > 0 && curSid != null && curSid.length() > 0 && !boundSid.equals(curSid)) continue;
             String wbName = wb.optString("name", "世界书");
             JSONArray entries = wb.optJSONArray("entries");
             if (entries == null || entries.length() == 0) continue;

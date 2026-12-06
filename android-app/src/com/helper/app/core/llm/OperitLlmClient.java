@@ -25,6 +25,15 @@ import java.util.Map;
  * 3. 上游不支持 tools 参数（400/422）时自动剥离降级重试
  */
 public final class OperitLlmClient {
+    private static final java.util.concurrent.ConcurrentHashMap<Long, HttpURLConnection> ACTIVE_CONNS =
+            new java.util.concurrent.ConcurrentHashMap<Long, HttpURLConnection>();
+
+    public static void abortThreadConnection(long threadId) {
+        HttpURLConnection c = ACTIVE_CONNS.remove(Long.valueOf(threadId));
+        if (c != null) {
+            try { c.disconnect(); } catch (Throwable ignored) {}
+        }
+    }
     private static final Charset UTF8 = Charset.forName("UTF-8");
 
     public interface StreamCallback {
@@ -205,6 +214,7 @@ public final class OperitLlmClient {
 
             URL url = new URL(Upstream.chatUrl(baseUrl));
             conn = (HttpURLConnection) url.openConnection();
+            ACTIVE_CONNS.put(Long.valueOf(Thread.currentThread().getId()), conn);
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(25000);
             conn.setReadTimeout(150000);
@@ -332,6 +342,7 @@ public final class OperitLlmClient {
         } catch (Exception e) {
             return new LlmResponse(false, 0, "", "", null, "请求失败: " + e.getMessage());
         } finally {
+            ACTIVE_CONNS.remove(Long.valueOf(Thread.currentThread().getId()), conn);
             if (conn != null) conn.disconnect();
         }
     }
@@ -355,6 +366,7 @@ public final class OperitLlmClient {
 
             URL url = new URL(Upstream.chatUrl(baseUrl));
             conn = (HttpURLConnection) url.openConnection();
+            ACTIVE_CONNS.put(Long.valueOf(Thread.currentThread().getId()), conn);
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(25000);
             conn.setReadTimeout(150000);
@@ -377,6 +389,7 @@ public final class OperitLlmClient {
         } catch (Exception e) {
             return new LlmResponse(false, 0, "", "", null, "请求失败: " + e.getMessage());
         } finally {
+            ACTIVE_CONNS.remove(Long.valueOf(Thread.currentThread().getId()), conn);
             if (conn != null) conn.disconnect();
         }
     }

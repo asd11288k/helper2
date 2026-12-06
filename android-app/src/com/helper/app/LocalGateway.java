@@ -53,7 +53,7 @@ import java.util.Map;
 public final class LocalGateway {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final Charset ASCII = Charset.forName("US-ASCII");
-    public static final String KERNEL_VERSION = "1.6.8+21";
+    public static final String KERNEL_VERSION = "1.6.8+23";
     public static final String SKILL_LEAD = SystemPromptEngine.SKILL_LEAD;
 
     /** 内置引擎架构能力手册。 */
@@ -689,6 +689,13 @@ public final class LocalGateway {
     }
 
     private void notifyActiveJobsChanged() {
+        long now = System.currentTimeMillis();
+        for (java.util.Iterator<java.util.Map.Entry<String, ChatJob>> it = chatJobs.entrySet().iterator(); it.hasNext(); ) {
+            ChatJob j = it.next().getValue();
+            if (j != null && !"running".equals(j.status) && j.finishedAt > 0 && (now - j.finishedAt) > 600000L) {
+                it.remove();
+            }
+        }
         BackgroundHost h = this.backgroundHost;
         if (h != null) {
             try { h.onActiveJobsChanged(countRunningJobs()); } catch (Throwable ignored) {}
@@ -723,6 +730,7 @@ public final class LocalGateway {
             this.cancelled = true;
             Thread t = this.workerThread;
             if (t != null) {
+                try { com.helper.app.core.llm.OperitLlmClient.abortThreadConnection(t.getId()); } catch (Throwable ignored) {}
                 try { t.interrupt(); } catch (Throwable ignored) {}
             }
         }
@@ -1219,6 +1227,36 @@ public final class LocalGateway {
     private Response worldbooksRoute(String method, String rest, byte[] body) {
         if ("GET".equals(method) && (rest == null || rest.length() == 0)) {
             try { return json(200, new JSONObject().put("worldbooks", roleResources.listWorldbooks())); }
+            catch (JSONException e) { return err(500, e.getMessage()); }
+        }
+        if ("POST".equals(method) && "upsert_entry".equals(rest)) {
+            JSONObject d = parse(body);
+            JSONObject wb = roleResources.upsertWorldbookEntry(d);
+            if (wb == null) return err(400, "invalid worldbook entry");
+            String aid = d == null ? "" : d.optString("boundAgentId", "").trim();
+            if (aid.length() > 0) {
+                synchronized (store) {
+                    JSONObject ag = store.find(aid);
+                    if (ag != null) {
+                        JSONObject cfg = ag.optJSONObject("cardConfig");
+                        JSONObject nextCfg = cfg == null ? new JSONObject() : parse(cfg.toString().getBytes(UTF8));
+                        if (nextCfg == null) nextCfg = new JSONObject();
+                        JSONArray ids = nextCfg.optJSONArray("worldbookIds");
+                        if (ids == null) ids = new JSONArray();
+                        String wbId = wb.optString("id", "");
+                        boolean has = false;
+                        for (int k = 0; k < ids.length(); k++) {
+                            if (wbId.equals(ids.optString(k, ""))) { has = true; break; }
+                        }
+                        if (!has && wbId.length() > 0) {
+                            ids.put(wbId);
+                            try { nextCfg.put("worldbookIds", ids); } catch (JSONException ignored) {}
+                            store.updateCardConfig(aid, nextCfg);
+                        }
+                    }
+                }
+            }
+            try { return json(200, new JSONObject().put("ok", true).put("worldbook", wb)); }
             catch (JSONException e) { return err(500, e.getMessage()); }
         }
         if ("POST".equals(method) && (rest == null || rest.length() == 0)) {
@@ -1849,6 +1887,7 @@ public final class LocalGateway {
             }
             if ("DELETE".equals(method)) {
                 if (!store.deleteSession(aid, sid)) return err(400, "delete failed");
+                if (roleResources != null) roleResources.deleteWorldbooksBySession(aid, sid);
                 if (memoryTableStore != null) memoryTableStore.clearSession(aid, sid);
                 JSONObject o = new JSONObject();
                 try { o.put("ok", true).put("agent", publicAgent(store.find(aid))); } catch (JSONException ignored) {}
@@ -1913,6 +1952,7 @@ public final class LocalGateway {
                 ? ((renderedMainOverride != null && renderedMainOverride.length() > 0) ? renderedMainOverride : roleResources.buildPresetMainText(activePresetId))
                 : roleResources.buildPromptInsertsText(cardCfg == null ? null : cardCfg.optJSONArray("promptInsertIds"));
         java.util.List<String> hitWbs = new java.util.ArrayList<String>();
+        roleResources.setActiveMatchSessionId(sessionId);
         String wbAfterSys = roleResources.buildWorldbooksText(agentId, extraWbs, userPromptText, wbHist, "after_sys", hitWbs);
         String wbBeforeChar = roleResources.buildWorldbooksText(agentId, extraWbs, userPromptText, wbHist, "before_char", hitWbs);
         String wbAfterChar = roleResources.buildWorldbooksText(agentId, extraWbs, userPromptText, wbHist, "after_char", hitWbs);
@@ -2250,9 +2290,10 @@ public final class LocalGateway {
         String effort = normalizeEffort(prefs.optString("reasoningEffort", "high"));
         boolean paramOn = configStore.prefBoolean("reasoningParamOn", false);
 
+        String previewSid = d == null ? "" : d.optString("sessionId", "");
         String previewMem = memoryStore.recallForPrompt(vprompt, 3);
         PromptContext pctx = buildPromptContext(
-                agentId, agentName, setting, "", channelId, modelName,
+                agentId, agentName, setting, previewSid, channelId, modelName,
                 skillPrompt, "", previewMem, effort, paramOn);
         SystemPromptEngine.AssemblyResult assembled = promptEngine.assemble(pctx);
 

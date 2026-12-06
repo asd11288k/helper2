@@ -759,7 +759,7 @@
 
   /* ===== v1.3.2 角色卡生态 + 经典红色停止键 + 强制发送浮标 + 三页滑动 ===== */
   #send.cancel { color: #ffffff !important; padding: 0 !important; border-radius: 50% !important; display: inline-flex !important; align-items: center; justify-content: center; }
-  #forceSendBtn { display: none; position: absolute; right: 14px; bottom: calc(100% + 6px); z-index: 45; border: none; background: var(--accent-fill); color: var(--on-fill); border-radius: 999px; padding: 7px 14px; font-size: 12.5px; font-weight: 700; box-shadow: 0 6px 18px var(--accent-glow); cursor: pointer; align-items: center; gap: 4px; white-space: nowrap; }
+  #forceSendBtn { display: none; position: absolute; right: 14px; bottom: calc(100% + 44px); z-index: 45; border: none; background: var(--accent-fill); color: var(--on-fill); border-radius: 999px; padding: 7px 14px; font-size: 12.5px; font-weight: 700; box-shadow: 0 6px 18px var(--accent-glow); cursor: pointer; align-items: center; gap: 4px; white-space: nowrap; }
   .msg.cancel-note { align-self: center; background: transparent !important; border: none !important; box-shadow: none !important; color: var(--sub) !important; font-size: 12px !important; padding: 2px 8px !important; margin: -6px 0 2px !important; opacity: .8; }
   /* 角色卡中心 & 工具三合一页面 */
   #roleCenterPage { position: fixed; inset: 0; z-index: 60; background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bot) 100%); display: none; flex-direction: column; }
@@ -1505,7 +1505,7 @@
   #scrollBottomBtn {
     position: absolute !important;
     right: 14px !important;
-    bottom: calc(100% + 10px) !important;
+    bottom: calc(100% + 44px) !important;
     width: 34px !important;
     height: 34px !important;
     padding: 0 !important;
@@ -2580,12 +2580,6 @@
   .ps-mod-card.open .ps-mod-body { display: flex; }
 
   /* 酒馆助手悬浮球安全挂载位 */
-  #tavernFabWrap {
-    position: absolute;
-    right: 14px;
-    bottom: 136px;
-    z-index: 38;
-  }
   .tavern-fab-btn {
     border: 1px solid var(--accent-border);
     background: var(--surface, var(--panel));

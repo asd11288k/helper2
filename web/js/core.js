@@ -259,7 +259,27 @@ function slideClose(el) {
     el.style.transform = '';
   }, SLIDE_MS);
 }
-function scrollBottom() { chatEl.scrollTop = chatEl.scrollHeight; }
+let autoFollowBottom = true;
+let _userTouchingChat = false;
+function scrollBottom(force) {
+  if (!chatEl) return;
+  if (!force && !autoFollowBottom) return;
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+if (chatEl) {
+  const _freezeFollow = () => { autoFollowBottom = false; };
+  chatEl.addEventListener('touchstart', () => { _userTouchingChat = true; _freezeFollow(); }, { passive: true });
+  chatEl.addEventListener('touchend', () => { _userTouchingChat = false; }, { passive: true });
+  chatEl.addEventListener('touchcancel', () => { _userTouchingChat = false; }, { passive: true });
+  chatEl.addEventListener('pointerdown', _freezeFollow, { passive: true });
+  chatEl.addEventListener('wheel', _freezeFollow, { passive: true });
+  chatEl.addEventListener('scroll', () => {
+    if (_userTouchingChat) return;
+    const dist = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight;
+    if (dist <= 24) autoFollowBottom = true;
+    else if (dist > 36) autoFollowBottom = false;
+  }, { passive: true });
+}
 /** #7 解析模型输出里的思考段；返回 { think, body }，兼容多种思考标签。 */
 function hasCustomThinkRegex() {
   if (typeof isCurrentTavernCard !== 'function' || !isCurrentTavernCard()) return false;
@@ -998,7 +1018,7 @@ function updateGreetingMessageZero(nextText) {
   }).catch(fallbackDom);
 }
 
-function execHostSlashCommands(rawCmd) {
+async function execHostSlashCommands(rawCmd) {
   const full = String(rawCmd || '').trim();
   if (!full) return Promise.resolve('');
   // Only split on pipe when followed by a slash command, preserving any '|' inside user/profile text
@@ -1069,16 +1089,19 @@ function execHostSlashCommands(rawCmd) {
       const m = c.match(/^\/(?:cut|del|delete)\s+(\d+)/i);
       const cutIdx = m ? parseInt(m[1], 10) : 0;
       if (currentId && Number.isFinite(cutIdx)) {
-        fetch(API + '/agents/' + encodeURIComponent(currentId) + '/messages/batch_delete', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sessionId: currentSessionId || '', indices: [cutIdx] })
-        }).then(() => {
-          try {
-            const firstAi = chatEl && chatEl.querySelector ? chatEl.querySelector('.msg.ai, .msg.ans') : null;
-            if (firstAi && cutIdx === 0) firstAi.remove();
-          } catch (e) {}
-        }).catch(() => {});
+        try {
+          await fetch(API + '/agents/' + encodeURIComponent(currentId) + '/messages/batch_delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sessionId: currentSessionId || '', indices: [cutIdx] })
+          });
+          const targetNode = chatEl && chatEl.querySelector ? chatEl.querySelector('.msg[data-msg-idx="' + cutIdx + '"]') : null;
+          if (targetNode) targetNode.remove();
+          else if (cutIdx === 0) {
+            const firstAi = chatEl && chatEl.querySelector ? chatEl.querySelector('.msg.ai:not(.streaming-bare)') : null;
+            if (firstAi) firstAi.remove();
+          }
+        } catch (e) {}
       }
       lastRes = '';
     } else if (/^\/echo\s+/i.test(c)) {
@@ -1165,11 +1188,23 @@ function getHostTavernHelperApi() {
       send();
     }
   };
+  const getScriptBtnSlot = () => {
+    const sf = $('send_form');
+    if (!sf) return null;
+    let slot = document.getElementById('helperScriptBtns');
+    if (!slot) {
+      slot = document.createElement('div');
+      slot.id = 'helperScriptBtns';
+      slot.style.cssText = 'display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;';
+      sf.appendChild(slot);
+    }
+    return slot;
+  };
   const renderScriptButtonsBar = () => {
-    const w = $('tavernFabWrap');
+    const w = getScriptBtnSlot();
     if (!w) return;
     const vis = scriptButtons.filter(b => b && b.visible !== false && b.name);
-    if (!vis.length) return;
+    if (!vis.length) { w.innerHTML = ''; return; }
     w.innerHTML = '';
     vis.forEach(b => {
       const btn = document.createElement('button');
@@ -1292,7 +1327,8 @@ function getHostTavernHelperApi() {
       return { primary: p ? p.name : null, additional: extras };
     },
     getWorldbookNames: function() {
-      return (typeof worldbooks !== 'undefined' && Array.isArray(worldbooks)) ? worldbooks.map(w => w && w.name).filter(Boolean) : [];
+      if (typeof worldbooks === 'undefined' || !Array.isArray(worldbooks)) return [];
+      return worldbooks.filter(w => w && (!w.boundSessionId || !currentSessionId || w.boundSessionId === currentSessionId)).map(w => w.name).filter(Boolean);
     },
     createWorldbook: async function(bookName, rawEntries) {
       const name = String(bookName || '').trim() || (charName + ' · 开局人物设定');
@@ -1367,21 +1403,56 @@ function getHostTavernHelperApi() {
     setLorebookEntries: function(bookName, entries) { return api.createWorldbook(bookName, entries); },
     createWorldbookEntries: async function(bookName, newEntries) {
       const name = String(bookName || '').trim() || (charName + ' · 开局人物设定');
-      const existing = (typeof worldbooks !== 'undefined' && Array.isArray(worldbooks)) ? worldbooks.find(w => w && w.name === name) : null;
-      const curList = (existing && Array.isArray(existing.entries)) ? existing.entries.slice() : [];
-      const incoming = Array.isArray(newEntries) ? newEntries : [];
-      const merged = curList.slice();
-      incoming.forEach(en => {
-        if (!en) return;
-        const t = String(en.name || en.comment || en.title || '').trim();
-        const dupIdx = t ? merged.findIndex(x => x && String(x.title || x.name || x.comment || '').trim() === t) : -1;
-        if (dupIdx >= 0) merged[dupIdx] = en;
-        else merged.push(en);
+      const incoming = Array.isArray(newEntries) ? newEntries : (newEntries ? [newEntries] : []);
+      const mapped = incoming.map((en, idx) => {
+        const keys = (en && en.strategy && Array.isArray(en.strategy.keys)) ? en.strategy.keys.join(', ')
+          : (Array.isArray(en && en.keys) ? en.keys.join(', ') : String((en && en.keywords) || ''));
+        const alwaysOn = (en && en.alwaysOn !== undefined) ? !!en.alwaysOn
+          : ((en && en.strategy && en.strategy.type) ? (en.strategy.type === 'constant')
+          : (en && en.type ? (en.type === 'constant') : (en && en.constant !== undefined ? !!en.constant : true)));
+        const rawPos = (en && en.position && typeof en.position === 'object') ? (en.position.type || 'after_char') : (en && en.position ? String(en.position) : 'after_char');
+        const posLow = rawPos.trim().toLowerCase();
+        const pos = (posLow === 'before_character_definition' || posLow === 'before_char_defs' || posLow === 'before') ? 'before_char'
+          : ((posLow === 'after_character_definition' || posLow === 'after_char_defs' || posLow === 'after') ? 'after_char'
+          : ((posLow === 'in_chat' || posLow === 'depth') ? 'at_depth' : posLow));
+        return {
+          title: String((en && (en.name || en.comment || en.title)) || ('条目 ' + (idx + 1))),
+          keywords: keys,
+          alwaysOn: alwaysOn,
+          enabled: en ? (en.enabled !== false) : true,
+          position: pos,
+          insertDepth: (en && en.position && en.position.depth !== undefined) ? Number(en.position.depth) : 4,
+          order: (en && en.position && en.position.order !== undefined) ? Number(en.position.order) : ((en && en.order !== undefined) ? Number(en.order) : (100 + idx)),
+          probability: (en && en.probability !== undefined) ? Number(en.probability) : 100,
+          content: String((en && en.content) || '')
+        };
       });
-      return api.createWorldbook(name, merged);
+      try {
+        const r = await fetch(API + '/worldbooks/upsert_entry', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: name,
+            source: 'tavern',
+            boundAgentId: currentId || '',
+            boundSessionId: currentSessionId || '',
+            entries: mapped
+          })
+        });
+        const res = r.ok ? await r.json() : null;
+        if (typeof loadRoleResources === 'function') await loadRoleResources();
+        const cnt = (res && res.worldbook && Array.isArray(res.worldbook.entries)) ? res.worldbook.entries.length : mapped.length;
+        if (typeof showToast === 'function' && cnt > 0) {
+          if (window.__wbToastTimer) clearTimeout(window.__wbToastTimer);
+          const _wbN = name, _wbC = cnt;
+          window.__wbToastTimer = setTimeout(() => { showToast('已绑定本会话世界书「' + _wbN + '」（' + _wbC + ' 条）'); }, 350);
+        }
+        return !!r.ok;
+      } catch (e) {
+        return false;
+      }
     },
     getLorebooks: function() { return Promise.resolve(api.getWorldbookNames()); },
-    createLorebook: function(bookName) { return api.createWorldbook(bookName, []); },
+    createLorebook: function(bookName) { return api.createWorldbookEntries(bookName, []); },
     createLorebookEntry: function(bookName, entry) { return api.createWorldbookEntries(bookName, entry ? [entry] : []); },
     createLorebookEntries: function(bookName, entries) { return api.createWorldbookEntries(bookName, entries); },
     updateWorldbookWith: async function(bookName, updater) {
@@ -1443,7 +1514,7 @@ function getHostTavernHelperApi() {
     errorCatched: function(fn) { return function() { try { return fn.apply(this, arguments); } catch (e) { pushTavernDiag('errorCatched', e && e.message || e); } }; },
     substParams: function(str) { return String(str || '').replace(/\{\{char\}\}/gi, charName).replace(/\{\{user\}\}/gi, '用户'); },
     mountFloatingButton: function(label, html) {
-      const w = $('tavernFabWrap');
+      const w = getScriptBtnSlot();
       if (!w) return;
       w.innerHTML = '';
       const btn = document.createElement('button');
@@ -1857,7 +1928,7 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
   let raw = String(code || '').trim();
   if (!isDailyPreview) raw = raw.replace(/@import\s+url\([^)]*fonts\.googleapis\.com[^)]*\)\s*;?/gi, '');
   const _vhBase = Math.max(560, Math.round((window.innerHeight || 780) * 0.78));
-  const _isFullscreenStage = !isDailyPreview && /html\s*,\s*body\s*\{[^}]*height\s*:\s*100%/i.test(raw) && /overflow\s*:\s*hidden/i.test(raw);
+  const _isFullscreenStage = !isDailyPreview && (/(?:html\s*,\s*)?body\s*\{[^}]*height\s*:\s*(?:100%|100vh)/i.test(raw) || /min-height\s*:\s*100vh/i.test(raw)) && /overflow\s*:\s*hidden/i.test(raw);
   if (!isDailyPreview) {
     raw = raw.replace(/(\d+(?:\.\d+)?)(?:d|s|l)?vh\b/gi, function(_, n) {
       return Math.max(24, Math.round(_vhBase * (parseFloat(n) || 100) / 100)) + 'px';
@@ -1885,7 +1956,7 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
   const baseCss = (isDailyPreview
     ? '<style>html,body{margin:0;padding:12px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;box-sizing:border-box}img,svg,canvas{max-width:100%;height:auto}</style>'
     : ('<style data-helper-seamless>' +
-       (_isFullscreenStage ? ('html,body{height:auto!important;min-height:' + _vhBase + 'px!important;overflow-x:hidden!important;overflow-y:visible!important;margin:0;padding:0;display:block!important;} .container{height:auto!important;min-height:' + _vhBase + 'px!important;align-items:flex-start!important;justify-content:flex-start!important;padding-top:16px!important;padding-bottom:24px!important;} .screen:not(.active){display:none!important;} .screen.active,#start-screen.active,#character-creation-screen.active,#intro-screen.active{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;transform:none!important;margin:14px auto!important;pointer-events:auto!important;height:auto!important;max-height:none!important;overflow:visible!important;justify-content:flex-start!important;} .auth-overlay,.daoyuan-letter-overlay{position:fixed!important;inset:0!important;overflow-y:auto!important;align-items:flex-start!important;padding:16px 0!important;}') : 'html{height:auto;margin:0;padding:0;}body{margin:0;padding:0;overflow-x:hidden;background:transparent;}') +
+       (_isFullscreenStage ? ('html,body{width:100%!important;max-width:100%!important;height:auto!important;min-height:' + _vhBase + 'px!important;overflow-x:hidden!important;overflow-y:visible!important;touch-action:pan-y;overscroll-behavior-x:none;margin:0;padding:0;display:block!important;} .container{height:auto!important;min-height:' + _vhBase + 'px!important;align-items:flex-start!important;justify-content:flex-start!important;padding-top:16px!important;padding-bottom:24px!important;} .screen:not(.active){display:none!important;} .screen.active,#start-screen.active,#character-creation-screen.active,#intro-screen.active{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;transform:none!important;margin:14px auto!important;pointer-events:auto!important;height:auto!important;max-height:none!important;overflow:visible!important;justify-content:flex-start!important;} .auth-overlay,.daoyuan-letter-overlay{position:fixed!important;inset:0!important;overflow-y:auto!important;align-items:flex-start!important;padding:16px 0!important;}') : 'html,body{width:100%;max-width:100%;height:auto;margin:0;padding:0;overflow-x:hidden!important;touch-action:pan-y;overscroll-behavior-x:none;background:transparent;}') +
        'body>*{max-width:100%!important;}' +
        'img,svg,video,canvas{max-width:100%;height:auto;}' +
        '</style>')) + vendorScripts;
@@ -1956,7 +2027,7 @@ function buildLiveSrcDoc(code, lang, frameId, isDailyPreview) {
     'var _lastH=0;' +
     'var _isFs=' + (_isFullscreenStage ? 'true' : 'false') + ';' +
     'function unlockTree(){if(_isFs)return;try{var all=document.querySelectorAll("body, body *");for(var i=0;i<all.length;i++){var el=all[i];var cs=getComputedStyle(el);if((cs.overflowY==="auto"||cs.overflowY==="scroll")&&el.scrollHeight>el.clientHeight+10&&el.clientHeight>=60){el.style.height="auto";el.style.maxHeight="none";el.style.overflowY="visible";}}}catch(e){}}' +
-    'function calcH(){try{var b=document.body;if(!b)return 0;if(_isFs){return ' + String(_vhBase) + ';}var h=0;var ch=b.children;for(var i=0;i<ch.length;i++){var el=ch[i];var tn=el.tagName;if(tn==="SCRIPT"||tn==="STYLE"||tn==="LINK")continue;var cs=getComputedStyle(el);if(cs.display==="none"||cs.visibility==="hidden"||cs.opacity==="0")continue;var r=el.getBoundingClientRect();var mb=parseFloat(cs.marginBottom)||0;if(r&&r.height>0){var bot=Math.ceil(r.bottom+mb);if(bot>h)h=bot;}}if(h<=0)h=Math.max(b.scrollHeight||0,b.offsetHeight||0);return h;}catch(e){return 0;}}' +
+    'function calcH(){try{var b=document.body;if(!b)return 0;if(_isFs){return ' + String(_vhBase) + ';}var h=0;var ch=b.children;for(var i=0;i<ch.length;i++){var el=ch[i];var tn=el.tagName;if(tn==="SCRIPT"||tn==="STYLE"||tn==="LINK")continue;var cs=getComputedStyle(el);if(cs.display==="none"||cs.visibility==="hidden"||cs.opacity==="0"||cs.position==="fixed"||cs.position==="absolute")continue;var r=el.getBoundingClientRect();var mb=parseFloat(cs.marginBottom)||0;if(r&&r.height>0){var bot=Math.ceil(r.bottom+mb);if(bot>h)h=bot;}}if(h<=0)h=Math.max(b.scrollHeight||0,b.offsetHeight||0);return h;}catch(e){return 0;}}' +
     'var _shT=null;function sendH(force){if(' + (isDailyPreview ? 'true' : 'false') + ')return;if(_shT)clearTimeout(_shT);_shT=setTimeout(function(){var h=calcH();if(h>0&&(force||Math.abs(h-_lastH)>4)&&window.parent){_lastH=h;window.parent.postMessage({type:"helper_iframe_resize",id:fid,height:h},"*");}},90);}' +
     'document.addEventListener("DOMContentLoaded",function(){unlockTree();sendH(true);});' +
     'setTimeout(function(){unlockTree();sendH(true);},60);' +
@@ -2108,7 +2179,7 @@ if (typeof window !== 'undefined' && window.addEventListener) {
     } else if (d.type === 'helper_diag_log') {
       pushTavernDiag(d.src || 'iframe', d.msg || '');
     } else if (d.type === 'helper_mount_fab') {
-      const w = $('tavernFabWrap');
+      const sf = $('send_form'); let w = document.getElementById('helperScriptBtns'); if (!w && sf) { w = document.createElement('div'); w.id = 'helperScriptBtns'; w.style.cssText = 'display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;'; sf.appendChild(w); }
       if (w) {
         w.innerHTML = '';
         const btn = document.createElement('button');
@@ -2323,7 +2394,7 @@ function setBubbleText(d, text) {
       d.querySelectorAll('img.md-img').forEach(img => {
         img.addEventListener('click', ev => {
           ev.stopPropagation();
-          const lb = $('imgLightbox'), lbi = $('imgLightboxImg');
+          const lb = $('imgLightbox'), lbi = $('imgLightboxSrc');
           if (lb && lbi) { lbi.src = img.src; lb.style.display = 'flex'; }
         });
       });
@@ -2699,10 +2770,10 @@ async function selectAgent(id, sid) {
     for (let k = renderStart; k < allMsgs.length; k++) initFrag.appendChild(buildMsgNodes(allMsgs[k], k));
     chatEl.appendChild(initFrag);
     mountLoadMore();
-    scrollBottom();
+    autoFollowBottom = true;
+    scrollBottom(true);
     chatPanelEl.style.display = 'flex';
     emptyEl.style.display = 'none';
-    const _fw = $('tavernFabWrap'); if (_fw) { _fw.style.display = 'none'; _fw.innerHTML = ''; }
     loadSessionVars();
     try {
       localStorage.setItem('helper_last_agent_id', currentId || '');
@@ -3176,6 +3247,9 @@ async function send() {
   const hasAttach = pendingImages.length > 0 || pendingFiles.length > 0;
   if ((!text && !hasAttach) || busy) return;
   if (!currentId) { addMsg('请先创建或选择一个智能体', 'err'); return; }
+  const reqAgentId = currentId;
+  const reqSessionId = currentSessionId;
+  autoFollowBottom = true;
   busy = true;
   closeAtList();   // v1.1.20 #2：发送时收起 @ 列表
   sendBtn.innerHTML = STOP_ICON_SVG; sendBtn.classList.add('cancel'); isModelOutputting = false; activeStreamPartial = ''; activeStreamThink = ''; sendBtn.disabled = false;
@@ -3245,6 +3319,7 @@ async function send() {
     // v1.2.4：开启流式且运行环境支持 ReadableStream 时，优先走真 SSE 流式接口 /chat_stream
     let data = null;
     let usedRealStream = false;
+    let streamConnected = false;
     let streamThinkOpen = false;
     let streamThinkMs = 0;
     if (typeof TextDecoder !== 'undefined') {
@@ -3254,6 +3329,7 @@ async function send() {
           body: reqBody, signal: pendingAbort ? pendingAbort.signal : undefined
         });
         if (sr && sr.ok && sr.body && typeof sr.body.getReader === 'function') {
+          streamConnected = true;
           usedRealStream = true;
           stopTypingTimer();
           typing.className = 'msg ai streaming-bare';
@@ -3290,10 +3366,10 @@ async function send() {
 
           const stepEls = {};
           let accThink = '', accText = '', shownLen = 0, thinkStartMs = 0, thinkEndMs = 0, rafId = 0, lastScrollAt = 0;
-          const isNearBottom = () => !chatEl || (chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight) < 120;
           const smartScroll = () => {
+            if (!autoFollowBottom) return;
             const now = Date.now();
-            if (now - lastScrollAt > 80 && isNearBottom()) { lastScrollAt = now; scrollBottom(); }
+            if (now - lastScrollAt > 80) { lastScrollAt = now; scrollBottom(); }
           };
           // 丝滑逐字追赶引擎：SSE 分片到来时按帧平滑按字吐出，告别成块卡顿
           const pumpChars = () => {
@@ -3405,7 +3481,7 @@ async function send() {
           if (!data) data = { answer: accThink ? ('<think>\n' + accThink + '\n</think>\n' + accText) : accText };
         }
       } catch (se) {
-        if (se && se.name === 'AbortError') throw se;
+        if ((se && se.name === 'AbortError') || document.hidden || streamConnected) throw se;
         usedRealStream = false;
       }
     }
@@ -3418,6 +3494,7 @@ async function send() {
     }
     const tFirst = Date.now();
     stopTypingTimer();
+    if (reqAgentId !== currentId || reqSessionId !== currentSessionId) return;
     // #14：直接把「思考中」气泡原地变成回答气泡，不删除再新建，消除消息刷新感
     typing.className = 'msg ai';
     typing.innerHTML = '';
@@ -3489,7 +3566,9 @@ async function send() {
       return;
     }
     if (document.hidden) {
-      // 切后台导致 WebView 断开前端 fetch，但 Java 后台任务仍在继续跑；回前台会自动续接
+      busy = false;
+      pendingAbort = null;
+      isModelOutputting = false;
       return;
     }
     if (e && e.name === 'AbortError') {
@@ -3549,6 +3628,36 @@ function onSendCancel(customNote) {
   pendingAbort = null;
   if (_activeResumeAbort) { try { _activeResumeAbort.abort(); } catch (e) {} }
   _activeResumeAbort = null;
+  stopTypingTimer();
+  busy = false;
+  isModelOutputting = false;
+  if (sendBtn) {
+    sendBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
+    sendBtn.classList.remove('cancel');
+    sendBtn.disabled = false;
+  }
+  if (typeof updateForceSendVisibility === 'function') updateForceSendVisibility();
+  const stuckBubble = (activeStreamBubble && activeStreamBubble.parentNode)
+    ? activeStreamBubble
+    : (chatEl ? chatEl.querySelector('.msg.ai.streaming-bare, .msg.ai.typing, .msg.ai[data-resume-job="1"]') : null);
+  if (stuckBubble) {
+    stuckBubble.removeAttribute('data-resume-job');
+    if (savedPartial.trim()) {
+      stuckBubble.className = 'msg ai';
+      stuckBubble.innerHTML = '';
+      bindLongPress(stuckBubble);
+      renderAnswerInto(stuckBubble, parseAnswer(savedPartial), undefined, []);
+    } else {
+      stuckBubble.remove();
+    }
+    const cn = document.createElement('div');
+    cn.className = 'msg cancel-note';
+    cn.textContent = '已取消生成';
+    if (chatEl) chatEl.appendChild(cn);
+  }
+  activeStreamPartial = '';
+  activeStreamThink = '';
+  activeStreamBubble = null;
   if (currentId) {
     try {
       fetch(API + '/agents/' + encodeURIComponent(currentId) + '/cancel_task', {
